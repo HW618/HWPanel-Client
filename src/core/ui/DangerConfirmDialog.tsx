@@ -13,6 +13,8 @@ export type DangerConfirmTone = 'danger' | 'warning';
 export interface DangerConfirmCheckbox {
   key: string;
   label: string;
+  /** Required checkboxes gate the confirm button until ticked. */
+  required?: boolean;
 }
 
 export interface DangerConfirmDialogProps {
@@ -45,6 +47,9 @@ export function DangerConfirmDialog({
   const theme = useAppTheme();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const accent = tone === 'warning' ? theme.color['status.warning'] : theme.color['status.danger'];
+  const missingRequired = checkboxes.some(
+    (checkbox) => checkbox.required === true && checked[checkbox.key] !== true,
+  );
 
   useEffect(() => {
     if (visible) {
@@ -132,6 +137,7 @@ export function DangerConfirmDialog({
             </View>
             <View style={{ flex: 1 }}>
               <Button
+                disabled={missingRequired}
                 fullWidth
                 label={confirmLabel}
                 loading={confirming}

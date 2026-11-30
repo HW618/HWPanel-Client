@@ -6,6 +6,7 @@ import { createPanelTransport } from '@/core/transport/createPanelTransport';
 import type { TransportOutcome } from '@/core/transport/envelope';
 import type { TransportRuntime } from '@/core/transport/nativeTransport';
 import type {
+  OpenLogStreamRequest,
   OpenWebSocketRequest,
   PanelEndpoint,
   PanelSocket,
@@ -68,6 +69,11 @@ export class PanelSession {
   /** WebSocket on the same auth/TLS context; used for the process stream. */
   openWebSocket(request: OpenWebSocketRequest): Promise<PanelSocket> {
     return this.transport.openWebSocket(request);
+  }
+
+  /** SSE log lines for containers/compose (contracts/api/container.md §4). */
+  openLogStream(request: OpenLogStreamRequest): Promise<AsyncGenerator<string>> {
+    return this.transport.openLogStream(request);
   }
 
   async request<T>(request: TransportRequest): Promise<TransportOutcome<T>> {

@@ -63,6 +63,13 @@ export interface PanelSocket {
   close(): Promise<void>;
 }
 
+export interface OpenLogStreamRequest {
+  /** Path relative to `/api/v2`, including the query string. */
+  path: string;
+  /** Abort to release the SSE connection. */
+  signal: AbortSignal;
+}
+
 export interface PanelTransport {
   readonly endpoint: PanelEndpoint;
   readonly cookieJar: CookieJar;
@@ -77,4 +84,9 @@ export interface PanelTransport {
    * (contracts/api/monitor.md §4, U5: `/process/ws`).
    */
   openWebSocket(request: OpenWebSocketRequest): Promise<PanelSocket>;
+  /**
+   * Opens the SSE log stream on the same origin with the same headers
+   * (contracts/api/container.md §4). Lines are already base64-decoded.
+   */
+  openLogStream(request: OpenLogStreamRequest): Promise<AsyncGenerator<string>>;
 }

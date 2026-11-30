@@ -1,5 +1,5 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
-import type { PanelError } from '@/contracts/errors';
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import { parseHostSummary, parseProcessRows, parseResourceSnapshot } from './parse';
 import type { HostSummary, ProcessRow, ProcessSort, ResourceSnapshot } from './types';
@@ -17,12 +17,7 @@ export const overviewKeys = {
     [serverId, 'overview', 'processes', sort] as const,
 };
 
-export class PanelRequestError extends Error {
-  constructor(readonly panelError: PanelError) {
-    super(panelError.message);
-    this.name = 'PanelRequestError';
-  }
-}
+export { PanelRequestError };
 
 async function requestOrThrow<T>(session: PanelSession, path: string): Promise<T> {
   const outcome = await session.request<T>({ method: 'GET', path });

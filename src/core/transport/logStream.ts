@@ -9,9 +9,9 @@ export {
   openLogStream,
   readLogStream,
   SseParser,
-} from '../../../modules/hwp-transport';
+} from '../../../modules/hwp-transport/src/sse';
 export type {
   LogStreamOptions,
   OpenLogStreamOptions,
   SseMessage,
-} from '../../../modules/hwp-transport';
+} from '../../../modules/hwp-transport/src/sse';

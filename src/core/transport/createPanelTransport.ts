@@ -1,6 +1,7 @@
 import { currentTimestampSeconds } from './apiKey';
 import { CookieJar } from './cookieJar';
 import { networkFailure, parsePanelBody, type TransportOutcome } from './envelope';
+import { openLogStream } from './logStream';
 import type { TransportRuntime } from './nativeTransport';
 import { buildRequestHeaders, buildRequestUrl } from './requestHeaders';
 import { normalizeHost, normalizePort } from './trustKey';
@@ -171,6 +172,25 @@ export function createPanelTransport(
         return execute<T>(request);
       }
       return outcome;
+    },
+
+    async openLogStream(request) {
+      await applyTrustPolicy();
+      const headers = buildRequestHeaders({
+        authMode,
+        cookieJar,
+        entrance: options.entrance ?? normalized.entrance,
+        method: 'GET',
+        path: request.path,
+        ...(authMode === 'api-key' && options.apiKey != null
+          ? { apiKey: { apiKey: options.apiKey, timestampSeconds: currentTimestampSeconds() } }
+          : {}),
+      });
+
+      return openLogStream(buildRequestUrl(origin, request.path), {
+        headers,
+        signal: request.signal,
+      });
     },
   };
 }

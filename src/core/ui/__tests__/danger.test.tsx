@@ -94,6 +94,25 @@ describe('DangerConfirmDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith({ data: true });
   });
 
+  it('keeps confirm disabled until required checkboxes are checked', () => {
+    renderWithTheme(
+      <DangerConfirmDialog
+        {...dialogProps()}
+        checkboxes={[{ key: 'force', label: 'Force delete', required: true }]}
+        onCancel={() => {}}
+        onConfirm={() => {}}
+        testID="dialog"
+        visible
+      />,
+    );
+
+    expect(screen.getByLabelText('Delete')).toBeDisabled();
+
+    fireEvent.press(screen.getByRole('checkbox'));
+
+    expect(screen.getByLabelText('Delete')).not.toBeDisabled();
+  });
+
   it('locks the dialog while confirming', () => {
     renderWithTheme(
       <DangerConfirmDialog

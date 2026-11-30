@@ -35,4 +35,11 @@ export {
 export { nativeTransport } from './nativeTransport';
 export { buildRequestHeaders, buildRequestUrl } from './requestHeaders';
 export { normalizeHost, normalizePort, trustKey } from './trustKey';
-export type { AuthMode, PanelEndpoint, PanelTransport } from './types';
+export type {
+  AuthMode,
+  OpenLogStreamRequest,
+  OpenWebSocketRequest,
+  PanelEndpoint,
+  PanelSocket,
+  PanelTransport,
+} from './types';

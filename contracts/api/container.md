@@ -5,6 +5,7 @@
 ## 变更
 
 - 2026-11-27 / T08 / 初版，端点已核实，响应字段待回填
+- 2026-11-30 / T08 / 实测 v2.5.1 回填 `search`/`info`/`status` 字段；`operate` 的删除线值为 `remove`（无 `force` 字段）；日志 SSE 已验证
 
 ## 1. 端点
 
@@ -43,8 +44,11 @@ export interface ContainerDetail extends ContainerSummary {
   envs: { key: string; value: string; sensitive: boolean }[];
 }
 
-export type ContainerAction = 'start' | 'stop' | 'restart' | 'delete';
+export type ContainerAction = 'start' | 'stop' | 'restart' | 'remove';
 ```
+
+> 删除的线上值就是 `remove`（`dto.ContainerOperation` 校验 `oneof=up start stop restart kill pause unpause remove`），
+> 契约早期写的 `delete` 只是 UI 文案，不是请求值。
 
 ## 2.1 实测返回
 
@@ -60,7 +64,26 @@ export type ContainerAction = 'start' | 'stop' | 'restart' | 'delete';
 
 状态枚举因此确认为：`created / running / paused / restarting / removing / exited / dead`，与 `domain/status-mapper.md` 一致。
 
-`POST /containers/search` 的分页元素字段名仍是 🟡（未实测，列表页用它可以一次拿到镜像/端口）。
+`POST /containers/search`（实测 v2.5.1）请求体必须带 `state`（列表用 `"all"`），以及
+`page`、`pageSize`、`orderBy`（`createdAt` 等）、`order`（`ascending|descending`）：
+
+```json
+{"total":7,"items":[{
+  "containerID":"f6f842…","name":"1Panel-openresty-ZPJC",
+  "imageID":"cee31c…","imageName":"1panel/openresty:1.31.9.1-2-1-noble",
+  "createTime":"2026-11-30 19:56:38","state":"running","runTime":"Up 23 minutes",
+  "network":["172.19.0.2"],"ports":["127.0.0.1:6379->6379/tcp"],
+  "isFromApp":true,"isFromCompose":true,"appName":"OpenResty","appInstallName":"openresty",
+  "isPinned":false,"description":"","hasUpdate":false,"latestVersion":"","targetImage":""
+}]}
+```
+
+- 客户端映射：`id←containerID`、`image←imageName`、`createdAt←createTime`、`ports←ports[]`。
+- `ports` 行形如 `0.0.0.0:8091->80/tcp` 或 `:::8091->80/tcp`；只保留 `hostPort->containerPort/protocol`。
+- 空列表时 `items` 为 `null`，不是 `[]`。
+- `GET /containers/list/stats` 返回数组 `[{containerName,cpuPercent,memoryUsage,memoryPercent,…}]`，
+  列表按名称合并；CPU/内存统计失败不影响列表渲染。
+- `POST /containers/info {name}` 实测含 `name/image/networks[{network,ipv4}]/exposedPorts[{hostIP,hostPort,containerPort,protocol}]/env["K=V"]/volumes/restartPolicy`。
 
 ## 4. 日志是 SSE，不是轮询
 
@@ -87,7 +110,9 @@ Accept: text/event-stream      ← 必须带，否则返回 {"code":200,"message
 1. 筛选胶囊 `异常` 的映射由 `domain/status-mapper.md` 决定（上游状态枚举 → `abnormal` 集合），不得在页面里手写判断。
 2. 写操作成功/失败后**必须重新拉取该项最新状态**，不能只靠本地乐观更新（AC-04.1）。
 3. 请求进行中按钮进入 `Submitting` 态并防重复提交；删除必须走 `useDangerConfirm()`（PRD 4.8）。
-4. 删除运行中容器时展示"强制删除"复选框，**默认不勾选**。
+4. 删除运行中容器时展示"强制删除"复选框，**默认不勾选**。实测 `dto.ContainerOperation` 只有
+   `{taskID?, names, operation}`，**没有 force 字段**；`operation=remove` 对运行中容器也会成功，
+   因此该复选框是纯客户端二次确认门槛（未勾选时禁用确认按钮），不要向请求体注入 `force`。
 5. 环境变量：`sensitive: true` 的项默认掩码，点击显隐；掩码不得把明文写进 state 之外的地方。
 6. 日志：默认 200 行，可选 **100 / 200 / 500 / 1000**（与 PRD §5.2 及 `06` 原型一致）；渲染上限 1000 行并用 FlashList 虚拟化；搜索高亮在本地做，不重新请求。
 7. 实时追踪 = `follow=true` 的 SSE 连接；关闭追踪或离开页面必须 `abort()`，否则连接会一直挂着吃流量与内存。
