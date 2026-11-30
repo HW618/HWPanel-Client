@@ -1,8 +1,6 @@
 import type { PanelEnvelope } from '@/contracts/envelope';
 import type { PanelError } from '@/contracts/errors';
-
-// TODO(T05): fill `PanelError.message` from the localised error catalogue;
-// T01 only establishes the parse/classify seam.
+import { createPanelError, errorFromEnvelope, nativeFailure } from '@/core/errors/catalogue';
 
 /**
  * Transport outcome separates the two failure domains:
@@ -34,12 +32,7 @@ export function parsePanelBody<T>(text: string, status: number): TransportOutcom
       ok: false,
       status,
       envelope: null,
-      error: {
-        kind: 'unknown',
-        status,
-        message: '',
-        retryable: false,
-      },
+      error: createPanelError({ kind: 'unknown', retryable: false, status }),
     };
   }
   return parsePanelEnvelope<T>(body, status);
@@ -56,13 +49,7 @@ export function parsePanelEnvelope<T>(body: unknown, status: number): TransportO
       ok: false,
       status,
       envelope: null,
-      error: {
-        kind: 'unknown',
-        status,
-        // TODO(T05): localise through src/core/errors.
-        message: '',
-        retryable: true,
-      },
+      error: createPanelError({ kind: 'unknown', status }),
     };
   }
 
@@ -79,29 +66,17 @@ export function parsePanelEnvelope<T>(body: unknown, status: number): TransportO
     ok: false,
     status,
     envelope: body,
-    error: {
-      kind: isAuthCode(body.code) ? 'auth' : 'business',
-      status,
-      message: '',
-      retryable: body.code >= 500 || isAuthCode(body.code),
-    },
+    error: errorFromEnvelope(body, status),
   };
 }
 
-/**
- * Network-layer failure: no HTTP body exists. TODO(T05): split timeout /
- * TLS from the RN error payload; until then everything is `network`.
- */
-export function networkFailure(error: unknown): TransportOutcome<never> {
+/** Network-layer failure: no HTTP body exists. */
+export function networkFailure(code: string, message?: string): TransportOutcome<never> {
   return {
     ok: false,
     status: null,
     envelope: null,
-    error: {
-      kind: 'network',
-      message: error instanceof Error ? error.message : '',
-      retryable: true,
-    },
+    error: nativeFailure(code, message),
   };
 }
 
@@ -115,8 +90,4 @@ export function isPanelEnvelope(value: unknown): value is PanelEnvelope<unknown>
     typeof candidate.message === 'string' &&
     'data' in candidate
   );
-}
-
-function isAuthCode(code: number): boolean {
-  return code === 401 || code === 403;
 }

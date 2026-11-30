@@ -122,4 +122,21 @@ export class ServerRegistry {
       await this.deps.store.markSeen(id, at);
     });
   }
+
+  /** Best-effort connection metadata; never changes the user's default flag. */
+  updateProbe(
+    id: string,
+    probe: { panelVersion?: string; hostname?: string },
+  ): Promise<ServerRecord> {
+    return this.enqueue(async () => {
+      const existing = await this.require(id);
+      const next: ServerRecord = {
+        ...existing,
+        hostname: probe.hostname ?? existing.hostname,
+        panelVersion: probe.panelVersion ?? existing.panelVersion,
+      };
+      await this.deps.store.update(next);
+      return next;
+    });
+  }
 }

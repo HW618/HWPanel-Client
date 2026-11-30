@@ -54,6 +54,8 @@ export type { SwitchProps } from './Switch';
 export { TabIcon } from './icons/TabIcon';
 export type { TabIconName } from './icons/TabIcon';
 export { TabPlaceholder } from './TabPlaceholder';
+export { TextField } from './TextField';
+export type { TextFieldProps } from './TextField';
 export { Toast } from './Toast';
 export type { ToastProps } from './Toast';
 export { gaugeColor, loadTone, toneColors } from './tone';
