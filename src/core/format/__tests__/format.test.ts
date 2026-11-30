@@ -1,4 +1,11 @@
-import { formatBytes, formatLoad, formatPercent, formatRate, uptimeParts } from '../index';
+import {
+  formatBytes,
+  formatBytesPair,
+  formatLoad,
+  formatPercent,
+  formatRate,
+  uptimeParts,
+} from '../index';
 
 describe('formatPercent', () => {
   it('rounds to an integer with a percent sign', () => {
@@ -25,6 +32,25 @@ describe('formatBytes', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(32 * 1024 ** 3)).toBe('32.0 GB');
     expect(formatBytes(1024 ** 4)).toBe('1.0 TB');
+  });
+});
+
+describe('formatBytesPair', () => {
+  it('expresses used and total in the total unit so the ring detail stays one line', () => {
+    expect(formatBytesPair(704 * 1024 ** 2, 4 * 1024 ** 3)).toBe('0.7/4.0 GB');
+    expect(formatBytesPair(6.7 * 1024 ** 3, 12.7 * 1024 ** 3)).toBe('6.7/12.7 GB');
+  });
+
+  it('drops the decimal for an empty used value', () => {
+    expect(formatBytesPair(0, 4 * 1024 ** 3)).toBe('0/4.0 GB');
+  });
+
+  it('keeps raw bytes below 1 KiB', () => {
+    expect(formatBytesPair(512, 1023)).toBe('512/1023 B');
+  });
+
+  it('clamps out-of-range and non-finite values', () => {
+    expect(formatBytesPair(Number.NaN, -1)).toBe('0/0 B');
   });
 });
 

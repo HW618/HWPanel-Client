@@ -129,7 +129,7 @@ export function ContainerCard({
             variant="secondary"
           />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1.6 }}>
           <Button
             fullWidth
             label={t('containers.logs.title')}

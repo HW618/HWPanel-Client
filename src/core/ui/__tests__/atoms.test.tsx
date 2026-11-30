@@ -1,3 +1,4 @@
+// i18n-allow-cjk-file -- the narrow-action fixture uses a four-character zh-CN label.
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Text } from 'react-native';
@@ -101,6 +102,12 @@ describe('Button', () => {
 
     expect(onPress).not.toHaveBeenCalled();
     expect(screen.getByTestId('button-loading')).toBeTruthy();
+  });
+
+  it('keeps the label on a single line inside narrow action rows', () => {
+    renderWithTheme(<Button label="运行日志" onPress={() => {}} testID="button" />);
+
+    expect(screen.getByText('运行日志').props.numberOfLines).toBe(1);
   });
 });
 

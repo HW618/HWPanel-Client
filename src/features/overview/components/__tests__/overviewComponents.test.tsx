@@ -73,8 +73,8 @@ describe('ResourceOverviewCard', () => {
     expect(getByText('25%')).toBeTruthy();
     expect(getByText('16%')).toBeTruthy();
     expect(getByText(t('overview.core.cores', { count: 8 }))).toBeTruthy();
-    expect(getByText('1.0 GB / 4.0 GB')).toBeTruthy();
-    expect(getByText('4.6 GB / 28.4 GB')).toBeTruthy();
+    expect(getByText('1.0/4.0 GB')).toBeTruthy();
+    expect(getByText('4.6/28.4 GB')).toBeTruthy();
   });
 
   it('shows the load average and the swap strip', () => {

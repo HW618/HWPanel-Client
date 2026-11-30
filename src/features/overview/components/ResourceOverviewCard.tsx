@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { formatBytes, formatLoad } from '@/core/format';
+import { formatBytes, formatBytesPair, formatLoad } from '@/core/format';
 import { useTranslation } from '@/core/i18n';
 import { useAppTheme } from '@/core/theme';
 import { Card, RingGauge, textStyle } from '@/core/ui';
@@ -63,7 +63,7 @@ export function ResourceOverviewCard({
           onPress={() => onPressDimension?.('memory')}
         >
           <RingGauge
-            detail={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}`}
+            detail={formatBytesPair(memory.used, memory.total)}
             dimension="memory"
             label={t('overview.dimensions.memory')}
             percent={memory.percent}
@@ -76,7 +76,7 @@ export function ResourceOverviewCard({
           onPress={() => onPressDimension?.('disk')}
         >
           <RingGauge
-            detail={`${formatBytes(disk.used)} / ${formatBytes(disk.total)}`}
+            detail={formatBytesPair(disk.used, disk.total)}
             dimension="disk"
             label={t('overview.dimensions.disk')}
             percent={disk.percent}

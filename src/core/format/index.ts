@@ -34,6 +34,26 @@ export function formatRate(bytesPerSecond: number): string {
   return scale(value, '/s');
 }
 
+/**
+ * Used/total capacity in the total's unit (`705.4 MB / 3.9 GB` becomes
+ * `0.7/3.9 GB`), so compact ring detail stays on one line.
+ */
+export function formatBytesPair(used: number, total: number): string {
+  const totalValue = Math.max(0, finiteOrZero(total));
+  if (totalValue < 1024) {
+    return `${Math.round(Math.max(0, finiteOrZero(used)))}/${Math.round(totalValue)} B`;
+  }
+  let unitIndex = 0;
+  let scaledTotal = totalValue;
+  while (scaledTotal >= 1024 && unitIndex < UNITS.length - 1) {
+    scaledTotal /= 1024;
+    unitIndex += 1;
+  }
+  const scaledUsed = Math.max(0, finiteOrZero(used)) / 1024 ** unitIndex;
+  const usedText = scaledUsed === 0 ? '0' : scaledUsed.toFixed(1);
+  return `${usedText}/${scaledTotal.toFixed(1)} ${UNITS[unitIndex]}`;
+}
+
 /** Load averages are dimensionless and keep two decimals. */
 export function formatLoad(l1: number, l5: number, l15: number): string {
   return [l1, l5, l15].map((value) => finiteOrZero(value).toFixed(2)).join(' / ');

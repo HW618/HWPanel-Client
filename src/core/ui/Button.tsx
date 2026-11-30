@@ -99,6 +99,7 @@ export function Button({
         <ActivityIndicator color={colors.text} testID={testID ? `${testID}-loading` : undefined} />
       ) : (
         <Text
+          numberOfLines={1}
           style={{
             color: colors.text,
             fontFamily: theme.typography.bodyMedium.fontFamily,
