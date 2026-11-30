@@ -7,6 +7,7 @@
 - 2026-11-27 / T09 / 初版；日志与 YAML 读取入口未决（U2）
 - 2026-11-30 / T08 / 实测 v2.5.1：`compose/search` 字段回填；`compose/env` 只读 `.env`，
   YAML 正文须走 `POST /files/content {path}`（U2 读取路径修正）
+- 2026-11-30 / T09 / 保存与操作请求体实测通过；YAML 三 Tab、校验与确认流落地
 
 ## 1. 端点
 
@@ -93,3 +94,18 @@ export interface ComposeDetail extends ComposeSummary {
 注意：`path` 与 `configFile` 在实测样本里是**单个文件**；`path` 逗号多文件的情况仍需在别的面板上确认，客户端按"可能多文件"写但不假设一定有多个。
 
 5. **U2 已解**：编排日志走 `GET /containers/search/log?compose=<path>` 的 SSE，与容器日志同一个端点、同一套 `Accept: text/event-stream` 与 base64 载荷。见 `container.md` §4。
+
+6. **保存 / 操作请求体实测（v2.5.1）**：
+
+```json
+POST /containers/compose/update
+{"name":"demo","path":"…/docker-compose.yml","detailPath":"…/docker-compose.yml",
+ "content":"services:\n…","env":"","forcePull":false}
+
+POST /containers/compose/operate
+{"name":"demo","path":"…/docker-compose.yml","operation":"restart","withFile":true}
+```
+
+`POST /files/content {path}` 返回 `{path,name,content,size,mode,mtime,…}`，`content` 为原文。
+`POST /containers/compose/env {path}` 在 `.env` 不存在时返回业务 500（不是空串）——
+客户端保存时以空 `env` 提交即可，不需要预先读取。

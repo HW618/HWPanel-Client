@@ -67,3 +67,102 @@ export async function fetchComposeList(session: PanelSession): Promise<ComposeSu
   }
   return parseComposeItems(outcome.data);
 }
+
+/** YAML body is read through the files API; `compose/env` only reads `.env`. */
+export async function fetchComposeYaml(session: PanelSession, path: string): Promise<string> {
+  const outcome = await session.request<unknown>({
+    body: { path },
+    method: 'POST',
+    path: '/files/content',
+  });
+  if (!outcome.ok) {
+    throw new PanelRequestError(outcome.error);
+  }
+  const content = recordOf(outcome.data).content;
+  return typeof content === 'string' ? content : '';
+}
+
+export interface SaveComposeInput {
+  name: string;
+  paths: readonly string[];
+  content: string;
+  env: string;
+  forcePull?: boolean;
+}
+
+/** Save + (optional, server-side) rebuild; long request, 10-minute timeout. */
+export async function saveComposeYaml(
+  session: PanelSession,
+  input: SaveComposeInput,
+): Promise<void> {
+  const path = input.paths[0] ?? '';
+  const outcome = await session.request<unknown>({
+    body: {
+      content: input.content,
+      detailPath: path,
+      env: input.env,
+      forcePull: input.forcePull === true,
+      name: input.name,
+      path,
+    },
+    method: 'POST',
+    path: '/containers/compose/update',
+    timeoutMs: 600_000,
+  });
+  if (!outcome.ok) {
+    throw new PanelRequestError(outcome.error);
+  }
+}
+
+export type ComposeOperation = 'up' | 'start' | 'stop' | 'restart' | 'down' | 'delete' | 'rebuild';
+
+export interface ComposeOperateInput {
+  name: string;
+  path: string;
+  operation: ComposeOperation;
+  withFile?: boolean;
+  force?: boolean;
+}
+
+export async function operateCompose(
+  session: PanelSession,
+  input: ComposeOperateInput,
+): Promise<void> {
+  const body: Record<string, unknown> = {
+    name: input.name,
+    operation: input.operation,
+    path: input.path,
+    withFile: input.withFile ?? true,
+  };
+  if (input.force != null) {
+    body.force = input.force;
+  }
+
+  const longRunning = input.operation === 'rebuild' || input.operation === 'up';
+  const outcome = await session.request<unknown>({
+    body,
+    method: 'POST',
+    path: '/containers/compose/operate',
+    ...(longRunning ? { timeoutMs: 600_000 } : {}),
+  });
+  if (!outcome.ok) {
+    throw new PanelRequestError(outcome.error);
+  }
+}
+
+export function openComposeLogs(
+  session: PanelSession,
+  input: { path: string; tail: number; follow: boolean; signal: AbortSignal },
+): Promise<AsyncGenerator<string>> {
+  const query = [
+    `compose=${encodeURIComponent(input.path)}`,
+    'since=all',
+    `tail=${input.tail}`,
+    `follow=${input.follow ? 'true' : 'false'}`,
+    'timestamp=false',
+  ].join('&');
+  return session.openLogStream({
+    path: `/containers/search/log?${query}`,
+    signal: input.signal,
+  });
+}
