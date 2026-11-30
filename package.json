@@ -13,8 +13,9 @@
     "test:watch": "jest --watch",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "tokens:build": "node scripts/tokens-placeholder.mjs build",
-    "tokens:check": "node scripts/tokens-placeholder.mjs check"
+    "tokens:build": "node scripts/build-tokens.mjs build",
+    "tokens:check": "node scripts/build-tokens.mjs check",
+    "contrast:check": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

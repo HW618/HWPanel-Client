@@ -22,30 +22,34 @@ export function TabPlaceholder({ title, body }: TabPlaceholderProps) {
       style={[
         styles.container,
         {
-          backgroundColor: theme.color.canvas,
-          paddingHorizontal: theme.spacing.xl,
-          paddingTop: insets.top + theme.spacing.xl,
-          gap: theme.spacing.sm,
+          backgroundColor: theme.color['bg.canvas'],
+          paddingHorizontal: theme.spacing.pageHorizontal,
+          paddingTop: insets.top + theme.spacing['6'],
+          gap: theme.spacing['2'],
         },
       ]}
     >
       <Text
         accessibilityRole="header"
         style={{
-          color: theme.color.textPrimary,
-          fontSize: theme.typography.title.fontSize,
-          lineHeight: theme.typography.title.lineHeight,
-          fontWeight: theme.typography.title.fontWeight,
+          color: theme.color['text.primary'],
+          fontFamily: theme.typography.pageTitle.fontFamily,
+          fontSize: theme.typography.pageTitle.fontSize,
+          fontWeight: theme.typography.pageTitle.fontWeight,
+          letterSpacing: theme.typography.pageTitle.letterSpacing,
+          lineHeight: theme.typography.pageTitle.lineHeight,
         }}
       >
         {title}
       </Text>
       <Text
         style={{
-          color: theme.color.textMuted,
+          color: theme.color['text.muted'],
+          fontFamily: theme.typography.body.fontFamily,
           fontSize: theme.typography.body.fontSize,
-          lineHeight: theme.typography.body.lineHeight,
           fontWeight: theme.typography.body.fontWeight,
+          letterSpacing: theme.typography.body.letterSpacing,
+          lineHeight: theme.typography.body.lineHeight,
         }}
       >
         {body}

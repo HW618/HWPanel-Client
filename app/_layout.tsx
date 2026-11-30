@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/core/i18n';
 import { createAppQueryClient } from '@/core/query/client';
+import { ThemeProvider, useAppTheme } from '@/core/theme';
 import { logNativePingOnce } from '@/core/transport/devPing';
 
 export default function RootLayout() {
@@ -19,12 +20,29 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false }} />
-        </QueryClientProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <ThemedStack />
+          </QueryClientProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+function ThemedStack() {
+  const theme = useAppTheme();
+
+  return (
+    <>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.color['bg.canvas'] },
+        }}
+      />
+    </>
   );
 }
 

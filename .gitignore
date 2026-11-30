@@ -17,6 +17,7 @@ expo-env.d.ts
 ios/Pods/
 android/.gradle/
 android/app/build/
+modules/*/android/build/
 
 # Signing / provisioning / secrets
 *.jks

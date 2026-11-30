@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
-import { useAppTheme } from '@/core/theme';
+import { appConfig, layoutConfig, useAppTheme } from '@/core/theme';
 
 import { TabIcon, type TabIconName } from './icons/TabIcon';
 
@@ -55,13 +55,13 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
       style={[
         styles.bar,
         {
-          height: theme.layout.tabBarHeight + insets.bottom,
+          height: layoutConfig.tabBarHeight + insets.bottom,
           paddingBottom: insets.bottom,
-          backgroundColor: theme.color.tabBarBackground,
-          borderTopColor: theme.color.border,
+          backgroundColor: theme.color['bg.tabBarGlass'],
+          borderTopColor: theme.color['border.hairline'],
           borderTopWidth: theme.borderWidth.hairline,
-          gap: theme.layout.tabBarGap,
-          paddingTop: theme.spacing.xs,
+          gap: theme.spacing['2'],
+          paddingTop: theme.spacing['1'],
         },
       ]}
     >
@@ -71,7 +71,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
         }
         const meta = TAB_META[route.name];
         const focused = state.index === index;
-        const tint = focused ? theme.color.accent : theme.color.textMuted;
+        const tint = focused ? theme.color['brand.primary'] : theme.color['text.muted'];
 
         return (
           <Pressable
@@ -89,17 +89,20 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
                 navigation.navigate(route.name);
               }
             }}
-            style={[styles.item, { gap: theme.spacing.xs }]}
+            style={[styles.item, { gap: theme.spacing['1'] }]}
           >
-            <TabIcon name={meta.icon} size={theme.iconSize.tab} color={tint} />
+            <TabIcon name={meta.icon} size={theme.iconSize.lg} color={tint} />
             <Text
               numberOfLines={1}
               style={[
                 styles.label,
                 {
                   color: tint,
-                  fontSize: theme.typography.caption.fontSize,
-                  lineHeight: theme.typography.caption.lineHeight,
+                  fontFamily: theme.typography.tabLabel.fontFamily,
+                  fontSize: theme.typography.tabLabel.fontSize,
+                  fontWeight: theme.typography.tabLabel.fontWeight,
+                  letterSpacing: theme.typography.tabLabel.letterSpacing,
+                  lineHeight: theme.typography.tabLabel.lineHeight,
                 },
               ]}
             >
@@ -107,10 +110,10 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
             </Text>
             <View
               style={{
-                width: theme.iconSize.dot,
-                height: theme.iconSize.dot,
+                width: appConfig.tabBar.activeDotSize,
+                height: appConfig.tabBar.activeDotSize,
                 borderRadius: theme.radius.pill,
-                backgroundColor: focused ? theme.color.accent : 'transparent',
+                backgroundColor: focused ? theme.color['brand.primary'] : 'transparent',
               }}
             />
           </Pressable>
