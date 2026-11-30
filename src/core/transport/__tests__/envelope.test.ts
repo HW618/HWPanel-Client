@@ -1,3 +1,4 @@
+// i18n-allow-cjk-file -- assertions exercise the zh-CN error catalogue.
 import { isPanelEnvelope, networkFailure, parsePanelBody, parsePanelEnvelope } from '../envelope';
 
 describe('parsePanelEnvelope', () => {
@@ -23,7 +24,8 @@ describe('parsePanelEnvelope', () => {
       expect(result.status).toBe(200);
       expect(result.envelope).toEqual(body);
       expect(result.error.kind).toBe('auth');
-      expect(result.error.retryable).toBe(true);
+      expect(result.error.retryable).toBe(false);
+      expect(result.error.message).toContain('登录会话已过期');
     }
   });
 
@@ -82,7 +84,7 @@ describe('parsePanelBody', () => {
 
 describe('networkFailure', () => {
   it('has no envelope and is retryable', () => {
-    const result = networkFailure(new Error('connect ECONNREFUSED'));
+    const result = networkFailure('network', 'connect ECONNREFUSED');
 
     expect(result.ok).toBe(false);
     if (!result.ok) {

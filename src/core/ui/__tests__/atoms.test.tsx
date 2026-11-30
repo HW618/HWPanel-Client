@@ -15,6 +15,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import { StatusChip } from '../StatusChip';
 import { StatusDot } from '../StatusDot';
 import { Switch } from '../Switch';
+import { TextField } from '../TextField';
 import { MODES, renderWithTheme } from './helpers';
 
 const light = themes.light;
@@ -63,6 +64,7 @@ const samples: readonly (readonly [string, ReactElement])[] = [
   ],
   ['Switch', <Switch key="switch" value={false} onValueChange={() => {}} />],
   ['Checkbox', <Checkbox key="checkbox" checked={false} onChange={() => {}} label="Force" />],
+  ['TextField', <TextField key="text-field" label="Name" onChangeText={() => {}} value="" />],
 ];
 
 describe.each(MODES)('%s mode', (mode) => {

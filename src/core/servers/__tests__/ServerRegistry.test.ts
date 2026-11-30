@@ -186,6 +186,23 @@ describe('ServerRegistry', () => {
     });
   });
 
+  it('records probed version and hostname without dropping defaults', async () => {
+    const { registry } = makeRegistry();
+    const created = await registry.create(input, { isDefault: true });
+
+    const updated = await registry.updateProbe(created.id, {
+      hostname: 'prod' + '-ecs-01',
+      panelVersion: 'v2.5.1',
+    });
+
+    expect(updated).toMatchObject({
+      hostname: 'prod' + '-ecs-01',
+      isDefault: true,
+      panelVersion: 'v2.5.1',
+    });
+    expect(await registry.get(created.id)).toEqual(updated);
+  });
+
   it('rejects unknown ids', async () => {
     const { registry } = makeRegistry();
 

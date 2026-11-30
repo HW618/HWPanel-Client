@@ -7,8 +7,13 @@
  * can be configured.
  */
 
+import type { CookieJar } from './cookieJar';
+import type { TransportOutcome } from './envelope';
+
 /** contracts/api/auth.md §6. */
 export type AuthMode = 'api-key' | 'password';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface PanelEndpoint {
   /** `https` by default; plain HTTP is allowed by the product contract. */
@@ -23,15 +28,35 @@ export interface PanelEndpoint {
   allowSelfSigned: boolean;
   /** Normalised security entrance (no surrounding slashes); sent as a login header only. */
   entrance?: string;
-  /** TODO(T05): required once the connection form exists. */
   authMode?: AuthMode;
+}
+
+export interface TransportRequest {
+  method: HttpMethod;
+  /** Path relative to `/api/v2`, e.g. `/core/auth/login`. */
+  path: string;
+  /** JSON-serialisable body; omitted for GET. */
+  body?: unknown;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+export interface TransportAuth {
+  authMode: AuthMode;
+  /** API-Key signing material read from the vault by the caller. */
+  apiKey?: string;
+  cookieJar?: CookieJar;
+  /** Overrides `PanelEndpoint.entrance` when present. */
+  entrance?: string;
 }
 
 export interface PanelTransport {
   readonly endpoint: PanelEndpoint;
+  readonly cookieJar: CookieJar;
   /** Returns the native implementation identity, used to prove the module is linked. */
   ping(): Promise<string>;
   /** Pushes this instance's trust decision to the native layer. */
   applyTrustPolicy(): Promise<void>;
-  // TODO(T05): request() and openLogStream() land with the real session layer.
+  /** Executes one request and converts transport failures into `PanelError`. */
+  request<T>(request: TransportRequest): Promise<TransportOutcome<T>>;
 }

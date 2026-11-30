@@ -1,5 +1,9 @@
 export { default } from './src/HwpTransportModule';
-export type { HwpTransportNativeModule } from './src/HwpTransportModule';
+export type {
+  HwpTransportNativeModule,
+  HwpTransportRequest,
+  HwpTransportResponse,
+} from './src/HwpTransportModule';
 export {
   decodeBase64Utf8,
   decodeLogData,

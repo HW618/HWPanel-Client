@@ -47,4 +47,21 @@ describe('CookieJar', () => {
     expect(jar.listCookieNames()).toEqual(['session']);
     expect(JSON.stringify(jar.listCookieNames())).not.toContain('super-secret');
   });
+
+  it('round-trips a session snapshot without exposing cookie names', () => {
+    const jar = new CookieJar();
+    jar.applySetCookieHeaders(['session=abc; Path=/', 'pcsrftoken=csrf-1; Path=/']);
+
+    const snapshot = jar.snapshot();
+    expect(snapshot).toEqual({ pcsrftoken: 'csrf-1', session: 'abc' });
+
+    const restored = CookieJar.fromSnapshot(snapshot);
+    expect(restored.toCookieHeader()).toBe('session=abc; pcsrftoken=csrf-1');
+    expect(restored.csrfToken).toBe('csrf-1');
+  });
+
+  it('ignores malformed snapshots instead of crashing', () => {
+    expect(CookieJar.fromSnapshot(null).isEmpty()).toBe(true);
+    expect(CookieJar.fromSnapshot({ session: 42 }).toCookieHeader()).toBeUndefined();
+  });
 });

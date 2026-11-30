@@ -4,8 +4,9 @@ import { CSRF_COOKIE_NAME } from './api';
  * Per-server Cookie jar. RN's fetch does not persist cookies, so the session
  * mode has to carry them explicitly (`contracts/api/auth.md` §3.2).
  *
- * T01 keeps the jar in memory. TODO(T05): persist it through the credential
- * vault (SecureStore) and honour Path/Domain/Secure attributes.
+ * The jar stays in memory; `PanelSession` / the connection flow serialises its
+ * snapshot through `CredentialVault` (SecureStore). One jar per server origin,
+ * so Path/Domain attributes do not need a second partition.
  */
 export class CookieJar {
   private readonly cookies = new Map<string, string>();
@@ -54,6 +55,27 @@ export class CookieJar {
       return undefined;
     }
     return Array.from(this.cookies, ([name, value]) => `${name}=${value}`).join('; ');
+  }
+
+  /**
+   * Credentials-only serialisation for the encrypted session slot. Never log
+   * this value; `CredentialVault` stores it in Keychain/Keystore.
+   */
+  snapshot(): Record<string, string> {
+    return Object.fromEntries(this.cookies);
+  }
+
+  static fromSnapshot(value: unknown): CookieJar {
+    const jar = new CookieJar();
+    if (typeof value !== 'object' || value === null) {
+      return jar;
+    }
+    for (const [name, cookieValue] of Object.entries(value)) {
+      if (typeof cookieValue === 'string') {
+        jar.cookies.set(name, cookieValue);
+      }
+    }
+    return jar;
   }
 
   /** Debug-safe copy: names only. Never log values (they are credentials). */
