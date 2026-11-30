@@ -34,5 +34,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Tokens reproducible
+        run: npm run tokens:check
+
+      - name: Contrast gate
+        run: npm run contrast:check
+
       - name: Test
         run: npm run test -- --ci --runInBand

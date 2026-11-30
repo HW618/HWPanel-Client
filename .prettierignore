@@ -6,6 +6,7 @@ ios/
 android/
 assets/
 package-lock.json
+src/core/theme/tokens.generated.ts
 docs/
 contracts/
 CHANGELOG.md

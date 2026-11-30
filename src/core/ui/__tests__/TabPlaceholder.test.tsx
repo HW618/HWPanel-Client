@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ThemeProvider } from '@/core/theme';
+
 import { TabPlaceholder } from '../TabPlaceholder';
 
 const metrics = {
@@ -11,7 +13,11 @@ const metrics = {
 };
 
 function renderWithSafeArea(element: ReactElement) {
-  return render(<SafeAreaProvider initialMetrics={metrics}>{element}</SafeAreaProvider>);
+  return render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider>{element}</ThemeProvider>
+    </SafeAreaProvider>,
+  );
 }
 
 describe('TabPlaceholder', () => {

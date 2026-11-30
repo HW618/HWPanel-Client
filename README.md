@@ -27,8 +27,9 @@ npm run test        # jest
 npm run format      # Prettier
 npm run ios         # expo run:ios
 npm run android     # expo run:android
-npm run tokens:build # TODO(T02) 占位
-npm run tokens:check # TODO(T02) 占位
+npm run tokens:build # tokens.json → src/core/theme/tokens.generated.ts
+npm run tokens:check # CI：生成物是否可复现
+npm run contrast:check # 文字对比度门禁（16 组 ≥ 4.5:1）
 ```
 
 ## 目录
