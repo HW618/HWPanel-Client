@@ -54,6 +54,11 @@ export class PanelSession {
     return new PanelSession(options, transport);
   }
 
+  /** Trust/auth context this session was opened with (no secrets). */
+  get endpoint(): PanelEndpoint {
+    return this.options.endpoint;
+  }
+
   async request<T>(request: TransportRequest): Promise<TransportOutcome<T>> {
     const first = await this.transport.request<T>(request);
     if (first.ok || first.error.kind !== 'auth' || this.options.authMode !== 'password') {

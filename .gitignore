@@ -52,3 +52,6 @@ yarn-error.*
 
 # Local tooling
 .kotlin/
+
+# Agent planning scratch
+.planning/

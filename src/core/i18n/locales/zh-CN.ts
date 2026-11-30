@@ -207,6 +207,79 @@ const zhCN = {
         '所有 API-Key、密码与会话凭据均通过系统 Keychain / Keystore 加密保存在本机，直连您的 1Panel 服务器，无第三方中转。',
     },
   },
+  overview: {
+    live: {
+      interval: '{{seconds}}s 实时',
+      manual: '仅手动刷新',
+    },
+    refresh: '手动刷新',
+    host: {
+      uptime: '运行 {{duration}}',
+      version: '1Panel {{version}}',
+    },
+    uptime: {
+      days: '{{days}} 天 {{hours}} 小时',
+      hours: '{{hours}} 小时 {{minutes}} 分',
+      minutes: '{{minutes}} 分钟',
+      lessThanMinute: '不到 1 分钟',
+    },
+    core: {
+      title: '核心资源',
+      cores: '{{count}} 核',
+      load: '系统负载 (1/5/15m)',
+      swap: 'Swap 交换分区',
+    },
+    dimensions: {
+      cpu: 'CPU',
+      memory: '内存',
+      disk: '磁盘',
+    },
+    network: {
+      title: '网络流量',
+      up: '↑ 上行',
+      down: '↓ 下行',
+      total: '累计 ↑{{sent}} · ↓{{recv}}',
+    },
+    diskIo: {
+      title: '磁盘读写 I/O',
+      mounts: '{{count}} 个挂载点',
+      read: '读取',
+      write: '写入',
+      footer: '根分区 {{path}}',
+    },
+    process: {
+      title: '进程 Top 5',
+      sortCpu: '按 CPU',
+      sortMemory: '按内存',
+      columns: {
+        process: '进程名 / PID',
+        cpu: 'CPU',
+        memory: '内存',
+      },
+      readOnly: '只读',
+      empty: '暂无进程数据',
+      pid: 'PID {{pid}}',
+    },
+    switch: {
+      title: '切换服务器',
+      current: '当前',
+      viewAll: '查看全部面板',
+      add: '添加新面板',
+      default: '默认',
+    },
+    offline: {
+      title: '当前面板暂时无法连接',
+      message: '请检查网络或服务器状态，也可以切换到其他面板。',
+      retry: '立即重试',
+      settings: '检查连接设置',
+      switch: '切换其他服务器',
+    },
+    missing: {
+      title: '找不到该服务器',
+      message: '它可能已被删除，请返回面板列表重新选择。',
+      action: '返回面板列表',
+    },
+  },
 } as const;
 
 export default zhCN;

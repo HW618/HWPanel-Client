@@ -5,6 +5,7 @@
 ## 变更
 
 - 2026-11-27 / T06·T07 / 初版，端点已核实，响应字段待回填
+- 2026-11-30 / T06 / **v2.5.1 实测回填**：`current` 字段、`diskData` 元素、Top5 走 `/dashboard/current/top/*`、`base` 字段
 
 ## 1. 端点
 
@@ -52,6 +53,19 @@ procs, topCPUItems, topMemItems
 uptime, timeSinceUptime, runningTime, shotTime
 gpuData, npuData, xpuData
 ```
+
+`GET /dashboard/current/top/cpu` / `top/mem`：`data` 为 5 元素数组，
+元素 `{name, pid, percent, memory(字节), cmd, user}`。**实测 `current` 响应里的
+`topCPUItems` / `topMemItems` 为 null，Top5 必须走这两个端点。**
+
+`diskData` 元素（实测）：
+
+```
+path, type, device, total, free, used, usedPercent,   // usedPercent 为浮点
+inodesTotal, inodesUsed, inodesFree, inodesUsedPercent
+```
+
+根分区按 `path === "/"` 选取。
 
 `GET /hosts/monitor/setting`：
 
