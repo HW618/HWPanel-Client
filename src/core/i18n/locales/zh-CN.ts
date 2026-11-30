@@ -677,7 +677,7 @@ const zhCN = {
     back: '返回',
     refresh: '刷新',
     retry: '重试',
-    notice: '当前版本支持网站运行状态与 SSL 证书巡检，配置与建站功能将于二期提供',
+    notice: '当前版本支持网站运行状态与 SSL 证书巡检，配置与建站将在后续版本支持。',
     searchPlaceholder: '按域名或备注名搜索',
     filters: {
       all: '全部',

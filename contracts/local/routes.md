@@ -52,4 +52,5 @@
 ## 4. 禁止
 
 - 无 `/terminal`、`/files`、`/ai`、`/websites/new`、`/websites/:id/edit`、`/containers/new`、`/compose/new`、`/tasks/new`。
-- 路由白名单由一条测试守护：扫描 `app/**/_layout.tsx` 与 `router.push/get` 的字符串，出现表外路径即失败。
+- 路由白名单由 `src/core/scope` 与 `scripts/check-scope.mjs` 守护：扫描 `app/**` 实际路由文件与
+  `router.push/replace` / `pathname:` 的静态字符串，出现表外路径即失败。

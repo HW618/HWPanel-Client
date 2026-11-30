@@ -15,7 +15,9 @@
     "format:check": "prettier --check .",
     "tokens:build": "node scripts/build-tokens.mjs build",
     "tokens:check": "node scripts/build-tokens.mjs check",
-    "contrast:check": "node scripts/check-contrast.mjs"
+    "contrast:check": "node scripts/check-contrast.mjs",
+    "scope:check": "node scripts/check-scope.mjs",
+    "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
