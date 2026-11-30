@@ -1,6 +1,11 @@
 import ExpoModulesCore
 import Foundation
 
+struct HwpSocketError: Error, LocalizedError {
+  let message: String
+  var errorDescription: String? { message }
+}
+
 /**
  * `HwpTransport` — panel HTTP transport with a per-instance TLS relaxation.
  *
@@ -10,9 +15,13 @@ import Foundation
  */
 public class HwpTransportModule: Module {
   private let sessionFactory = HwpSessionFactory()
+  private var sockets: [String: (session: URLSession, task: URLSessionWebSocketTask)] = [:]
+  private let socketsLock = NSLock()
 
   public func definition() -> ModuleDefinition {
     Name("HwpTransport")
+
+    Events("onSocketEvent")
 
     Constant("platform") {
       "ios"
@@ -111,6 +120,101 @@ public class HwpTransportModule: Module {
       defer { lock.unlock() }
       return payload
     }
+
+    /**
+     * WebSocket on the same per-host trust policy. Frames arrive as
+     * `onSocketEvent` events; `closeWebSocket` is idempotent.
+     */
+    AsyncFunction("openWebSocket") { (input: [String: Any]) -> String in
+      guard let urlString = input["url"] as? String,
+            let url = URL(string: urlString) else {
+        throw HwpSocketError(message: "Invalid WebSocket URL")
+      }
+
+      var request = URLRequest(url: url)
+      if let headers = input["headers"] as? [String: String] {
+        for (name, value) in headers {
+          request.setValue(value, forHTTPHeaderField: name)
+        }
+      }
+
+      let session = self.sessionFactory.makeSession()
+      let task = session.webSocketTask(with: request)
+      let id = UUID().uuidString
+
+      self.socketsLock.lock()
+      self.sockets[id] = (session, task)
+      self.socketsLock.unlock()
+
+      task.resume()
+      self.receive(id: id)
+      return id
+    }
+
+    AsyncFunction("sendWebSocket") { (id: String, message: String) -> Bool in
+      guard let entry = self.entry(id: id) else {
+        return false
+      }
+      entry.task.send(.string(message)) { [weak self] error in
+        if let error {
+          self?.finish(id: id, reason: error.localizedDescription)
+        }
+      }
+      return true
+    }
+
+    AsyncFunction("closeWebSocket") { (id: String) in
+      guard let entry = self.take(id: id) else {
+        return
+      }
+      entry.task.cancel(with: .normalClosure, reason: nil)
+      entry.session.invalidateAndCancel()
+    }
+  }
+
+  private func entry(id: String) -> (session: URLSession, task: URLSessionWebSocketTask)? {
+    socketsLock.lock()
+    defer { socketsLock.unlock() }
+    return sockets[id]
+  }
+
+  private func take(id: String) -> (session: URLSession, task: URLSessionWebSocketTask)? {
+    socketsLock.lock()
+    defer { socketsLock.unlock() }
+    return sockets.removeValue(forKey: id)
+  }
+
+  private func receive(id: String) {
+    guard let entry = entry(id: id) else {
+      return
+    }
+    entry.task.receive { [weak self] result in
+      guard let self else { return }
+      switch result {
+      case .success(let message):
+        switch message {
+        case .string(let text):
+          self.sendEvent("onSocketEvent", ["id": id, "type": "message", "data": text])
+        case .data(let data):
+          if let text = String(data: data, encoding: .utf8) {
+            self.sendEvent("onSocketEvent", ["id": id, "type": "message", "data": text])
+          }
+        @unknown default:
+          break
+        }
+        self.receive(id: id)
+      case .failure(let error):
+        self.finish(id: id, reason: error.localizedDescription)
+      }
+    }
+  }
+
+  private func finish(id: String, reason: String?) {
+    guard let entry = take(id: id) else {
+      return
+    }
+    entry.session.invalidateAndCancel()
+    sendEvent("onSocketEvent", ["id": id, "type": "close", "reason": reason ?? ""])
   }
 
   private static func failure(code: String, message: String) -> [String: Any] {

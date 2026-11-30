@@ -1,16 +1,22 @@
 package expo.modules.hwptransport
 
+import android.os.Bundle
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.security.cert.CertificateException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /**
  * `HwpTransport` — panel HTTP transport with a per-instance TLS relaxation.
@@ -19,8 +25,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * owns TLS, timeouts and byte transfer.
  */
 class HwpTransportModule : Module() {
+  private val sockets = ConcurrentHashMap<String, WebSocket>()
+
   override fun definition() = ModuleDefinition {
     Name("HwpTransport")
+
+    Events("onSocketEvent")
 
     Constant("platform") {
       "android"
@@ -89,6 +99,57 @@ class HwpTransportModule : Module() {
         failure(classified.first, classified.second)
       }
     }
+
+    // WebSocket on the same per-host trust policy; frames arrive as events.
+    AsyncFunction("openWebSocket") { input: Map<String, Any?> ->
+      val url = (input["url"] as? String)?.toHttpUrlOrNull()
+        ?: throw IllegalArgumentException("Invalid WebSocket URL")
+      val builder = Request.Builder().url(url)
+      (input["headers"] as? Map<*, *>)?.forEach { (key, value) ->
+        if (key is String && value is String) {
+          builder.header(key, value)
+        }
+      }
+
+      val id = UUID.randomUUID().toString()
+      val client = HwpClientFactory.clientFor(url.host, url.port)
+      val socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
+        override fun onMessage(webSocket: WebSocket, text: String) {
+          emitEvent(id, "message", text, null)
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+          sockets.remove(id)
+          emitEvent(id, "close", null, reason.ifEmpty { "closed ($code)" })
+        }
+
+        override fun onFailure(webSocket: WebSocket, error: Throwable, response: Response?) {
+          sockets.remove(id)
+          emitEvent(id, "close", null, error.message ?: error.javaClass.simpleName)
+        }
+      })
+      sockets[id] = socket
+      id
+    }
+
+    AsyncFunction("sendWebSocket") { id: String, message: String ->
+      sockets[id]?.send(message) ?: false
+    }
+
+    AsyncFunction("closeWebSocket") { id: String ->
+      sockets.remove(id)?.close(1000, "client closed")
+      Unit
+    }
+  }
+
+  private fun emitEvent(id: String, type: String, data: String?, reason: String?) {
+    val body = Bundle().apply {
+      putString("id", id)
+      putString("type", type)
+      if (data != null) putString("data", data)
+      if (reason != null) putString("reason", reason)
+    }
+    sendEvent("onSocketEvent", body)
   }
 
   private fun failure(code: String, message: String): Map<String, Any> = mapOf(

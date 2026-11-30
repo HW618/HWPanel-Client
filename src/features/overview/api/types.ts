@@ -22,7 +22,18 @@ export interface DiskRow {
 export interface ResourceSnapshot {
   cpuPercent: number;
   load: { l1: number; l5: number; l15: number };
-  memory: { total: number; used: number; percent: number };
+  memory: {
+    total: number;
+    used: number;
+    percent: number;
+    available: number;
+    /** Buffers/cache, shown in the memory drill-down. */
+    cache: number;
+    /** Shmem (kernel shared memory). */
+    shard: number;
+  };
+  /** Per-logical-core utilisation, used by the CPU drill-down. */
+  cpuDetailedPercent: number[];
   swap: { total: number; used: number; percent: number };
   disks: DiskRow[];
   io: { readBytes: number; writeBytes: number };

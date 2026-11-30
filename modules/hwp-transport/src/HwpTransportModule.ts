@@ -19,7 +19,24 @@ export interface HwpTransportResponse {
   errorMessage?: string;
 }
 
-export declare class HwpTransportNativeModule extends NativeModule {
+export interface HwpWebSocketRequest {
+  url: string;
+  headers: Record<string, string>;
+}
+
+export interface HwpWebSocketEvent {
+  /** Socket id returned by `openWebSocket`. */
+  id: string;
+  type: 'message' | 'close';
+  /** Text frame payload for `message` events. */
+  data?: string;
+  code?: number;
+  reason?: string;
+}
+
+export declare class HwpTransportNativeModule extends NativeModule<{
+  onSocketEvent: (event: HwpWebSocketEvent) => void;
+}> {
   readonly platform: 'ios' | 'android';
   /** Native identity, used to prove the local module is linked. */
   ping(): Promise<string>;
@@ -32,6 +49,10 @@ export declare class HwpTransportNativeModule extends NativeModule {
   getAllowedHosts(): Promise<string[]>;
   /** One HTTP request through URLSession / OkHttp with this module's trust policy. */
   request(input: HwpTransportRequest): Promise<HwpTransportResponse>;
+  /** Opens a WebSocket with the same per-host TLS policy; resolves with its id. */
+  openWebSocket(input: HwpWebSocketRequest): Promise<string>;
+  sendWebSocket(id: string, message: string): Promise<void>;
+  closeWebSocket(id: string): Promise<void>;
 }
 
 export default requireNativeModule<HwpTransportNativeModule>('HwpTransport');

@@ -5,6 +5,7 @@ import type { TransportOutcome } from '@/core/transport/envelope';
 import {
   PanelRequestError,
   fetchHostSummary,
+  fetchNetOptions,
   fetchSnapshot,
   fetchTopProcesses,
   overviewKeys,
@@ -60,6 +61,35 @@ describe('fetchSnapshot', () => {
     await expect(fetchSnapshot(session)).rejects.toMatchObject({
       panelError: { kind: 'network' },
     });
+  });
+});
+
+describe('fetchSnapshot options', () => {
+  it('uses the requested network interface', async () => {
+    const session = fakeSession(ok({ cpuPercent: 1 }));
+
+    await fetchSnapshot(session, { net: 'eth0' });
+
+    expect(session.request).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/dashboard/current/all/eth0',
+    });
+  });
+});
+
+describe('fetchNetOptions', () => {
+  it('returns the interface list', async () => {
+    const session = fakeSession(ok(['all', 'eth0', 'lo']));
+
+    expect(await fetchNetOptions(session)).toEqual(['all', 'eth0', 'lo']);
+    expect(session.request).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/hosts/monitor/netoptions',
+    });
+  });
+
+  it('returns an empty list on failure', async () => {
+    expect(await fetchNetOptions(fakeSession(failure()))).toEqual([]);
   });
 });
 

@@ -9,6 +9,8 @@ const ZERO: TransferRates = { down: 0, read: 0, up: 0, write: 0 };
 export function useTransferRates(
   serverId: string,
   snapshot: ResourceSnapshot | undefined,
+  /** Extra baseline key (e.g. the selected network interface). */
+  resetKey = '',
 ): TransferRates {
   const previous = useRef<RateSample | null>(null);
   const [rates, setRates] = useState<TransferRates>(ZERO);
@@ -16,7 +18,7 @@ export function useTransferRates(
   useEffect(() => {
     previous.current = null;
     setRates(ZERO);
-  }, [serverId]);
+  }, [serverId, resetKey]);
 
   useEffect(() => {
     if (snapshot == null) {

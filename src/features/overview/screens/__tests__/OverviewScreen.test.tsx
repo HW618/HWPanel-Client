@@ -1,6 +1,6 @@
 // i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
@@ -26,6 +26,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/features/servers/api/serverRegistry', () => ({
   SERVERS_QUERY_KEY: ['servers', 'list'],
   getServer: jest.fn(),
+  listServers: jest.fn(),
 }));
 
 jest.mock('@/features/servers/api/session', () => ({
@@ -40,6 +41,7 @@ jest.mock('../../api/overview', () => ({
 }));
 
 const mockGetServer = registryApi.getServer as jest.Mock;
+const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchHost = overviewApi.fetchHostSummary as jest.Mock;
 const mockFetchSnapshot = overviewApi.fetchSnapshot as jest.Mock;
@@ -66,7 +68,15 @@ function snapshot(overrides: Partial<ResourceSnapshot> = {}): ResourceSnapshot {
     disks: [{ path: '/', total: 30_467_424_256, used: 4_979_855_360, percent: 16.3448 }],
     io: { readBytes: 1024, writeBytes: 2048 },
     load: { l1: 0.12, l5: 0.08, l15: 0.05 },
-    memory: { percent: 25, total: 4_294_967_296, used: 1_073_741_824 },
+    memory: {
+      available: 3_221_225_472,
+      cache: 536_870_912,
+      percent: 25,
+      shard: 0,
+      total: 4_294_967_296,
+      used: 1_073_741_824,
+    },
+    cpuDetailedPercent: [50, 50],
     net: { sent: 23_517_294, recv: 16_309_035 },
     swap: { percent: 0, total: 1_073_741_824, used: 0 },
     uptimeSeconds: 9232,
@@ -94,6 +104,7 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetServer.mockResolvedValue(record());
+  mockListServers.mockResolvedValue([]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });
   mockFetchHost.mockResolvedValue({
     cpuCores: 2,
@@ -109,7 +120,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  queryClient.clear();
+  act(() => {
+    queryClient.clear();
+  });
 });
 
 describe('OverviewScreen', () => {
@@ -164,6 +177,35 @@ describe('OverviewScreen', () => {
     await waitFor(() =>
       expect(mockFetchProcesses).toHaveBeenCalledWith(expect.anything(), 'memory'),
     );
+  });
+
+  it('drills into the matching metric tab from the gauges and cards', async () => {
+    renderScreen();
+    await screen.findByText('agent');
+
+    fireEvent.press(screen.getByTestId('ring-cpu'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/overview/metrics/[tab]',
+      params: { serverId: 'srv-1', tab: 'cpu' },
+    });
+
+    fireEvent.press(screen.getByText(t('overview.network.title')));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(tabs)/overview/metrics/[tab]',
+      params: { serverId: 'srv-1', tab: 'network' },
+    });
+
+    fireEvent.press(screen.getByText(t('overview.diskIo.title')));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(tabs)/overview/metrics/[tab]',
+      params: { serverId: 'srv-1', tab: 'disk' },
+    });
+
+    fireEvent.press(screen.getByText(t('overview.process.viewAll')));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(tabs)/overview/metrics/[tab]',
+      params: { serverId: 'srv-1', tab: 'processes' },
+    });
   });
 
   it('handles a deleted server', async () => {

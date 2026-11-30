@@ -61,6 +61,16 @@ export function OverviewScreen() {
     }
   }, [refresh]);
 
+  const openMetric = useCallback(
+    (tab: 'cpu' | 'memory' | 'disk' | 'network' | 'processes') => {
+      router.push({
+        pathname: '/(tabs)/overview/metrics/[tab]',
+        params: { serverId, tab },
+      });
+    },
+    [router, serverId],
+  );
+
   if (missing) {
     return (
       <View
@@ -200,6 +210,7 @@ export function OverviewScreen() {
               disk={disk}
               load={snapshot.load}
               memory={snapshot.memory}
+              onPressDimension={openMetric}
               swap={snapshot.swap}
             />
             <View style={{ flexDirection: 'row', gap: theme.spacing.cardGap }}>
@@ -209,6 +220,7 @@ export function OverviewScreen() {
                   recv: formatBytes(snapshot.net.recv),
                   sent: formatBytes(snapshot.net.sent),
                 })}
+                onPress={() => openMetric('network')}
                 rows={[
                   {
                     color: theme.color['chart.netUp'],
@@ -226,6 +238,7 @@ export function OverviewScreen() {
               <MetricSummaryCard
                 badge={t('overview.diskIo.mounts', { count: snapshot.disks.length })}
                 footer={root != null ? t('overview.diskIo.footer', { path: root.path }) : undefined}
+                onPress={() => openMetric('disk')}
                 rows={[
                   { label: t('overview.diskIo.read'), value: formatRate(rates.read) },
                   { label: t('overview.diskIo.write'), value: formatRate(rates.write) },
@@ -235,6 +248,7 @@ export function OverviewScreen() {
             </View>
             <ProcessTopCard
               onChangeSort={overview.setSort}
+              onPressMore={() => openMetric('processes')}
               rows={overview.processQuery.data ?? []}
               sort={overview.sort}
             />

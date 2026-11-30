@@ -1,4 +1,4 @@
-import { Text, View, type DimensionValue } from 'react-native';
+import { Pressable, Text, View, type DimensionValue } from 'react-native';
 
 import { useTranslation } from '@/core/i18n';
 import { useAppTheme } from '@/core/theme';
@@ -10,13 +10,21 @@ export interface ProcessTopCardProps {
   rows: readonly ProcessRow[];
   sort: ProcessSort;
   onChangeSort: (sort: ProcessSort) => void;
+  /** Opens the full read-only process table (AC-03.2). */
+  onPressMore?: () => void;
   testID?: string;
 }
 
 const MAX_ROWS = 5;
 
 /** Read-only process Top 5 (contracts/api/monitor.md §3.5: no kill actions). */
-export function ProcessTopCard({ rows, sort, onChangeSort, testID }: ProcessTopCardProps) {
+export function ProcessTopCard({
+  rows,
+  sort,
+  onChangeSort,
+  onPressMore,
+  testID,
+}: ProcessTopCardProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const visible = rows.slice(0, MAX_ROWS);
@@ -48,6 +56,18 @@ export function ProcessTopCard({ rows, sort, onChangeSort, testID }: ProcessTopC
             {t('overview.process.readOnly')}
           </Text>
         </View>
+        {onPressMore != null ? (
+          <Pressable accessibilityRole="button" hitSlop={theme.spacing['2']} onPress={onPressMore}>
+            <Text
+              style={{
+                ...textStyle(theme, 'caption'),
+                color: theme.color['brand.primary'],
+              }}
+            >
+              {t('overview.process.viewAll')}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={{ marginTop: theme.spacing['3'] }}>

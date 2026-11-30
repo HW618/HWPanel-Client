@@ -1,9 +1,11 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatBytes, formatLoad } from '@/core/format';
 import { useTranslation } from '@/core/i18n';
 import { useAppTheme } from '@/core/theme';
 import { Card, RingGauge, textStyle } from '@/core/ui';
+
+export type ResourceDimension = 'cpu' | 'memory' | 'disk';
 
 export interface ResourceOverviewCardProps {
   cpuPercent: number;
@@ -12,7 +14,8 @@ export interface ResourceOverviewCardProps {
   disk: { used: number; total: number; percent: number };
   swap: { used: number; total: number; percent: number };
   load: { l1: number; l5: number; l15: number };
-  /** CPU/内存/磁盘 环点击下钻由 T07 接线。 */
+  /** Ring tap opens the matching drill-down tab (AC-03.2). */
+  onPressDimension?: (dimension: ResourceDimension) => void;
   testID?: string;
 }
 
@@ -23,6 +26,7 @@ export function ResourceOverviewCard({
   disk,
   swap,
   load,
+  onPressDimension,
   testID,
 }: ResourceOverviewCardProps) {
   const theme = useAppTheme();
@@ -40,27 +44,45 @@ export function ResourceOverviewCard({
           marginTop: theme.spacing['4'],
         }}
       >
-        <RingGauge
-          detail={t('overview.core.cores', { count: cpuCores })}
-          dimension="cpu"
-          label={t('overview.dimensions.cpu')}
-          percent={cpuPercent}
-          testID="ring-cpu"
-        />
-        <RingGauge
-          detail={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}`}
-          dimension="memory"
-          label={t('overview.dimensions.memory')}
-          percent={memory.percent}
-          testID="ring-memory"
-        />
-        <RingGauge
-          detail={`${formatBytes(disk.used)} / ${formatBytes(disk.total)}`}
-          dimension="disk"
-          label={t('overview.dimensions.disk')}
-          percent={disk.percent}
-          testID="ring-disk"
-        />
+        <Pressable
+          accessibilityLabel={t('overview.dimensions.cpu')}
+          accessibilityRole="button"
+          onPress={() => onPressDimension?.('cpu')}
+        >
+          <RingGauge
+            detail={t('overview.core.cores', { count: cpuCores })}
+            dimension="cpu"
+            label={t('overview.dimensions.cpu')}
+            percent={cpuPercent}
+            testID="ring-cpu"
+          />
+        </Pressable>
+        <Pressable
+          accessibilityLabel={t('overview.dimensions.memory')}
+          accessibilityRole="button"
+          onPress={() => onPressDimension?.('memory')}
+        >
+          <RingGauge
+            detail={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}`}
+            dimension="memory"
+            label={t('overview.dimensions.memory')}
+            percent={memory.percent}
+            testID="ring-memory"
+          />
+        </Pressable>
+        <Pressable
+          accessibilityLabel={t('overview.dimensions.disk')}
+          accessibilityRole="button"
+          onPress={() => onPressDimension?.('disk')}
+        >
+          <RingGauge
+            detail={`${formatBytes(disk.used)} / ${formatBytes(disk.total)}`}
+            dimension="disk"
+            label={t('overview.dimensions.disk')}
+            percent={disk.percent}
+            testID="ring-disk"
+          />
+        </Pressable>
       </View>
       <View
         style={{

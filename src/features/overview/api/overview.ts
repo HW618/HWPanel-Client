@@ -42,13 +42,19 @@ export async function fetchHostSummary(session: PanelSession): Promise<HostSumma
   return outcome.ok ? parseHostSummary(outcome.data) : null;
 }
 
-export async function fetchSnapshot(session: PanelSession): Promise<ResourceSnapshot> {
-  const data = await requestOrThrow<unknown>(session, '/dashboard/current/all/all');
+export async function fetchSnapshot(
+  session: PanelSession,
+  options: { net?: string; io?: string } = {},
+): Promise<ResourceSnapshot> {
+  const io = encodeURIComponent(options.io ?? 'all');
+  const net = encodeURIComponent(options.net ?? 'all');
+  const data = await requestOrThrow<unknown>(session, `/dashboard/current/${io}/${net}`);
   return (
     parseResourceSnapshot(data) ?? {
       cpuPercent: 0,
       load: { l1: 0, l5: 0, l15: 0 },
-      memory: { total: 0, used: 0, percent: 0 },
+      memory: { total: 0, used: 0, percent: 0, available: 0, cache: 0, shard: 0 },
+      cpuDetailedPercent: [],
       swap: { total: 0, used: 0, percent: 0 },
       disks: [],
       io: { readBytes: 0, writeBytes: 0 },
@@ -56,6 +62,20 @@ export async function fetchSnapshot(session: PanelSession): Promise<ResourceSnap
       uptimeSeconds: 0,
     }
   );
+}
+
+/** Interface names for the network drill-down (`all` first). */
+export async function fetchNetOptions(session: PanelSession): Promise<string[]> {
+  const outcome = await session.request<unknown>({
+    method: 'GET',
+    path: '/hosts/monitor/netoptions',
+  });
+  if (!outcome.ok) {
+    return [];
+  }
+  return Array.isArray(outcome.data)
+    ? outcome.data.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : [];
 }
 
 export async function fetchTopProcesses(

@@ -3,6 +3,8 @@ export type {
   HwpTransportNativeModule,
   HwpTransportRequest,
   HwpTransportResponse,
+  HwpWebSocketEvent,
+  HwpWebSocketRequest,
 } from './src/HwpTransportModule';
 export {
   decodeBase64Utf8,

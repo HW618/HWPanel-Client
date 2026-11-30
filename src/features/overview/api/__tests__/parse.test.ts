@@ -10,7 +10,11 @@ const snapshotPayload = {
   cpuUsedPercent: 4.2,
   memoryTotal: 4_294_967_296,
   memoryUsed: 1_073_741_824,
+  memoryAvailable: 3_221_225_472,
+  memoryCache: 536_870_912,
+  memoryShard: 0,
   memoryUsedPercent: 25,
+  cpuDetailedPercent: [4.5, 3.5],
   swapMemoryTotal: 1_073_741_824,
   swapMemoryUsed: 0,
   swapMemoryUsedPercent: 0,
@@ -50,8 +54,12 @@ describe('parseResourceSnapshot', () => {
     expect(snapshot?.memory).toEqual({
       total: 4_294_967_296,
       used: 1_073_741_824,
+      available: 3_221_225_472,
+      cache: 536_870_912,
+      shard: 0,
       percent: 25,
     });
+    expect(snapshot?.cpuDetailedPercent).toEqual([4.5, 3.5]);
     expect(snapshot?.swap).toEqual({ total: 1_073_741_824, used: 0, percent: 0 });
     expect(snapshot?.io).toEqual({ readBytes: 1024, writeBytes: 2048 });
     expect(snapshot?.net).toEqual({ sent: 23_517_294, recv: 16_309_035 });
@@ -75,7 +83,15 @@ describe('parseResourceSnapshot', () => {
     const snapshot = parseResourceSnapshot({ cpuPercent: '9' });
 
     expect(snapshot?.cpuPercent).toBe(0);
-    expect(snapshot?.memory).toEqual({ total: 0, used: 0, percent: 0 });
+    expect(snapshot?.memory).toEqual({
+      total: 0,
+      used: 0,
+      available: 0,
+      cache: 0,
+      shard: 0,
+      percent: 0,
+    });
+    expect(snapshot?.cpuDetailedPercent).toEqual([]);
     expect(snapshot?.disks).toEqual([]);
   });
 

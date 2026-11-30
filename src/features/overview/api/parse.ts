@@ -62,7 +62,11 @@ export function parseResourceSnapshot(data: unknown): ResourceSnapshot | null {
       total: num(source, 'memoryTotal'),
       used: num(source, 'memoryUsed'),
       percent: num(source, 'memoryUsedPercent'),
+      available: num(source, 'memoryAvailable'),
+      cache: num(source, 'memoryCache'),
+      shard: num(source, 'memoryShard'),
     },
+    cpuDetailedPercent: numbers(source.cpuDetailedPercent),
     swap: {
       total: num(source, 'swapMemoryTotal'),
       used: num(source, 'swapMemoryUsed'),
@@ -79,6 +83,12 @@ export function parseResourceSnapshot(data: unknown): ResourceSnapshot | null {
     },
     uptimeSeconds: num(source, 'uptime'),
   };
+}
+
+function numbers(value: unknown): number[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+    : [];
 }
 
 function parseDisks(value: unknown): DiskRow[] {

@@ -5,7 +5,13 @@ import { CookieJar } from '@/core/transport/cookieJar';
 import { createPanelTransport } from '@/core/transport/createPanelTransport';
 import type { TransportOutcome } from '@/core/transport/envelope';
 import type { TransportRuntime } from '@/core/transport/nativeTransport';
-import type { PanelEndpoint, PanelTransport, TransportRequest } from '@/core/transport/types';
+import type {
+  OpenWebSocketRequest,
+  PanelEndpoint,
+  PanelSocket,
+  PanelTransport,
+  TransportRequest,
+} from '@/core/transport/types';
 
 import { ConnectionAttempt } from './ConnectionAttempt';
 
@@ -57,6 +63,11 @@ export class PanelSession {
   /** Trust/auth context this session was opened with (no secrets). */
   get endpoint(): PanelEndpoint {
     return this.options.endpoint;
+  }
+
+  /** WebSocket on the same auth/TLS context; used for the process stream. */
+  openWebSocket(request: OpenWebSocketRequest): Promise<PanelSocket> {
+    return this.transport.openWebSocket(request);
   }
 
   async request<T>(request: TransportRequest): Promise<TransportOutcome<T>> {

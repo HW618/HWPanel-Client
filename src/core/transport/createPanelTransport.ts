@@ -115,6 +115,54 @@ export function createPanelTransport(
 
     applyTrustPolicy,
 
+    async openWebSocket(request) {
+      const openSocket = runtime.openWebSocket;
+      const sendSocket = runtime.sendWebSocket;
+      const closeSocket = runtime.closeWebSocket;
+      const onEvent = runtime.addWebSocketListener;
+      if (openSocket == null || sendSocket == null || closeSocket == null || onEvent == null) {
+        throw new Error('WebSocket support is unavailable');
+      }
+
+      // Same header policy as HTTP; the handshake is a GET (no CSRF token).
+      const headers = buildRequestHeaders({
+        authMode,
+        cookieJar,
+        entrance: options.entrance ?? normalized.entrance,
+        method: 'GET',
+        path: request.path,
+        ...(authMode === 'api-key' && options.apiKey != null
+          ? { apiKey: { apiKey: options.apiKey, timestampSeconds: currentTimestampSeconds() } }
+          : {}),
+      });
+      const url = buildRequestUrl(origin, request.path).replace(/^http/, 'ws');
+      const id = await openSocket({ headers, url });
+
+      let unsubscribe = () => undefined as void;
+      unsubscribe = onEvent((event) => {
+        if (event.id !== id) {
+          return;
+        }
+        if (event.type === 'message') {
+          request.onMessage(event.data ?? '');
+          return;
+        }
+        unsubscribe();
+        request.onClose(event.reason);
+      });
+
+      return {
+        id,
+        async send(message: string) {
+          await sendSocket(id, message);
+        },
+        async close() {
+          unsubscribe();
+          await closeSocket(id);
+        },
+      };
+    },
+
     async request<T>(request: TransportRequest) {
       const outcome = await execute<T>(request);
       if (!outcome.ok && isCsrfRejection(outcome.error.message, request.method)) {
