@@ -43,7 +43,12 @@ describe.each(MODES)('%s mode', (mode) => {
 describe('ServerCard', () => {
   it('marks the default server', () => {
     renderWithTheme(
-      <ServerCard onMenu={() => {}} onPress={() => {}} server={record({ isDefault: true })} status="online" />,
+      <ServerCard
+        onMenu={() => {}}
+        onPress={() => {}}
+        server={record({ isDefault: true })}
+        status="online"
+      />,
     );
 
     expect(screen.getByText(t('servers.card.default'))).toBeOnTheScreen();
@@ -85,8 +90,8 @@ describe('ServerCard', () => {
     expect(onMenu).toHaveBeenCalledTimes(1);
   });
 
-  it('renders CPU and memory metrics only when provided', () => {
-    const { rerender } = renderWithTheme(
+  it('renders CPU and memory metrics when provided', () => {
+    renderWithTheme(
       <ServerCard
         cpuPercent={42}
         memPercent={73}
@@ -99,9 +104,14 @@ describe('ServerCard', () => {
 
     expect(screen.getByText('42%')).toBeOnTheScreen();
     expect(screen.getByText('73%')).toBeOnTheScreen();
+  });
 
-    rerender(<ServerCard onMenu={() => {}} onPress={() => {}} server={record()} status="online" />);
+  it('omits metrics when data is unavailable', () => {
+    renderWithTheme(
+      <ServerCard onMenu={() => {}} onPress={() => {}} server={record()} status="online" />,
+    );
 
     expect(screen.queryByText('42%')).toBeNull();
+    expect(screen.queryByText(t('servers.card.cpu'))).toBeNull();
   });
 });

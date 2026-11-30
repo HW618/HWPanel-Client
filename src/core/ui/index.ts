@@ -58,3 +58,5 @@ export { Toast } from './Toast';
 export type { ToastProps } from './Toast';
 export { gaugeColor, loadTone, toneColors } from './tone';
 export type { GaugeDimension, LoadTone, Tone, ToneColors } from './tone';
+export { shadowStyle, textStyle } from './style';
+export type { ShadowLevel } from './style';

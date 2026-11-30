@@ -87,7 +87,6 @@ export function useServerPresence(servers: readonly ServerRecord[], enabled: boo
   }, [enabled, signature]);
 
   return {
-    presence: (serverId: string): PresenceSnapshot =>
-      presence[serverId] ?? { status: 'checking' },
+    presence: (serverId: string): PresenceSnapshot => presence[serverId] ?? { status: 'checking' },
   };
 }

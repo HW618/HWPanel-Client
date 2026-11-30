@@ -12,7 +12,6 @@ export function filterServers(
 
   return servers.filter(
     (server) =>
-      server.name.toLowerCase().includes(needle) ||
-      server.endpoint.toLowerCase().includes(needle),
+      server.name.toLowerCase().includes(needle) || server.endpoint.toLowerCase().includes(needle),
   );
 }

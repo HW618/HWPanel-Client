@@ -1,8 +1,4 @@
-import {
-  ServerInputError,
-  normalizeEntrance,
-  normalizeServerInput,
-} from '../endpoint';
+import { ServerInputError, normalizeEntrance, normalizeServerInput } from '../endpoint';
 
 describe('normalizeEntrance', () => {
   it('trims whitespace and surrounding slashes', () => {
@@ -19,14 +15,15 @@ describe('normalizeEntrance', () => {
 
 describe('normalizeServerInput', () => {
   it('defaults to https and strips the trailing slash', () => {
-    expect(normalizeServerInput({ authMode: 'api-key', endpoint: 'panel.example.com', name: 'Prod' }))
-      .toEqual({
-        allowSelfSigned: false,
-        authMode: 'api-key',
-        endpoint: 'https://panel.example.com',
-        entrance: undefined,
-        name: 'Prod',
-      });
+    expect(
+      normalizeServerInput({ authMode: 'api-key', endpoint: 'panel.example.com', name: 'Prod' }),
+    ).toEqual({
+      allowSelfSigned: false,
+      authMode: 'api-key',
+      endpoint: 'https://panel.example.com',
+      entrance: undefined,
+      name: 'Prod',
+    });
   });
 
   it('keeps an explicit protocol, port and normalised entrance', () => {
@@ -47,8 +44,13 @@ describe('normalizeServerInput', () => {
   });
 
   it('drops the default port', () => {
-    expect(normalizeServerInput({ authMode: 'api-key', endpoint: 'https://panel.example.com:443', name: 'P' }).endpoint)
-      .toBe('https://panel.example.com');
+    expect(
+      normalizeServerInput({
+        authMode: 'api-key',
+        endpoint: 'https://panel.example.com:443',
+        name: 'P',
+      }).endpoint,
+    ).toBe('https://panel.example.com');
   });
 
   it.each([
@@ -71,10 +73,15 @@ describe('normalizeServerInput', () => {
   });
 
   it('rejects an empty or oversized name', () => {
-    expect(() => normalizeServerInput({ authMode: 'api-key', endpoint: 'https://p.example', name: ' ' }))
-      .toThrow(ServerInputError);
     expect(() =>
-      normalizeServerInput({ authMode: 'api-key', endpoint: 'https://p.example', name: 'x'.repeat(33) }),
+      normalizeServerInput({ authMode: 'api-key', endpoint: 'https://p.example', name: ' ' }),
+    ).toThrow(ServerInputError);
+    expect(() =>
+      normalizeServerInput({
+        authMode: 'api-key',
+        endpoint: 'https://p.example',
+        name: 'x'.repeat(33),
+      }),
     ).toThrow(ServerInputError);
   });
 });

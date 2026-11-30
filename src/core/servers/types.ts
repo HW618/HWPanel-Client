@@ -30,6 +30,4 @@ export interface ServerInput {
 }
 
 export type Entry =
-  | { kind: 'servers-empty' }
-  | { kind: 'servers-list' }
-  | { kind: 'dashboard'; serverId: string };
+  { kind: 'servers-empty' } | { kind: 'servers-list' } | { kind: 'dashboard'; serverId: string };

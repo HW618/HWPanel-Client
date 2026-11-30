@@ -1,6 +1,4 @@
-import { probeServer } from '../presence';
-
-type FetchImpl = (input: string, init?: RequestInit) => Promise<Response>;
+import { probeServer, type ProbeFetch } from '../api/presence';
 
 function response(status: number): Response {
   return { status } as Response;
@@ -8,11 +6,11 @@ function response(status: number): Response {
 
 describe('probeServer', () => {
   it('treats any HTTP response as reachable, including 401', async () => {
-    const fetchImpl = jest.fn<Promise<Response>, Parameters<FetchImpl>>().mockResolvedValue(response(401));
+    const fetchImpl = jest
+      .fn<Promise<Response>, Parameters<ProbeFetch>>()
+      .mockResolvedValue(response(401));
 
-    await expect(
-      probeServer('https://panel.example.com', { fetchImpl: fetchImpl as unknown as FetchImpl }),
-    ).resolves.toBe(true);
+    await expect(probeServer('https://panel.example.com', { fetchImpl })).resolves.toBe(true);
     expect(fetchImpl).toHaveBeenCalledWith(
       'https://panel.example.com',
       expect.objectContaining({ method: 'GET' }),
@@ -22,9 +20,7 @@ describe('probeServer', () => {
   it('treats a network or TLS failure as offline', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new Error('TLS handshake failed'));
 
-    await expect(
-      probeServer('https://panel.example.com', { fetchImpl: fetchImpl as unknown as FetchImpl }),
-    ).resolves.toBe(false);
+    await expect(probeServer('https://panel.example.com', { fetchImpl })).resolves.toBe(false);
   });
 
   it('aborts after the timeout and reports offline', async () => {
@@ -37,7 +33,7 @@ describe('probeServer', () => {
     );
 
     const result = probeServer('https://slow.example.com', {
-      fetchImpl: fetchImpl as unknown as FetchImpl,
+      fetchImpl,
       timeoutMs: 8000,
     });
     await jest.advanceTimersByTimeAsync(8000);

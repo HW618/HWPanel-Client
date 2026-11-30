@@ -1,9 +1,5 @@
 import type { ServerInput, ServerRecord } from '@/core/servers';
-import {
-  CredentialVault,
-  ServerRegistry,
-  SqliteServerStore,
-} from '@/core/servers';
+import { CredentialVault, ServerRegistry, SqliteServerStore } from '@/core/servers';
 import { getServerDatabase } from '@/core/servers/database';
 import { secureStoreAdapter } from '@/core/servers/secureStore';
 
@@ -12,13 +8,19 @@ let registryPromise: Promise<ServerRegistry> | null = null;
 /** Lazily opens SQLite and wires the one registry used by the app. */
 export function getServerRegistry(): Promise<ServerRegistry> {
   if (!registryPromise) {
-    registryPromise = getServerDatabase().then(
-      (db) =>
-        new ServerRegistry({
-          store: new SqliteServerStore(db),
-          vault: new CredentialVault(secureStoreAdapter),
-        }),
-    );
+    registryPromise = getServerDatabase()
+      .then(
+        (db) =>
+          new ServerRegistry({
+            store: new SqliteServerStore(db),
+            vault: new CredentialVault(secureStoreAdapter),
+          }),
+      )
+      .catch((error: unknown) => {
+        // Allow the error-state retry button to reopen the database.
+        registryPromise = null;
+        throw error;
+      });
   }
   return registryPromise;
 }

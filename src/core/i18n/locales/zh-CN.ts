@@ -33,6 +33,7 @@ const zhCN = {
       title: '更多',
       body: '网站、外观与设置入口将在后续切片接入。',
     },
+  },
   servers: {
     title: '全部面板',
     summary: {

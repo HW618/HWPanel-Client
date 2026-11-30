@@ -56,10 +56,11 @@ export class ServerRegistry {
   create(input: ServerInput, options: CreateServerOptions = {}): Promise<ServerRecord> {
     return this.enqueue(async () => {
       const normalized = normalizeServerInput(input);
+      const id = this.deps.id?.() ?? createServerId();
       const record: ServerRecord = {
         ...normalized,
         createdAt: this.now(),
-        id: this.deps.id?.() ?? createServerId(),
+        id,
         isDefault: false,
       };
 

@@ -79,8 +79,7 @@ export function ServerCard({
     );
   }
 
-  const showMetrics =
-    status === 'online' && cpuPercent !== undefined && memPercent !== undefined;
+  const showMetrics = status === 'online' && cpuPercent !== undefined && memPercent !== undefined;
 
   return (
     <Card
@@ -223,14 +222,24 @@ export function ServerCard({
                 : t('servers.card.neverOnline')}
             </Text>
             {server.lastError ? (
-              <Text
-                style={{
-                  ...textStyle(theme, 'caption'),
-                  color: theme.color['text.muted'],
-                }}
-              >
-                · {server.lastError.message}
-              </Text>
+              <>
+                <Text
+                  style={{
+                    ...textStyle(theme, 'caption'),
+                    color: theme.color['text.muted'],
+                  }}
+                >
+                  ·
+                </Text>
+                <Text
+                  style={{
+                    ...textStyle(theme, 'caption'),
+                    color: theme.color['text.muted'],
+                  }}
+                >
+                  {server.lastError.message}
+                </Text>
+              </>
             ) : null}
           </View>
         ) : status === 'online' && onlineParts.length > 0 ? (

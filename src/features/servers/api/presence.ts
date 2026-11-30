@@ -1,6 +1,8 @@
+export type ProbeFetch = (input: string, init?: RequestInit) => Promise<Response>;
+
 export interface ProbeOptions {
   timeoutMs?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: ProbeFetch;
 }
 
 const DEFAULT_TIMEOUT_MS = 8000;
