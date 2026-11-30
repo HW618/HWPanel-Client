@@ -9,6 +9,7 @@ import '@/core/i18n';
 import { createAppQueryClient } from '@/core/query/client';
 import { ThemeProvider, useAppTheme } from '@/core/theme';
 import { logNativePingOnce } from '@/core/transport/devPing';
+import { DangerConfirmProvider } from '@/core/ui/DangerConfirmProvider';
 
 export default function RootLayout() {
   const [queryClient] = useState(() => createAppQueryClient());
@@ -22,7 +23,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider>
           <QueryClientProvider client={queryClient}>
-            <ThemedStack />
+            <DangerConfirmProvider>
+              <ThemedStack />
+            </DangerConfirmProvider>
           </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
