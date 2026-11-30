@@ -5,6 +5,8 @@
 ## 变更
 
 - 2026-11-27 / T10 / 初版；异步任务日志通道未决（U3）
+- 2026-11-30 / T10 / 实机回填：任务日志请求/响应、客户端 `taskID`、操作枚举、
+  已安装参数与升级版本结构；U3 关闭
 
 ## 1. 端点
 
@@ -31,24 +33,37 @@
 ## 2. 客户端类型
 
 ```ts
-export interface AppCatalogItem {
-  key: string; name: string; tags: string[]; description: string; installed: boolean;
+export interface CatalogApp {
+  id: number; key: string; name: string; description: string;
+  icon: string; installed: boolean; type: string;
 }
 
-export interface AppInstallParam {
-  key: string; label: string; type: 'text'|'password'|'number'|'select'|'switch';
-  required: boolean; default?: unknown; options?: { label: string; value: string }[];
-  placeholder?: string;
+export interface AppFormField {
+  envKey: string; label: string; type: string; required: boolean;
+  defaultValue: string; rule: string; random: boolean;
+  values: { label: string; value: string }[] | null;
+}
+
+export interface AppDetail {
+  id: number; appId: number; version: string;
+  dockerCompose: string; hostMode: boolean; formFields: AppFormField[];
 }
 
 export interface InstalledApp {
-  id: string; instanceName: string; appKey: string; version: string;
-  state: 'running'|'stopped'; upgradable: boolean; targetVersion?: string;
-  port?: string; installPath?: string;
+  id: number; name: string; appKey: string; appName: string; version: string;
+  status: string; canUpdate: boolean; icon: string;
+  httpPort: number; path: string; container: string; createdAt: string;
 }
 
-export type AppAction = 'start'|'stop'|'restart'|'upgrade'|'uninstall';
+/** 面板枚举（agent/constant/app.go） */
+export type AppOperation = 'start'|'stop'|'restart'|'delete'|'upgrade';
 ```
+
+已安装参数 `GET /apps/installed/params/:id`：`{params:[{key,labelZh,labelEn,value,type}]}`；
+`type=password` 或键名命中敏感词时客户端默认脱敏。
+
+升级版本 `POST /apps/installed/update/versions {appInstallID}`：
+`[{version,detailId}]`；`detailId` 用于 `op` 的 `detailId`。
 
 ## 3. 安装表单
 
@@ -67,7 +82,10 @@ export type AppAction = 'start'|'stop'|'restart'|'upgrade'|'uninstall';
 | ✅ | POST | `/logs/tasks/search` | 任务列表/历史 |
 | ✅ | GET | `/logs/tasks/executing/count` | 正在执行的任务数 |
 
-请求体（`Log.TaskLogReadReq`）：至少包含 `taskID` 与行偏移；返回增量行。
+请求体（实测）：`{latest:true,page:1,pageSize:500,taskID}`，前端超时 40s。
+响应（实测）：`{lines:string[],totalLines:number,taskStatus:string}`；
+`taskStatus` 为 `Executing` 时继续轮询，`Success` / `Failed` 停止。
+`taskID` 由**客户端**生成（安装/升级均带同一个 ID）。
 
 ```ts
 interface TaskStream {
@@ -90,9 +108,10 @@ type TaskEvent =
 
 强提示弹窗，两个复选框**默认均不勾选**：
 
-- `同时删除应用持久化数据与备份`
-- `同时删除关联容器镜像`
+- `同时删除应用持久化数据与备份` → 勾选才带 `deleteBackup: true`
+- `同时删除关联容器镜像` → 勾选才带 `deleteImage: true`
 
+未勾选的字段**不出现在请求体中**（不是显式 `false`）。
 按钮：危险红 `确认卸载`；取消在左。
 
 ## 6. 规则
