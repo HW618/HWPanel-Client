@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 
-import { OVERVIEW_POLL_MS } from '@/core/query/polling';
+import { useOverviewPollMs } from '@/core/preferences/preferences';
 import { getServer } from '@/features/servers/api/serverRegistry';
 import { openServerSession } from '@/features/servers/api/session';
 
@@ -14,6 +14,7 @@ import { fetchHostSummary, fetchSnapshot, overviewKeys } from '../api/overview';
  * the `all`-interface overview snapshot cache.
  */
 export function useServerSnapshot(serverId: string, active: boolean, net = 'all') {
+  const pollMs = useOverviewPollMs();
   const serverQuery = useQuery({
     queryKey: [serverId, 'record'],
     queryFn: () => getServer(serverId),
@@ -46,7 +47,7 @@ export function useServerSnapshot(serverId: string, active: boolean, net = 'all'
         : ([...overviewKeys.snapshot(serverId), 'net', net] as const),
     queryFn: () => fetchSnapshot(session!, net === 'all' ? {} : { net }),
     enabled: session != null && active,
-    refetchInterval: active ? OVERVIEW_POLL_MS : false,
+    refetchInterval: active ? pollMs : false,
     retry: false,
     staleTime: 0,
   });

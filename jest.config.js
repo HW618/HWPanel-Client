@@ -8,6 +8,7 @@ module.exports = {
   ],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
+    '^expo-sqlite/kv-store$': '<rootDir>/jest/kvStoreMock.js',
   },
   testPathIgnorePatterns: ['/node_modules/', '/ios/', '/android/', '/.expo/'],
   testMatch: ['**/*.test.{ts,tsx,js,jsx}'],

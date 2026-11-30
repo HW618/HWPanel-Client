@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatBytes, formatRate } from '@/core/format';
 import { useTranslation } from '@/core/i18n';
-import { OVERVIEW_POLL_MS } from '@/core/query/polling';
+import { useOverviewPollMs } from '@/core/preferences/preferences';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import { Button, Card, ErrorState, IconButton, Skeleton, textStyle } from '@/core/ui';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
@@ -30,6 +30,7 @@ export function OverviewScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const pollMs = useOverviewPollMs();
   const insets = useSafeAreaInsets();
 
   const [focused, setFocused] = useState(true);
@@ -138,7 +139,9 @@ export function OverviewScreen() {
           <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}>
             <StatusDot tone={error ? 'danger' : 'success'} />
             <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-              {t('overview.live.interval', { seconds: OVERVIEW_POLL_MS / 1000 })}
+              {pollMs === false
+                ? t('overview.live.manual')
+                : t('overview.live.interval', { seconds: pollMs / 1000 })}
             </Text>
           </View>
           <IconButton
