@@ -10,7 +10,7 @@ export type ContainerStatusLabel = 'running' | 'restarting' | 'stopped' | 'abnor
 export type ComposeStatusLabel = 'running' | 'partial' | 'stopped';
 export type AppStatusLabel = 'running' | 'stopped' | 'upgradable';
 export type CronStatusLabel = 'enabled' | 'disabled' | 'running';
-export type CronRunStatusLabel = 'success' | 'failed' | 'running' | 'never';
+export type CronRunStatusLabel = 'success' | 'failed' | 'running' | 'unexecuted' | 'never';
 export type WebsiteStatusLabel = 'running' | 'stopped';
 export type SslLabel = 'none' | 'expired' | 'days';
 
@@ -43,6 +43,7 @@ const CRON_RUN_TONES: Record<CronRunStatusLabel, Tone> = {
   never: 'neutral',
   running: 'warning',
   success: 'success',
+  unexecuted: 'warning',
 };
 
 export function containerStatus(state: string): StatusMapping<ContainerStatusLabel> {
@@ -97,9 +98,11 @@ export function cronRunStatus(status: string): StatusMapping<CronRunStatusLabel>
       ? 'success'
       : normalized === 'failed' || normalized === 'error'
         ? 'failed'
-        : normalized === 'running'
+        : normalized === 'running' || normalized === 'waiting'
           ? 'running'
-          : 'never';
+          : normalized === 'unexecuted'
+            ? 'unexecuted'
+            : 'never';
   return { labelKey: label, tone: CRON_RUN_TONES[label] };
 }
 

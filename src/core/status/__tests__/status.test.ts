@@ -55,6 +55,9 @@ describe('cronStatus', () => {
   it('maps record results', () => {
     expect(cronRunStatus('Success')).toEqual({ labelKey: 'success', tone: 'success' });
     expect(cronRunStatus('Failed').tone).toBe('danger');
+    expect(cronRunStatus('Waiting').labelKey).toBe('running');
+    expect(cronRunStatus('Running').labelKey).toBe('running');
+    expect(cronRunStatus('Unexecuted').labelKey).toBe('unexecuted');
     expect(cronRunStatus('').labelKey).toBe('never');
   });
 });
