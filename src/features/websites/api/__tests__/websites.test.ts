@@ -3,10 +3,16 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import {
+  addWebsiteDomain,
+  bindWebsiteCertificate,
+  deleteWebsiteDomain,
+  disableWebsiteHttps,
   fetchWebsiteDetail,
   fetchWebsiteDomains,
   fetchWebsiteSsl,
   fetchWebsites,
+  operateWebsite,
+  renewCertificate,
 } from '../websites';
 
 function sessionMock(responder: (path: string) => unknown) {
@@ -70,5 +76,60 @@ describe('website API', () => {
     } as unknown as PanelSession;
 
     await expect(fetchWebsiteSsl(session, 9)).rejects.toBeInstanceOf(PanelRequestError);
+  });
+
+  it('sends the verified R3 request bodies', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await operateWebsite(session, 4, 'stop');
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: { id: 4, operate: 'stop' },
+      method: 'POST',
+      path: '/websites/operate',
+    });
+
+    await addWebsiteDomain(session, 4, ' WWW.Example.com ');
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: {
+        domains: [{ allowFirewall: false, domain: 'www.example.com', port: 80, ssl: false }],
+        websiteID: 4,
+      },
+      method: 'POST',
+      path: '/websites/domains',
+    });
+
+    await deleteWebsiteDomain(session, 5);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: { id: 5 },
+      method: 'POST',
+      path: '/websites/domains/del',
+    });
+
+    await bindWebsiteCertificate(session, 4, 2);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: {
+        enable: true,
+        httpConfig: 'HTTPToHTTPS',
+        type: 'existed',
+        websiteId: 4,
+        websiteSSLId: 2,
+      },
+      method: 'POST',
+      path: '/websites/4/https',
+    });
+
+    await disableWebsiteHttps(session, 4);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: { enable: false, httpConfig: 'HTTPToHTTPS', type: 'existed', websiteId: 4 },
+      method: 'POST',
+      path: '/websites/4/https',
+    });
+
+    await renewCertificate(session, 2);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: { ID: 2 },
+      method: 'POST',
+      path: '/websites/ssl/obtain',
+    });
   });
 });

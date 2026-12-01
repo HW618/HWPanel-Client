@@ -44,10 +44,10 @@ describe('certificate renewal state machine', () => {
     expect(state.phase).toBe('pending');
   });
 
-  it('turns a timeout into result-pending and allows a manual re-query', () => {
+  it('turns a timeout into result-pending and allows only a manual re-query', () => {
     let state = nextRenewState(accepted(), { type: 'timeout' }, OLD);
     expect(state.phase).toBe('pending');
-    expect(canStartRenewal(state.phase)).toBe(true);
+    expect(canStartRenewal(state.phase)).toBe(false);
 
     state = nextRenewState(state, { expireDate: NEW, status: 'ready', type: 'poll' }, OLD);
     expect(state.phase).toBe('confirmed');

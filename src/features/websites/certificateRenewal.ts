@@ -80,7 +80,7 @@ export function nextRenewState(
   }
 }
 
-/** Renew is offered only when no request is in flight. */
+/** Renew is offered only when no request is in flight or awaiting confirmation. */
 export function canStartRenewal(phase: RenewPhase): boolean {
-  return phase === 'idle' || phase === 'pending' || phase === 'confirmed' || phase === 'failed';
+  return phase === 'idle' || phase === 'confirmed' || phase === 'failed';
 }
