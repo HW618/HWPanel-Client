@@ -5,6 +5,8 @@
 ## 变更
 
 - 2026-11-27 / T06·T07 / 初版，端点已核实，响应字段待回填
+- 2026-11-30 / T06 / **v2.5.1 实测回填**：`current` 字段、`diskData` 元素、Top5 走 `/dashboard/current/top/*`、`base` 字段
+- 2026-11-30 / T07 / **U5 结案**：`/process/ws` 为完整只读进程列表唯一来源；补 `monitor/search` 采样字段与 WS 协议
 
 ## 1. 端点
 
@@ -21,7 +23,7 @@
 | ✅ | GET | `/hosts/monitor/iooptions` | 磁盘/IO 选项 |
 | ✅ | POST | `/process/listening` | 监听进程（下钻补充） |
 | ✅ | GET | `/process/:pid` | 单进程详情 |
-| 🟡 | GET | `/process/ws` | 进程流（**是否需要 WS 才能拿完整只读列表，待确认 U5**） |
+| ✅ | GET | `/process/ws` | 完整只读进程列表（WS，**U5 已结案**） |
 
 `:ioOption` / `:netOption` 传 `all` 取全量；有具体网卡/磁盘时传其标识。
 
@@ -53,14 +55,45 @@ uptime, timeSinceUptime, runningTime, shotTime
 gpuData, npuData, xpuData
 ```
 
+`GET /dashboard/current/top/cpu` / `top/mem`：`data` 为 5 元素数组，
+元素 `{name, pid, percent, memory(字节), cmd, user}`。**实测 `current` 响应里的
+`topCPUItems` / `topMemItems` 为 null，Top5 必须走这两个端点。**
+
+`diskData` 元素（实测）：
+
+```
+path, type, device, total, free, used, usedPercent,   // usedPercent 为浮点
+inodesTotal, inodesUsed, inodesFree, inodesUsedPercent
+```
+
+根分区按 `path === "/"` 选取。
+
 `GET /hosts/monitor/setting`：
 
 ```
 monitorStatus: "Enable" | "Disable"
-monitorInterval: "300"        // 秒
+monitorInterval: "300"        // 秒，字符串
 monitorStoreDays: 7
 defaultIO, defaultNetwork
 ```
+
+`POST /hosts/monitor/search`（body `{param, io, network, startTime, endTime}`，ISO 时间）：
+
+```
+data: [{ param: "base" | "io" | "network", value: [...] }]
+
+base.value 元素:    { createdAt, cpu, memory, loadUsage, cpuLoad1, cpuLoad5, cpuLoad15 }
+io.value 元素:      { createdAt, name, read(B/s), write(B/s), count, time }
+network.value 元素: { createdAt, name, up(KB/s), down(KB/s) }   // 客户端 ×1024 转 B/s
+```
+
+`GET /hosts/monitor/netoptions`：`["all", "eth0", "lo", ...]`。
+
+`GET /process/ws`（WS，握手同样带 API-Key 三头）：
+
+- 客户端发送 `{"type":"ps"}`，服务端回一帧 JSON 数组；
+- 元素 `PsProcessData`：`PID, name, username, status, cpuValue, rssValue(字节), cmdLine, ...`；
+- 结束进程等写端点不属于一期，客户端不得调用（AC-08）。
 
 **没有面板版本号**——版本在 `POST /settings/search` 的 `systemVersion`（实测 `v2.5.1`）。
 
@@ -77,17 +110,25 @@ export interface HostSummary {
 
 export interface ResourceSnapshot {
   cpuPercent: number;
+  cpuDetailedPercent: number[];     // 每逻辑核心 0–100
   load: { l1: number; l5: number; l15: number };
-  memory: { total: number; used: number; percent: number };
+  memory: { total: number; used: number; percent: number;
+            available: number; cache: number; shard: number };
   swap:   { total: number; used: number; percent: number };
-  diskData: DiskRow[];              // 元素字段待展开
+  disks:  DiskRow[];                // 元素字段见 §2 diskData
   io:     { readBytes: number; writeBytes: number };
   net:    { sent: number; recv: number };
+  uptimeSeconds: number;
 }
 
-export interface ProcessRow {
+export interface ProcessRow {       // Top5（/dashboard/current/top/*）
   pid: number; name: string; user?: string;
-  cpuPercent: number; memMB: number; memPercent: number;
+  cpuPercent: number; memMB: number;
+}
+
+export interface ProcessInfo {      // 全量（/process/ws）
+  pid: number; name: string; user?: string; status?: string;
+  cpuPercent: number; memMB: number;
 }
 
 export type MetricTab = 'cpu' | 'memory' | 'disk' | 'network' | 'processes';
@@ -105,5 +146,6 @@ export type HistoryRange = '1h' | '6h' | '24h';
 
 ## 4. 未决
 
-- **U5**：`/process/ws` 是否为完整进程列表的唯一来源。若必须走 WS，`PanelTransport` 需要 `openProcessStream()`，并纳入自签名证书信任范围。
+- **U5 已结案（2026-11-30，v2.5.1 实测）**：`/process/ws` 是完整只读进程列表的唯一来源；
+  `PanelTransport.openWebSocket` 复用同一套 header/CSRF/信任策略。
 - **U4 进展**：`/dashboard/base/os` 已核实只返回 `os/platform/platformFamily/kernelArch/kernelVersion/diskSize`，**不含面板版本**。候选是 `POST /settings/search`，待真实面板确认。见 `auth.md` §5。

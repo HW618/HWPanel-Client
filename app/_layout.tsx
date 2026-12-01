@@ -6,8 +6,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/core/i18n';
+import { usePollingStore } from '@/core/preferences/preferences';
+import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import { createAppQueryClient } from '@/core/query/client';
-import { ThemeProvider, useAppTheme } from '@/core/theme';
+import { ThemeProvider, useAppTheme, useThemeStore } from '@/core/theme';
 import { logNativePingOnce } from '@/core/transport/devPing';
 import { DangerConfirmProvider } from '@/core/ui/DangerConfirmProvider';
 
@@ -16,6 +18,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     void logNativePingOnce();
+    void useThemeStore.getState().hydrate();
+    void usePollingStore.getState().hydrate();
+    void useLayoutPreferencesStore.getState().hydrate();
   }, []);
 
   return (

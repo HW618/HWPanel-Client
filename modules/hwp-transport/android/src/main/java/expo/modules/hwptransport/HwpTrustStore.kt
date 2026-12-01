@@ -26,6 +26,6 @@ object HwpTrustStore {
 
   fun key(host: String, port: Int): String = "${normalize(host)}:$port"
 
-  private fun normalize(host: String): String =
+  internal fun normalize(host: String): String =
     host.trim().lowercase().removeSurrounding("[", "]")
 }

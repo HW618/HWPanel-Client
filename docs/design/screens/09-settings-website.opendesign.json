@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "opendesign/1.0",
+  "id": "screen-settings-website",
+  "name": "设置与网站只读功能页",
+  "route": "/tabs/settings",
+  "activeTab": "settings",
+  "viewport": { "width": 390, "height": 844 },
+  "tokensRef": "../tokens.json",
+  "themeSupport": ["light", "dark"],
+  "shell": {
+    "hasBottomTabBar": true,
+    "tabBar": { "fixed": ["overview", "settings"], "optionalLimit": 3, "maxVisible": 5 },
+    "backgroundToken": "bg.heroGradient"
+  },
+  "states": [
+    "settingsHome",
+    "navigationSettings",
+    "overviewSettings",
+    "quickEntriesSettings",
+    "themePickerSheet",
+    "pollingIntervalSheet"
+  ],
+  "layout": {
+    "topBar": {
+      "type": "TopBar",
+      "title": "设置",
+      "right": [{ "type": "IconButton", "icon": "info", "ariaLabel": "设置说明" }]
+    },
+    "body": [
+      {
+        "type": "CurrentServerProfileCard",
+        "radiusToken": "radius.lg",
+        "elements": [
+          "ServerGlyph + CurrentServerName + OnlineChip",
+          "EndpointMono + PanelVersion",
+          "ActionRow: 管理全部面板 -> screen-servers-overview | 添加新面板 -> screen-server-connect"
+        ]
+      },
+      {
+        "type": "GroupedListCard",
+        "sectionTitle": "概览",
+        "items": [
+          {
+            "id": "setting-default-view",
+            "title": "默认视图",
+            "subtitle": "进入概览时显示单面板或全部面板",
+            "trailingValueBind": "layoutPreferences.overviewMode",
+            "onPress": { "subpage": "overviewSettings", "route": "/tabs/settings/overview" }
+          },
+          {
+            "id": "setting-overview-modules",
+            "title": "展示内容",
+            "subtitle": "选择单面板概览中出现的模块",
+            "trailingValueBind": "layoutPreferences.enabledModuleCount",
+            "onPress": { "subpage": "overviewSettings", "route": "/tabs/settings/overview" }
+          },
+          {
+            "id": "setting-quick-entries",
+            "title": "快捷入口",
+            "subtitle": "选择概览页「快捷入口」展示的功能",
+            "trailingValueBind": "layoutPreferences.quickEntryCount",
+            "onPress": { "subpage": "quickEntriesSettings", "route": "/tabs/settings/quick-entries" }
+          }
+        ]
+      },
+      {
+        "type": "GroupedListCard",
+        "sectionTitle": "导航",
+        "items": [
+          {
+            "id": "setting-navigation",
+            "title": "底部导航",
+            "subtitle": "「概览」和「设置」固定展示，其余页面可选择",
+            "trailingValueBind": "layoutPreferences.visibleTabCount",
+            "onPress": { "subpage": "navigationSettings", "route": "/tabs/settings/nav" }
+          }
+        ]
+      },
+      {
+        "type": "GroupedListCard",
+        "sectionTitle": "外观与刷新",
+        "items": [
+          {
+            "id": "setting-theme",
+            "icon": "sun-moon",
+            "title": "外观模式",
+            "trailingValueBind": "theme.preference",
+            "opensSheet": "sheet-theme-picker"
+          },
+          {
+            "id": "setting-polling",
+            "icon": "activity",
+            "title": "概览刷新频率",
+            "trailingValueBind": "polling.interval",
+            "opensSheet": "sheet-polling-interval"
+          }
+        ]
+      },
+      {
+        "type": "GroupedListCard",
+        "sectionTitle": "安全与关于",
+        "items": [
+          {
+            "id": "info-storage",
+            "icon": "shield-check",
+            "title": "本地凭据加密存储",
+            "subtitle": "iOS Keychain / Android Keystore 直连架构",
+            "readOnly": true
+          },
+          {
+            "id": "info-version",
+            "icon": "info",
+            "title": "关于 HWPanel",
+            "trailingValue": "v1.0.0 (MVP)"
+          }
+        ]
+      }
+    ]
+  },
+  "subpages": {
+    "navigationSettings": {
+      "route": "/tabs/settings/nav",
+      "sections": [
+        "InfoNotice(「概览」和「设置」固定展示；功能页最多选择 3 个)",
+        "GroupedListCard(固定选项卡：概览、设置)",
+        "GroupedListCard(可选功能页：容器、应用、任务、网站；Switch，达到上限时禁用未选项)",
+        "BottomTabPreview(实时展示固定页与已选功能页)",
+        "StickyActionBar(恢复默认 / 保存导航设置)"
+      ],
+      "fixedIds": ["overview", "settings"],
+      "optionalLimit": 3,
+      "defaultOptionalIds": ["containers", "apps", "tasks"]
+    },
+    "overviewSettings": {
+      "route": "/tabs/settings/overview",
+      "sections": [
+        "SegmentedControl(默认视图：单面板 / 全部面板)",
+        "ModuleSwitchList(主机摘要、核心资源、快捷入口、网络与磁盘 I/O、进程 Top 5、最近告警；至少保留一个)",
+        "FixedModuleList(全部面板核心资源、按剩余资源压力排序；不可关闭)",
+        "StickyActionBar(恢复默认 / 保存并查看)"
+      ],
+      "defaultMode": "single"
+    },
+    "quickEntriesSettings": {
+      "route": "/tabs/settings/quick-entries",
+      "sections": [
+        "InfoNotice(快捷入口与底部导航独立配置，至少保留一个入口)",
+        "FeatureSwitchList(容器、应用、任务、网站)",
+        "QuickEntriesPreview",
+        "StickyActionBar(恢复默认 / 保存快捷入口)"
+      ],
+      "defaultEntryIds": ["containers", "apps", "tasks", "website"]
+    },
+    "websiteFeaturePage": {
+      "route": "/tabs/website",
+      "activeTab": "website",
+      "name": "网站管理（可选独立功能页）",
+      "readOnly": true,
+      "shell": {
+        "hasBottomTabBar": true,
+        "tabBar": { "fixed": ["overview", "settings"], "optionalLimit": 3, "maxVisible": 5 }
+      },
+      "sections": [
+        "TopBar(网站管理 + 刷新；未加入底栏时显示返回概览)",
+        "InfoNotice(当前版本支持网站运行状态与 SSL 证书巡检，配置与建站功能将于二期提供)",
+        "SearchPill(按域名或备注名搜索)",
+        "FilterChipRail(全部 / 运行中 / 已停止 / 证书预警)",
+        "VerticalStack of WebsiteReadOnlyCard(onPress -> websiteDetailReadOnly)"
+      ],
+      "excludedFromMvp": ["新建网站按钮", "启停切换", "编辑配置", "删除网站", "证书续签按钮"]
+    },
+    "websiteDetailReadOnly": {
+      "route": "/tabs/website/:siteId",
+      "readOnly": true,
+      "sections": [
+        "SiteStatusCard(主域名、运行状态、网站类型、运行环境)",
+        "KeyValueCard(绑定域名列表、监听端口、代理目标或站点根目录)",
+        "SslCertificateCard(HTTPS 状态、颁发机构、生效日期、到期时间、剩余天数状态条)",
+        "ReadOnlyFootnote(如需修改站点配置或续签证书，请前往 1Panel Web 端操作)"
+      ]
+    }
+  },
+  "stateVariants": {
+    "themePickerSheet": {
+      "id": "sheet-theme-picker",
+      "type": "BottomSheet",
+      "title": "外观模式",
+      "options": ["跟随系统（默认）", "浅色模式", "深色模式"]
+    },
+    "pollingIntervalSheet": {
+      "id": "sheet-polling-interval",
+      "type": "BottomSheet",
+      "title": "概览刷新频率",
+      "options": ["每 3 秒", "每 5 秒（推荐）", "每 10 秒", "仅手动刷新"]
+    }
+  },
+  "excludedFromMvp": ["App 生物识别锁开关", "AI 助手设置", "导航栏自由排序", "文件/终端入口"],
+  "acceptanceRefs": ["AC-03.4", "AC-07.1", "AC-07.2", "AC-07.3", "AC-08"]
+}

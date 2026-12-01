@@ -41,6 +41,8 @@ import {
   type ServerSecrets,
 } from '../api/serverRegistry';
 import { ChallengeDialog, type ChallengeMode } from '../components/ChallengeDialog';
+import { replaceServerConnection } from '../api/serverConnectionCache';
+import { setActiveServerId } from '../hooks/useActiveServerId';
 
 type Action = 'test' | 'save';
 type FieldErrors = Partial<Record<ServerInputField | 'apiKey' | 'username' | 'password', string>>;
@@ -318,11 +320,15 @@ export function ConnectScreen() {
           });
         }
 
-        await updateServerProbe(record.id, {
+        const updated = await updateServerProbe(record.id, {
           hostname: result.hostname,
           panelVersion: result.panelVersion,
         });
+        if (editingId != null) {
+          await replaceServerConnection(queryClient, updated);
+        }
         await queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
+        setActiveServerId(record.id);
         router.replace({ pathname: '/(tabs)/overview', params: { serverId: record.id } });
       } catch {
         setBanner({ message: t('servers.connect.errors.saveFailed'), tone: 'danger' });

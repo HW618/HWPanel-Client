@@ -1,6 +1,13 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export const TAB_ICON_NAMES = ['overview', 'containers', 'apps', 'tasks', 'more'] as const;
+export const TAB_ICON_NAMES = [
+  'overview',
+  'containers',
+  'apps',
+  'tasks',
+  'website',
+  'settings',
+] as const;
 
 export type TabIconName = (typeof TAB_ICON_NAMES)[number];
 
@@ -11,8 +18,8 @@ interface TabIconProps {
 }
 
 /**
- * Minimal line icons for the 5-tab bar. Geometry lives inside a 24x24 viewBox;
- * size and color always come from the theme.
+ * Minimal line icons for configurable feature tabs. Geometry lives inside a
+ * 24x24 viewBox; size and color always come from the theme.
  */
 export function TabIcon({ name, size, color }: TabIconProps) {
   const strokeProps = {
@@ -57,9 +64,21 @@ export function TabIcon({ name, size, color }: TabIconProps) {
         </>
       ) : null}
 
-      {name === 'more' ? (
+      {name === 'website' ? (
         <>
-          <Path d="M4 7h16M4 12h16M4 17h16" {...strokeProps} />
+          <Circle cx={12} cy={12} r={8.4} {...strokeProps} />
+          <Path
+            d="M3.6 12h16.8M12 3.6c2.3 2.4 3.5 5.2 3.5 8.4s-1.2 6-3.5 8.4c-2.3-2.4-3.5-5.2-3.5-8.4s1.2-6 3.5-8.4Z"
+            {...strokeProps}
+          />
+        </>
+      ) : null}
+
+      {name === 'settings' ? (
+        <>
+          <Path d="M4 7h10M18 7h2M4 17h2M10 17h10" {...strokeProps} />
+          <Circle cx={16} cy={7} r={2} {...strokeProps} />
+          <Circle cx={8} cy={17} r={2} {...strokeProps} />
         </>
       ) : null}
     </Svg>

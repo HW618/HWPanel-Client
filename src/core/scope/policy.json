@@ -1,0 +1,61 @@
+{
+  "allowedRoutes": [
+    "/",
+    "/servers",
+    "/servers/connect",
+    "/(tabs)/overview",
+    "/(tabs)/overview/metrics/[tab]",
+    "/(tabs)/containers",
+    "/(tabs)/containers/[kind]/[id]",
+    "/(tabs)/apps",
+    "/(tabs)/apps/catalog/[appId]",
+    "/(tabs)/apps/catalog/[appId]/install",
+    "/(tabs)/apps/tasks/[taskId]",
+    "/(tabs)/apps/installed/[id]",
+    "/(tabs)/tasks",
+    "/(tabs)/tasks/[taskId]",
+    "/(tabs)/website",
+    "/(tabs)/website/[siteId]",
+    "/(tabs)/settings",
+    "/(tabs)/settings/nav",
+    "/(tabs)/settings/overview",
+    "/(tabs)/settings/quick-entries"
+  ],
+  "forbiddenRoutePatterns": [
+    "^/terminal(?:$|/)",
+    "^/files(?:$|/)",
+    "^/file-manager(?:$|/)",
+    "^/ai(?:$|/)",
+    "^/biometric",
+    "^/push",
+    "^/websites/new(?:$|/)",
+    "^/websites/[^/]+/edit(?:$|/)",
+    "^/containers/new(?:$|/)",
+    "^/compose/new(?:$|/)",
+    "^/tasks/new(?:$|/)"
+  ],
+  "forbiddenUiCopy": [
+    "终端",
+    "文件管理",
+    "AI 助手",
+    "生物识别",
+    "新建容器",
+    "新建编排",
+    "新建任务",
+    "新建网站",
+    "编辑网站",
+    "编辑任务",
+    "私有仓库",
+    "主从",
+    "推送通知"
+  ],
+  "forbiddenIdentifiers": [
+    "webTerminal",
+    "fileManager",
+    "aiAssistant",
+    "biometricLock",
+    "pushNotification",
+    "masterSlave",
+    "privateRepo"
+  ]
+}

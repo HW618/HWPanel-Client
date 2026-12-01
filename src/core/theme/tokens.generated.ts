@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE. DO NOT EDIT.
-// Source: docs/design/tokens.json (v1.0.1)
+// Source: docs/design/tokens.json (v1.0.2)
 // Regenerate with `npm run tokens:build`; CI verifies `npm run tokens:check`.
 export const lightSemantic = {
   'bg.canvas': '#F2F3F6',
@@ -202,6 +202,13 @@ export const typography = {
     fontWeight: 600,
     letterSpacing: 0,
   },
+  metricLabel: {
+    fontFamily: 'sans',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: 600,
+    letterSpacing: 0,
+  },
   tabLabel: {
     fontFamily: 'sans',
     fontSize: 10,
@@ -381,7 +388,6 @@ export const layoutConfig = {
   touchTargetMin: 44,
   topBarHeight: 56,
   tabBarHeight: 56,
-  tabBarCount: 5,
   ringGaugeSize: 88,
   ringStrokeWidth: 6,
   safeArea: {
@@ -398,8 +404,8 @@ export const layoutConfig = {
 
 export const appConfig = {
   tabBar: {
-    columns: 5,
     activeDotSize: 5,
+    fixedIds: ['overview', 'settings'],
     items: [
       {
         id: 'overview',
@@ -418,10 +424,16 @@ export const appConfig = {
         icon: 'clock',
       },
       {
-        id: 'more',
+        id: 'website',
+        icon: 'globe',
+      },
+      {
+        id: 'settings',
         icon: 'sliders',
       },
     ],
+    maxColumns: 5,
+    optionalLimit: 3,
   },
   loadThresholds: {
     normalMax: 69,

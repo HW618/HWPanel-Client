@@ -1,7 +1,7 @@
 {
   "schemaVersion": "opendesign/1.0",
   "id": "screen-dashboard",
-  "name": "单机概览页（Tab 1）",
+  "name": "单机概览页（固定概览页）",
   "route": "/tabs/overview",
   "activeTab": "overview",
   "viewport": { "width": 390, "height": 844 },
@@ -9,12 +9,12 @@
   "themeSupport": ["light", "dark"],
   "shell": {
     "hasBottomTabBar": true,
-    "tabBarCount": 5,
+    "tabBar": { "fixed": ["overview", "settings"], "optionalLimit": 3, "maxVisible": 5 },
     "backgroundToken": "bg.heroGradient",
     "pullToRefresh": true,
     "autoPolling": { "defaultIntervalSec": 5, "pauseInBackgroundOrOtherTab": true }
   },
-  "states": ["loading", "content", "offlineError", "switchServerSheet"],
+  "states": ["loading", "content", "overviewAllPanels", "offlineError", "switchServerSheet"],
   "layout": {
     "topBar": {
       "type": "TopBar",
@@ -44,33 +44,41 @@
         "radiusToken": "radius.lg",
         "bgToken": "bg.surface",
         "title": "核心资源",
-        "hint": "点击任意指标查看趋势与明细",
+        "hint": "剩余可用 · 点击看趋势",
+        "labelPlacement": "below-ring",
         "rings": [
           {
             "id": "ring-cpu",
             "label": "CPU",
-            "percentBind": "metrics.cpu.percent",
-            "subtextBind": "{{metrics.cpu.cores}} 核",
-            "thresholdColoring": true,
+            "percentBind": "metrics.cpu.remainingPercent",
+            "valueBind": "metrics.cpu.remainingPercent",
+            "unit": "%",
+            "subtext": "可用",
+            "toneBy": "metrics.cpu.percent",
             "onPress": { "navigate": "screen-metric-drilldown", "params": { "tab": "cpu" } }
           },
           {
             "id": "ring-memory",
             "label": "内存",
-            "percentBind": "metrics.memory.percent",
-            "subtextBind": "{{metrics.memory.usedGB}}/{{metrics.memory.totalGB}} GB",
-            "thresholdColoring": true,
+            "percentBind": "metrics.memory.remainingPercent",
+            "valueBind": "metrics.memory.remainingGB",
+            "unit": "GB",
+            "subtext": "可用",
+            "toneBy": "metrics.memory.percent",
             "onPress": { "navigate": "screen-metric-drilldown", "params": { "tab": "memory" } }
           },
           {
             "id": "ring-disk",
             "label": "磁盘",
-            "percentBind": "metrics.disk.rootPercent",
-            "subtextBind": "{{metrics.disk.rootUsed}}/{{metrics.disk.rootTotal}}",
-            "thresholdColoring": true,
+            "percentBind": "metrics.disk.rootRemainingPercent",
+            "valueBind": "metrics.disk.rootRemainingGB",
+            "unit": "GB",
+            "subtext": "可用",
+            "toneBy": "metrics.disk.rootPercent",
             "onPress": { "navigate": "screen-metric-drilldown", "params": { "tab": "disk" } }
           }
         ],
+        "overflow": "单行居中；限制最大宽度并允许字号收缩，不得溢出圆环",
         "miniStrip": {
           "columns": 2,
           "items": [
@@ -78,6 +86,14 @@
             { "label": "Swap 交换分区", "valueBind": "{{metrics.swap.used}} / {{metrics.swap.total}} ({{metrics.swap.percent}}%)", "onPress": { "navigate": "screen-metric-drilldown", "params": { "tab": "memory" } } }
           ]
         }
+      },
+      {
+        "type": "QuickEntriesCard",
+        "id": "card-quick-entries",
+        "title": "快捷入口",
+        "items": ["containers", "apps", "tasks", "website"],
+        "source": "layoutPreferences.quickEntries",
+        "onPress": { "navigate": "matching-feature-page" }
       },
       {
         "type": "TwoColumnCardRow",
@@ -128,10 +144,27 @@
           "label": "查看完整进程列表（只读）",
           "onPress": { "navigate": "screen-metric-drilldown", "params": { "tab": "processes" } }
         }
+      },
+      {
+        "type": "RecentAlertsCard",
+        "id": "card-recent-alerts",
+        "title": "最近告警",
+        "sources": ["SSL 证书 ≤30 天", "容器异常"],
+        "onPress": { "navigate": "website-or-containers-feature-page" }
       }
     ]
   },
   "stateVariants": {
+    "overviewAllPanels": {
+      "screenRef": "screen-dashboard?view=all",
+      "title": "全部面板",
+      "elements": [
+        "SearchPill(按面板名称或地址过滤)",
+        "InfoNotice(在线面板按剩余资源压力排序，离线面板置底)",
+        "VerticalStack of OverviewAllPanelCard(CPU/内存/磁盘剩余值；onPress -> 单面板概览)"
+      ],
+      "sorting": "在线面板按三项剩余百分比最低值升序；离线面板置底"
+    },
     "switchServerSheet": {
       "id": "sheet-server-switcher",
       "type": "BottomSheet",

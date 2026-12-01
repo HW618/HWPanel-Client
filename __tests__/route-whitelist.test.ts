@@ -75,7 +75,9 @@ describe('route whitelist (contracts/local/routes.md)', () => {
   it('parses the whitelist table', () => {
     expect(whitelist).toContain('/servers');
     expect(whitelist).toContain('/(tabs)/overview');
-    expect(whitelist).toHaveLength(16);
+    expect(whitelist).toContain('/(tabs)/settings');
+    expect(whitelist).toContain('/(tabs)/website');
+    expect(whitelist).toHaveLength(20);
   });
 
   it('rejects every Phase-2 path listed in the contract', () => {

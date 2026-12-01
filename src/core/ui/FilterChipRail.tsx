@@ -32,6 +32,11 @@ export function FilterChipRail({ options, value, onChange, testID }: FilterChipR
           label={option.label}
           onPress={() => onChange(option.value)}
           selected={option.value === value}
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: theme.spacing['8'],
+          }}
           testID={testID ? `${testID}-${option.value}` : undefined}
         />
       ))}

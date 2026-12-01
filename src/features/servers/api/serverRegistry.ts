@@ -6,6 +6,11 @@ import { secureStoreAdapter } from '@/core/servers/secureStore';
 let registryPromise: Promise<ServerRegistry> | null = null;
 const vault = new CredentialVault(secureStoreAdapter);
 
+/** The single credential vault instance shared by every server session. */
+export function getServerVault(): CredentialVault {
+  return vault;
+}
+
 /** Lazily opens SQLite and wires the one registry used by the app. */
 export function getServerRegistry(): Promise<ServerRegistry> {
   if (!registryPromise) {

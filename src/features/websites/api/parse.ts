@@ -1,0 +1,106 @@
+import type { WebsiteDetail, WebsiteDomain, WebsiteSsl, WebsiteSummary } from './types';
+
+type UnknownRecord = Record<string, unknown>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function recordOf(value: unknown): UnknownRecord {
+  return typeof value === 'object' && value !== null ? (value as UnknownRecord) : {};
+}
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function numOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function itemsOf(payload: unknown): unknown[] {
+  const items = recordOf(payload).items;
+  return Array.isArray(items) ? items : [];
+}
+
+/**
+ * Days until an ISO timestamp. The panel sends `0001-01-01` when no
+ * certificate exists, which must read as "no HTTPS" rather than expired.
+ */
+export function daysUntil(iso: string, now = Date.now()): number | null {
+  if (iso.length === 0) {
+    return null;
+  }
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) {
+    return null;
+  }
+  const year = new Date(time).getUTCFullYear();
+  if (year < 2000) {
+    return null;
+  }
+  return Math.ceil((time - now) / DAY_MS);
+}
+
+export function parseWebsites(payload: unknown, now = Date.now()): WebsiteSummary[] {
+  return itemsOf(payload).map((raw) => {
+    const item = recordOf(raw);
+    return {
+      alias: textOf(item.alias),
+      appName: textOf(item.appName),
+      id: numOf(item.id),
+      primaryDomain: textOf(item.primaryDomain),
+      remark: textOf(item.remark),
+      runtimeName: textOf(item.runtimeName),
+      runtimeType: textOf(item.runtimeType),
+      sitePath: textOf(item.sitePath),
+      sslDaysLeft: daysUntil(textOf(item.sslExpireDate), now),
+      sslExpireDate: textOf(item.sslExpireDate),
+      status: textOf(item.status),
+      type: textOf(item.type),
+    };
+  });
+}
+
+export function parseWebsiteDetail(payload: unknown): WebsiteDetail {
+  const item = recordOf(payload);
+  return {
+    alias: textOf(item.alias),
+    appName: textOf(item.appName),
+    id: numOf(item.id),
+    primaryDomain: textOf(item.primaryDomain),
+    protocol: textOf(item.protocol),
+    proxy: textOf(item.proxy),
+    proxyType: textOf(item.proxyType),
+    remark: textOf(item.remark),
+    runtimeName: textOf(item.runtimeName),
+    runtimeType: textOf(item.runtimeType),
+    siteDir: textOf(item.siteDir),
+    sitePath: textOf(item.sitePath),
+    status: textOf(item.status),
+    type: textOf(item.type),
+  };
+}
+
+export function parseWebsiteDomains(payload: unknown): WebsiteDomain[] {
+  return Array.isArray(payload)
+    ? payload.map((raw) => {
+        const item = recordOf(raw);
+        return {
+          domain: textOf(item.domain),
+          port: numOf(item.port),
+          ssl: item.ssl === true,
+        };
+      })
+    : [];
+}
+
+export function parseWebsiteSsl(payload: unknown, now = Date.now()): WebsiteSsl {
+  const item = recordOf(payload);
+  const expireDate = textOf(item.expireDate);
+  return {
+    daysLeft: daysUntil(expireDate, now),
+    expireDate,
+    provider: textOf(item.provider),
+    startDate: textOf(item.startDate),
+    status: textOf(item.status),
+  };
+}

@@ -1,4 +1,13 @@
-import { decodeBase64Utf8, decodeLogData, openLogStream, readLogStream, SseParser } from '../sse';
+import type { HwpEventStreamEvent, HwpEventStreamRequest } from '../HwpTransportModule';
+import {
+  decodeBase64Utf8,
+  decodeLogData,
+  isEventStreamContentType,
+  type NativeEventStreamClient,
+  openLogStream,
+  readLogStream,
+  SseParser,
+} from '../sse';
 
 const b64 = (value: string) => Buffer.from(value, 'utf8').toString('base64');
 
@@ -13,6 +22,52 @@ function asciiStream(chunks: string[]): ReadableStream<Uint8Array> {
       controller.close();
     },
   });
+}
+
+function createFakeStreamClient(
+  onOpen?: (
+    request: HwpEventStreamRequest,
+    id: string,
+    emit: (event: HwpEventStreamEvent) => void,
+  ) => void | Promise<void>,
+) {
+  const opened: HwpEventStreamRequest[] = [];
+  const closed: string[] = [];
+  const listeners = new Set<(event: HwpEventStreamEvent) => void>();
+  let sequence = 0;
+
+  const emit = (event: HwpEventStreamEvent) => {
+    for (const listener of Array.from(listeners)) {
+      listener(event);
+    }
+  };
+
+  const client: NativeEventStreamClient = {
+    async openEventStream(input) {
+      opened.push(input);
+      sequence += 1;
+      const id = `sse-${sequence}`;
+      await onOpen?.(input, id, emit);
+      return id;
+    },
+    async closeEventStream(id) {
+      closed.push(id);
+    },
+    addEventStreamListener(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+
+  return {
+    client,
+    closed,
+    emit,
+    listenerCount: () => listeners.size,
+    opened,
+  };
 }
 
 describe('SseParser', () => {
@@ -45,6 +100,22 @@ describe('SseParser', () => {
     parser.feed('data: YQ==');
 
     expect(parser.flush()).toEqual([{ event: 'message', data: 'YQ==' }]);
+  });
+});
+
+describe('isEventStreamContentType', () => {
+  it('accepts text/event-stream with optional parameters and case differences', () => {
+    expect(isEventStreamContentType('text/event-stream')).toBe(true);
+    expect(isEventStreamContentType('text/event-stream; charset=utf-8')).toBe(true);
+    expect(isEventStreamContentType('TEXT/EVENT-STREAM;charset=UTF-8')).toBe(true);
+  });
+
+  it('rejects non-event-stream or empty content types', () => {
+    expect(isEventStreamContentType('application/json')).toBe(false);
+    expect(isEventStreamContentType('text/event-stream-extra')).toBe(false);
+    expect(isEventStreamContentType('')).toBe(false);
+    expect(isEventStreamContentType(null)).toBe(false);
+    expect(isEventStreamContentType(undefined)).toBe(false);
   });
 });
 
@@ -111,42 +182,211 @@ describe('readLogStream', () => {
   });
 });
 
-describe('openLogStream', () => {
+describe('openLogStream (native SSE)', () => {
   const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    global.fetch = jest.fn(() => {
+      throw new Error('global fetch must never be called for SSE log streaming');
+    }) as unknown as typeof fetch;
+  });
 
   afterEach(() => {
     global.fetch = originalFetch;
   });
 
-  it('always sends Accept: text/event-stream', async () => {
-    const fetchMock = jest.fn(async () => ({
-      headers: { get: () => 'text/event-stream; charset=utf-8' },
-      body: asciiStream([`data: ${b64('line')}\n\n`]),
-    }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+  it('streams chunks through the native client without touching global fetch', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      queueMicrotask(() => {
+        emit({ contentType: 'text/event-stream; charset=utf-8', id, status: 200, type: 'open' });
+        emit({ data: `data: ${b64('first')}\n\n`, id, type: 'chunk' });
+        emit({ data: `data: ${b64('ignored')}\n\n`, id: 'other-stream', type: 'chunk' });
+        emit({ data: `data: ${b64('second')}`, id, type: 'chunk' });
+        emit({ id, type: 'close' });
+      });
+    });
 
     const iterator = await openLogStream('https://panel.example.com/api/v2/containers/search/log', {
-      headers: { 'Accept-Language': 'zh-CN' },
+      allowSelfSigned: true,
+      headers: {
+        accept: 'application/json',
+        'Accept-Language': 'zh-CN',
+        '1Panel-Token': 'secret-token',
+      },
+      streamClient: fake.client,
     });
-    await expect(iterator.next()).resolves.toEqual({ done: false, value: 'line' });
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://panel.example.com/api/v2/containers/search/log',
-      expect.objectContaining({
-        method: 'GET',
-        headers: expect.objectContaining({ Accept: 'text/event-stream' }),
-      }),
-    );
+    const lines: string[] = [];
+    for await (const line of iterator) {
+      lines.push(line);
+    }
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(lines).toEqual(['first', 'second']);
+    expect(fake.opened).toEqual([
+      {
+        allowSelfSigned: true,
+        headers: {
+          Accept: 'text/event-stream',
+          'Accept-Language': 'zh-CN',
+          '1Panel-Token': 'secret-token',
+        },
+        url: 'https://panel.example.com/api/v2/containers/search/log',
+      },
+    ]);
+    expect(fake.listenerCount()).toBe(0);
   });
 
-  it('rejects the panel fake-success response', async () => {
-    global.fetch = (async () => ({
-      headers: { get: () => 'application/json' },
-      body: asciiStream(['{"code":200,"message":"success","data":null}']),
-    })) as unknown as typeof fetch;
+  it('defaults allowSelfSigned to false and handles synchronous early events', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      // Simulate native emitting open + chunk + close before openEventStream promise settles.
+      emit({ contentType: 'text/event-stream', id, status: 200, type: 'open' });
+      emit({ data: `data: ${b64('early')}\n\n`, id, type: 'chunk' });
+      emit({ id, type: 'close' });
+    });
+
+    const iterator = await openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+      streamClient: fake.client,
+    });
+
+    const lines: string[] = [];
+    for await (const line of iterator) {
+      lines.push(line);
+    }
+
+    expect(fake.opened[0]?.allowSelfSigned).toBe(false);
+    expect(lines).toEqual(['early']);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('rejects non-2xx status and closes the native stream', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      queueMicrotask(() => {
+        emit({
+          contentType: 'text/event-stream',
+          id,
+          status: 401,
+          type: 'open',
+        });
+      });
+    });
 
     await expect(
-      openLogStream('https://panel.example.com/api/v2/containers/search/log'),
+      openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+        streamClient: fake.client,
+      }),
+    ).rejects.toThrow(/status: 401/);
+
+    expect(fake.closed).toEqual(['sse-1']);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('rejects invalid content-type (panel fake-success) and cleans up', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      queueMicrotask(() => {
+        emit({
+          contentType: 'application/json',
+          errorCode: 'content-type',
+          errorMessage: 'Unexpected log response content-type: application/json',
+          id,
+          status: 200,
+          type: 'error',
+        });
+      });
+    });
+
+    await expect(
+      openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+        streamClient: fake.client,
+      }),
     ).rejects.toThrow(/content-type/);
+
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('cancels and cleans up native stream when signal aborts mid-stream', async () => {
+    const controller = new AbortController();
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      queueMicrotask(() => {
+        emit({ contentType: 'text/event-stream', id, status: 200, type: 'open' });
+        emit({ data: `data: ${b64('live-1')}\n\n`, id, type: 'chunk' });
+      });
+    });
+
+    const iterator = await openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+      signal: controller.signal,
+      streamClient: fake.client,
+    });
+
+    await expect(iterator.next()).resolves.toEqual({ done: false, value: 'live-1' });
+
+    const pending = iterator.next();
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({ done: true, value: undefined });
+    expect(fake.closed).toEqual(['sse-1']);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('cancels and cleans up native stream when consumer breaks early', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      queueMicrotask(() => {
+        emit({ contentType: 'text/event-stream', id, status: 200, type: 'open' });
+        emit({ data: `data: ${b64('line-1')}\n\n`, id, type: 'chunk' });
+        emit({ data: `data: ${b64('line-2')}\n\n`, id, type: 'chunk' });
+      });
+    });
+
+    const iterator = await openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+      streamClient: fake.client,
+    });
+
+    const received: string[] = [];
+    for await (const line of iterator) {
+      received.push(line);
+      break;
+    }
+
+    expect(received).toEqual(['line-1']);
+    expect(fake.closed).toEqual(['sse-1']);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('does not open native stream if signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fake = createFakeStreamClient();
+
+    await expect(
+      openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+        signal: controller.signal,
+        streamClient: fake.client,
+      }),
+    ).rejects.toThrow('aborted');
+
+    expect(fake.opened).toHaveLength(0);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('closes native stream if aborted while openEventStream is in flight', async () => {
+    const controller = new AbortController();
+    let releaseOpen: () => void = () => undefined;
+    const fake = createFakeStreamClient(async () => {
+      await new Promise<void>((resolve) => {
+        releaseOpen = resolve;
+      });
+    });
+
+    const pendingOpen = openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+      signal: controller.signal,
+      streamClient: fake.client,
+    });
+
+    controller.abort();
+    releaseOpen();
+
+    await expect(pendingOpen).rejects.toThrow('aborted');
+    expect(fake.closed).toEqual(['sse-1']);
+    expect(fake.listenerCount()).toBe(0);
   });
 });

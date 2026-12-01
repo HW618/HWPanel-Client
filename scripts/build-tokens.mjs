@@ -460,12 +460,17 @@ function buildAppConfig(tokens) {
         icon: stringValue(item?.icon, `components.tabBar.items[${index}].icon`),
       }))
     : [];
+  const fixedIds = Array.isArray(tabBar.fixedIds)
+    ? tabBar.fixedIds.map((id, index) => stringValue(id, `components.tabBar.fixedIds[${index}]`))
+    : [];
 
   return {
     tabBar: {
-      columns: numberValue(tabBar.columns, 'components.tabBar.columns'),
       activeDotSize: Number(dotMatch[1]),
+      fixedIds,
       items,
+      maxColumns: numberValue(tabBar.maxColumns, 'components.tabBar.maxColumns'),
+      optionalLimit: numberValue(tabBar.optionalLimit, 'components.tabBar.optionalLimit'),
     },
     loadThresholds: components.loadThresholds ?? {},
   };

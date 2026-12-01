@@ -50,7 +50,7 @@ RN 的 `fetch`/`XMLHttpRequest` 走系统网络栈，**无法按请求关闭证�
 `PanelTransport` 还要负责两件已在真实面板验证过的事：
 
 - **每服务器一个 Cookie 罐** + 非 GET 请求注入 `X-CSRF-Token`（会话模式）。
-- **SSE 日志流**：容器/编排日志是 `text/event-stream`，事件体是 base64。RN 的 `EventSource` 不能设请求头，必须自己实现（`fetch` + `ReadableStream` + 自定义头），否则 API-Key 模式根本连不上。
+- **SSE 日志流**：容器/编排日志是 `text/event-stream`，事件体是 base64。使用原生面板传输逐块读取，复用本次连接的鉴权头和证书策略；离开日志页时取消底层连接。不使用 RN 全局 `fetch` 或 `EventSource`。
 
 > T01 必须先交付一个最小可用的 `hwp-transport`（含 iOS/Android 各一条自签证书联通用例），否则 T05 无法验收 AC-02.3。若 Expo Module 路线受阻，回退方案是 dev client 内嵌原生模块 + EAS 自定义构建；**不允许**把 `allowSelfSigned` 降级成"忽略所有证书"。
 

@@ -50,6 +50,26 @@ export interface TransportAuth {
   entrance?: string;
 }
 
+export interface OpenWebSocketRequest {
+  /** Path relative to `/api/v2`, e.g. `/process/ws`. */
+  path: string;
+  onMessage: (data: string) => void;
+  onClose: (reason?: string) => void;
+}
+
+export interface PanelSocket {
+  readonly id: string;
+  send(message: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+export interface OpenLogStreamRequest {
+  /** Path relative to `/api/v2`, including the query string. */
+  path: string;
+  /** Abort to release the SSE connection. */
+  signal: AbortSignal;
+}
+
 export interface PanelTransport {
   readonly endpoint: PanelEndpoint;
   readonly cookieJar: CookieJar;
@@ -59,4 +79,14 @@ export interface PanelTransport {
   applyTrustPolicy(): Promise<void>;
   /** Executes one request and converts transport failures into `PanelError`. */
   request<T>(request: TransportRequest): Promise<TransportOutcome<T>>;
+  /**
+   * Opens a WebSocket on the same origin with the same auth/TLS policy
+   * (contracts/api/monitor.md §4, U5: `/process/ws`).
+   */
+  openWebSocket(request: OpenWebSocketRequest): Promise<PanelSocket>;
+  /**
+   * Opens the SSE log stream on the same origin with the same headers
+   * (contracts/api/container.md §4). Lines are already base64-decoded.
+   */
+  openLogStream(request: OpenLogStreamRequest): Promise<AsyncGenerator<string>>;
 }

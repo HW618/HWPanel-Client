@@ -1,6 +1,6 @@
 # HWPanel 设计规范与双端适配指南（Design Spec）
 
-- **版本**：v1.0.0（MVP 基线）
+- **版本**：v1.1.0（动态导航与概览设置改版）
 - **Design Tokens 源**：[tokens.json](./tokens.json)
 - **页面结构定义**：[screens/](./screens/)（`01`–`09` 共 9 个核心屏幕与状态定义）
 - **交互预览**：OpenDesign 项目 `hwpanel-mvp` 及本地同步预览 [preview.html](./preview.html)
@@ -21,27 +21,30 @@
 
 ## 2. 导航框架与页面映射清单
 
-### 2.1 底部 5 Tab 主导航规范
-- **固定结构**：5 等分网格，毛玻璃背景（`bg.tabBarGlass` + `backdrop-filter: blur(18px)`），顶部圆角 `20px`，取消生硬的顶部横线，选中项通过文字/图标切为主色 + 底部 `5px` 品牌圆点标识。
-- **固定顺序（一期不可增删改序）**：
+### 2.1 动态底部导航规范
+- **结构**：底栏按当前可见页数量等分，固定 2–5 栏；毛玻璃背景（`bg.tabBarGlass` + `backdrop-filter: blur(18px)`），顶部圆角 `20px`，取消生硬的顶部横线，选中项通过文字/图标切为主色 + 底部 `5px` 品牌圆点标识。
+- **固定项（不可关闭、不可改序）**：
   1. `概览`（`03-dashboard` → `04-metric-drilldown`）
-  2. `容器`（`05-containers-compose` → `06-container-compose-detail`）
-  3. `应用`（`07-app-store` 含详情/安装/任务日志/已安装详情）
-  4. `任务`（`08-cron-tasks` 含执行历史与日志）
-  5. `更多`（`09-more-websites-settings` 含网站只读列表与详情、主题/轮询设置、跳转 `01-servers-overview`）
+  2. `设置`（`09-settings-website` 的概览/快捷入口/底部导航/外观/安全设置）
+- **可选功能页（最多同时启用 3 个）**：
+  - `容器`（`05-containers-compose` → `06-container-compose-detail`）
+  - `应用`（`07-app-store` 含详情/安装/任务日志/已安装详情）
+  - `任务`（`08-cron-tasks` 含执行历史与日志）
+  - `网站`（`09-settings-website` 中独立的网站只读列表与详情）
+- **设置交互**：可选页开关达到上限后禁用未选项；实时预览底栏；保存后立即重绘。快捷入口与底栏独立配置，至少保留一个快捷入口。
 
 ### 2.2 全部 OpenDesign 页面索引
 | 文件 | 页面名称 | 归属层级 |
 | --- | --- | --- |
 | `01-servers-overview.opendesign.json` | 全部面板总览 | 独立根页（无底栏） |
 | `02-server-connect.opendesign.json` | 添加/编辑面板与登录鉴权 | 二级表单页（无底栏） |
-| `03-dashboard.opendesign.json` | 单机概览页 | Tab 1 根页（5 Tab） |
-| `04-metric-drilldown.opendesign.json` | 监控指标下钻详情页 | Tab 1 二级页（无底栏） |
-| `05-containers-compose.opendesign.json` | 容器与编排列表页 | Tab 2 根页（5 Tab） |
-| `06-container-compose-detail.opendesign.json` | 容器详情 / Compose YAML 与日志 | Tab 2 二级页（无底栏） |
-| `07-app-store.opendesign.json` | 应用商店、安装、任务日志与已安装 | Tab 3 根页及子流 |
-| `08-cron-tasks.opendesign.json` | 计划任务列表与执行日志 | Tab 4 根页及详情页 |
-| `09-more-websites-settings.opendesign.json` | 更多、网站只读与设置 | Tab 5 根页及子页 |
+| `03-dashboard.opendesign.json` | 单机概览与全部面板概览 | 固定概览根页（动态底栏） |
+| `04-metric-drilldown.opendesign.json` | 监控指标下钻详情页 | 概览二级页（无底栏） |
+| `05-containers-compose.opendesign.json` | 容器与编排列表页 | 可选容器根页（动态底栏） |
+| `06-container-compose-detail.opendesign.json` | 容器详情 / Compose YAML 与日志 | 容器二级页（无底栏） |
+| `07-app-store.opendesign.json` | 应用商店、安装、任务日志与已安装 | 可选应用根页及子流 |
+| `08-cron-tasks.opendesign.json` | 计划任务列表与执行日志 | 可选任务根页及详情页 |
+| `09-settings-website.opendesign.json` | 设置、导航/概览/快捷入口设置与网站只读 | 固定设置根页；网站为可选功能页 |
 
 ---
 
@@ -54,7 +57,8 @@
 
 ### 3.2 RingGauge（核心资源环形图）
 - **尺寸**：直径 `88px`、圆环线宽 `6px`、圆头端点（`stroke-linecap: round`）、轨道色 `chart.track`。
-- **内部排布**：主数值 `20px / 700`（`tabular-nums`）+ 百分比符号 `12px`，下方为维度名（CPU/内存/磁盘）与辅助说明（如 `8 核`、`12.4/32 GB`）。
+- **内部排布**：显示**剩余可用资源**。CPU 为剩余百分比，内存/磁盘为剩余 GB；圆环中心为主数值 `20px / 700`（`tabular-nums`）+ 单位 `12px`，其下为「可用」；维度名（CPU / 内存 / 磁盘）位于圆环**正下方** `12px / 600`（`typography.scale.metricLabel`），与圆环间距 `spacing.2`。数值单行居中，限制最大宽度并允许字号收缩，不得溢出圆环。
+- **颜色语义**：颜色阈值仍按已使用比例判定（`<70%` / `70–89%` / `≥90%`），不因显示值反转为剩余而改变告警含义。
 - **交互**：三环所在卡片或单个环区均具备最小 `44×44` 点击热区，点击按压缩放 `0.97` 并进入对应下钻维度。
 
 ### 3.3 SegmentedControl（顶部分段控制器）
@@ -79,6 +83,16 @@
 - 日志区顶部提供紧凑工具条：关键词搜索、行数切换（`100/500/1000`）、实时追踪开关、一键复制。
 - YAML 编辑器进入编辑态后展示行号与错误行红底高亮条，拦截不合法缩进/语法并提示具体行号。
 
+### 3.7 ActionMenuSheet（卡片操作菜单）
+- 适用于容器、编排等列表卡片。卡片主区域只负责进入详情，右上角保留唯一 `⋯` 图标按钮。
+- 点击后从底部打开菜单，展示对象名称与状态，并按当前状态提供启动/停止、重启、日志、YAML、重建、删除等动作；危险动作使用危险色。
+- 选择写操作后关闭菜单，再进入既有确认与 Loading 防抖流程；删除、重建、卸载等仍必须经过强提示确认。
+
+### 3.8 OverviewAllPanelCard（全部面板概览卡片）
+- 展示面板名称、地址、在线状态，以及 CPU/内存/磁盘三项**剩余资源**迷你进度条。
+- 在线面板按 CPU、内存、磁盘三项剩余百分比的最低值升序排列，离线面板置底并降低不透明度。
+- 点击卡片进入该面板单面板概览；顶部提供搜索与「管理全部面板」入口。
+
 ---
 
 ## 4. 页面五态规范（State Matrix）
@@ -86,7 +100,7 @@
 | 状态 | 规范要求 |
 | --- | --- |
 | **Loading（骨架屏）** | 使用与真实卡片相同圆角与高度的浅灰/深灰脉动色块（Shimmer），支持减少动态效果时退化为静态占位块；严禁阻断式全屏白屏转圈。 |
-| **Content（正常态）** | 支持下拉刷新；Tab 1 概览页自动轮询时保持静默局部更新，不重置滚动位置。 |
+| **Content（正常态）** | 支持下拉刷新；概览页自动轮询时保持静默局部更新，不重置滚动位置。 |
 | **Empty（空态）** | 居中线性图标（`32px`）+ 一句简短中文原因 + 可选引导按钮（如「添加服务器」「清空筛选条件」）。 |
 | **Error（异常态）** | 明确区分网络超时、自签名证书拒绝、401 鉴权/会话失效、IP 白名单受限，给出可执行操作按钮（「重试」「检查连接设置」「重新登录」）。 |
 | **Submitting（提交态）** | 按钮文案替换为加载指示 + 禁用点击；结束后通过顶部/底部轻量 Toast（停留 2.4s）反馈结果并刷新最新状态。 |
@@ -99,7 +113,7 @@ HWPanel 采用 **iOS & Android 统一品牌设计语言**，在以下平台原�
 
 | 适配维度 | iOS 规范 | Android 规范 |
 | --- | --- | --- |
-| **安全区与状态栏** | 顶部适配灵动岛/刘海（默认 `50pt`），底部 Home Indicator 预留 `34pt`；底部 5 Tab 栏内边距自动叠加 `env(safe-area-inset-bottom)`。 | 顶部适配 `WindowInsets` 状态栏（Edge-to-Edge 透明沉浸），底部兼容手势导航条（约 `16–24dp`）与三键导航栏（`48dp`）。 |
+| **安全区与状态栏** | 顶部适配灵动岛/刘海（默认 `50pt`），底部 Home Indicator 预留 `34pt`；动态底部导航（2–5 栏）内边距自动叠加 `env(safe-area-inset-bottom)`。 | 顶部适配 `WindowInsets` 状态栏（Edge-to-Edge 透明沉浸），底部兼容手势导航条（约 `16–24dp`）与三键导航栏（`48dp`）。 |
 | **页面返回与导航** | 顶部左上角返回箭头 + 上级页面名；支持左边缘右滑返回；模态抽屉支持下拉手势关闭。 | 顶部标准 Material 返回箭头；完整响应系统预测性返回手势（Predictive Back），弹窗打开时系统返回键优先关闭弹窗。 |
 | **按压反馈与触感** | 卡片/按钮按压缩放 `0.97`，高危弹窗确认与开关切换触发轻触觉反馈（`UIImpactFeedbackGenerator` Light/Medium）。 | 保留 `0.97` 轻缩放或叠加克制的 Ripple 水波纹（限圆角裁剪内），高危确认触发 `HapticFeedbackConstants`。 |
 | **字体与动态字号** | 默认 `SF Pro Text` + `PingFang SC`，等宽用 `SFMono-Regular`；支持系统字体缩放（至少兼容至 120% 不截断核心指标）。 | 默认 `Roboto` + `Noto Sans SC`，等宽用 `Roboto Mono`；遵循 `sp` 缩放与关键卡片多行折行兜底。 |
@@ -122,11 +136,13 @@ HWPanel 采用 **iOS & Android 统一品牌设计语言**，在以下平台原�
 | `FilterChipRail`, `HorizontalPillTabs`, `HorizontalCategoryRail`, `RangeChips` | `HwFilterChipRail` | `bg.surface`, `brand.primary`, `text.onBrand`, `text.muted`, `radius.pill` |
 | `Card`, `FormCard`, `GroupedListCard`, `KeyValueCard`, `EnvVarCard`, `OperationBarCard` | `HwCard` + `HwListRow` | `bg.surface`, `radius.lg`, `spacing.cardPadding`, `border.hairline`, `elevation.*.card`, `state.pressOverlay` |
 | `ServerOverviewCard`, `CurrentServerProfileCard` | `HwServerCard` | `bg.surface`, `bg.surfaceMuted`, `opacity.offlineCard`, `radius.lg`, `brand.primary`, `status.*` |
-| `ResourceOverviewCard`, `RingGauge` | `HwRingGaugeCard` | `chart.track`, `chart.cpu/memory/disk`, `status.warning/danger`, `typography.scale.metricLarge` |
+| `ResourceOverviewCard`, `RingGauge` | `HwRingGaugeCard` | `chart.track`, `chart.cpu/memory/disk`, `status.warning/danger`, `typography.scale.metricLarge/metricLabel` |
 | `MetricSummaryCard`, `TwoColumnCardRow`, `SummaryStrip` | `HwMetricSummaryCard` | `bg.surface`, `bg.surfaceSoft`, `chart.netUp/netDown`, `spacing.3`, `radius.lg` |
 | `AreaLineChart` | `HwAreaTrendChart` | `chart.cpu/memory/disk`, `chart.grid`, `chart.axis`, `bg.surface` |
 | `ProcessTopCard`, `ProcessTableCard` | `HwProcessTable`（只读） | `bg.surface`, `border.hairline`, `typography.scale.bodyMedium`, `typography.scale.code` |
 | `ContainerCard`, `ComposeCard` | `HwWorkloadCard` | `bg.surface`, `status.*`, `typography.scale.code`, `radius.lg` |
+| `ActionMenuSheet` | `HwActionMenuSheet` | `bg.surface`, `radius.md`, `status.danger`, `minHeight`, `motion.*` |
+| `OverviewAllPanelCard` | `HwOverviewAllPanelCard` | `bg.surface`, `chart.cpu/memory/disk`, `bg.surfaceMuted`, `opacity.offlineCard` |
 | `AppCatalogCard`, `InstalledAppCard` | `HwAppCard` | `bg.surface`, `radius.lg`, `radius.md`, `brand.soft`, `status.*` |
 | `CronTaskCard` | `HwCronTaskCard` | `bg.surface`, `border.control`, `brand.primary`, `status.*` |
 | `WebsiteReadOnlyCard`, `SslCertificateCard` | `HwWebsiteCard`（只读） | `bg.surface`, `status.success*/warning*/danger*`, `bg.surfaceSoft` |

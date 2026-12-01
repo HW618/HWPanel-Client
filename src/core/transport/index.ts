@@ -20,19 +20,33 @@ export {
 } from './apiKey';
 export type { ApiKeyHeaders, ApiKeySigningMaterial } from './apiKey';
 export { CookieJar, parseSetCookie } from './cookieJar';
-export { isPanelEnvelope, networkFailure, parsePanelBody, parsePanelEnvelope } from './envelope';
-export type { TransportOutcome } from './envelope';
 export type { ParsedSetCookie } from './cookieJar';
 export { createPanelTransport } from './createPanelTransport';
 export { encodeEntranceHeader, normalizeEntrance } from './entrance';
+export { isPanelEnvelope, networkFailure, parsePanelBody, parsePanelEnvelope } from './envelope';
+export type { TransportOutcome } from './envelope';
 export {
   decodeBase64Utf8,
   decodeLogData,
+  isEventStreamContentType,
   openLogStream,
   readLogStream,
   SseParser,
 } from './logStream';
+export type {
+  LogStreamOptions,
+  NativeEventStreamClient,
+  OpenLogStreamOptions,
+  SseMessage,
+} from './logStream';
 export { nativeTransport } from './nativeTransport';
 export { buildRequestHeaders, buildRequestUrl } from './requestHeaders';
 export { normalizeHost, normalizePort, trustKey } from './trustKey';
-export type { AuthMode, PanelEndpoint, PanelTransport } from './types';
+export type {
+  AuthMode,
+  OpenLogStreamRequest,
+  OpenWebSocketRequest,
+  PanelEndpoint,
+  PanelSocket,
+  PanelTransport,
+} from './types';

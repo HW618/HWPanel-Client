@@ -32,6 +32,7 @@ import {
 import { probeServer } from '../api/presence';
 import { ServerCard } from '../components/ServerCard';
 import { filterServers } from '../filterServers';
+import { setActiveServerId } from '../hooks/useActiveServerId';
 import { useServerPresence } from '../hooks/useServerPresence';
 
 interface ToastState {
@@ -84,6 +85,7 @@ export function ServersOverviewScreen() {
 
   const openConnect = () => router.push('/servers/connect');
   const openServer = (server: ServerRecord) => {
+    setActiveServerId(server.id);
     router.push({ pathname: '/(tabs)/overview', params: { serverId: server.id } });
   };
 

@@ -1,0 +1,265 @@
+// i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { i18n } from '@/core/i18n';
+import type { ServerRecord } from '@/core/servers/types';
+import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { DangerConfirmProvider } from '@/core/ui';
+import { METRICS } from '@/core/ui/__tests__/helpers';
+
+import * as cronApi from '../../api/cron';
+import type { CronRecord, CronTask } from '../../api/types';
+import { TasksScreen } from '../TasksScreen';
+
+import * as registryApi from '@/features/servers/api/serverRegistry';
+import * as sessionApi from '@/features/servers/api/session';
+
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useFocusEffect: () => {},
+  useLocalSearchParams: () => ({ serverId: 'srv-1' }),
+  useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace }),
+}));
+
+jest.mock('@/features/servers/api/serverRegistry', () => ({
+  SERVERS_QUERY_KEY: ['servers', 'list'],
+  getServer: jest.fn(),
+  listServers: jest.fn(),
+}));
+
+jest.mock('@/features/servers/api/session', () => ({
+  openServerSession: jest.fn(),
+}));
+
+jest.mock('../../api/cron', () => ({
+  ...jest.requireActual('../../api/cron'),
+  deleteCronTask: jest.fn(),
+  fetchCronRecords: jest.fn(),
+  fetchCronTasks: jest.fn(),
+  runCronTask: jest.fn(),
+  setCronEnabled: jest.fn(),
+  stopCronRecord: jest.fn(),
+}));
+
+const mockListServers = registryApi.listServers as jest.Mock;
+const mockGetServer = registryApi.getServer as jest.Mock;
+const mockOpenSession = sessionApi.openServerSession as jest.Mock;
+const mockFetchTasks = cronApi.fetchCronTasks as jest.Mock;
+const mockSetEnabled = cronApi.setCronEnabled as jest.Mock;
+const mockRun = cronApi.runCronTask as jest.Mock;
+const mockStop = cronApi.stopCronRecord as jest.Mock;
+const mockFetchRecords = cronApi.fetchCronRecords as jest.Mock;
+const mockDelete = cronApi.deleteCronTask as jest.Mock;
+const t = i18n.t.bind(i18n);
+
+function record(): ServerRecord {
+  return {
+    allowSelfSigned: false,
+    authMode: 'api-key',
+    createdAt: '2026-11-30T00:00:00.000Z',
+    endpoint: 'https://panel.example.com',
+    id: 'srv-1',
+    isDefault: true,
+    name: 'Test',
+    panelVersion: 'v2.5.1',
+  };
+}
+
+function task(overrides: Partial<CronTask> = {}): CronTask {
+  return {
+    enabled: true,
+    id: 1,
+    lastRecordStatus: 'Success',
+    lastRecordTime: '2026-11-30 03:00:00',
+    name: 'nightly',
+    running: false,
+    spec: '0 3 * * *',
+    status: 'Enable',
+    type: 'shell',
+    ...overrides,
+  };
+}
+
+function recordItem(overrides: Partial<CronRecord> = {}): CronRecord {
+  return {
+    id: 77,
+    intervalMs: 5000,
+    message: '',
+    startTime: '2026-11-30 04:00:00',
+    status: 'Waiting',
+    taskId: 'task-77',
+    ...overrides,
+  };
+}
+
+function renderScreen() {
+  useThemeStore.setState({ mode: 'light' });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
+  });
+
+  return render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <DangerConfirmProvider>
+            <TasksScreen />
+          </DangerConfirmProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockListServers.mockResolvedValue([record()]);
+  mockGetServer.mockResolvedValue(record());
+  mockOpenSession.mockResolvedValue({});
+  mockFetchTasks.mockResolvedValue([
+    task(),
+    task({
+      enabled: false,
+      id: 2,
+      lastRecordStatus: '',
+      lastRecordTime: '',
+      name: 'sync',
+      spec: '*/5 * * * *',
+      status: 'Disable',
+      type: 'curl',
+    }),
+    task({
+      id: 3,
+      lastRecordStatus: 'Waiting',
+      lastRecordTime: '2026-11-30 04:00:00',
+      name: 'busy',
+      running: true,
+      spec: '0 4 * * *',
+    }),
+  ]);
+  mockSetEnabled.mockResolvedValue(undefined);
+  mockRun.mockResolvedValue(undefined);
+  mockStop.mockResolvedValue(undefined);
+  mockDelete.mockResolvedValue(undefined);
+  mockFetchRecords.mockResolvedValue([recordItem()]);
+});
+
+describe('TasksScreen', () => {
+  it('renders tasks with human schedules and type labels', async () => {
+    renderScreen();
+
+    expect(await screen.findByText('nightly')).toBeOnTheScreen();
+    expect(screen.getByText('Shell 脚本 · 每天 03:00')).toBeOnTheScreen();
+    expect(screen.getByText('URL 访问 · 每 5 分钟')).toBeOnTheScreen();
+    expect(
+      screen.getByText(t('cron.list.lastRun', { time: '2026-11-30 03:00:00' })),
+    ).toBeOnTheScreen();
+  });
+
+  it('filters by enabled, disabled and running', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('tasks-filter-enabled'));
+    expect(screen.getByText('nightly')).toBeOnTheScreen();
+    expect(screen.queryByText('sync')).toBeNull();
+    expect(screen.queryByText('busy')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('tasks-filter-disabled'));
+    expect(screen.getByText('sync')).toBeOnTheScreen();
+    expect(screen.queryByText('nightly')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('tasks-filter-running'));
+    expect(screen.getByText('busy')).toBeOnTheScreen();
+    expect(screen.queryByText('nightly')).toBeNull();
+  });
+
+  it('searches by name on submit', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.changeText(screen.getByTestId('tasks-search'), ' night ');
+    fireEvent(screen.getByTestId('tasks-search'), 'submitEditing');
+
+    await waitFor(() =>
+      expect(mockFetchTasks).toHaveBeenLastCalledWith(expect.anything(), 'night'),
+    );
+  });
+
+  it('optimistically toggles a task and reports success', async () => {
+    renderScreen();
+    await screen.findByText('sync');
+
+    fireEvent(screen.getByTestId('cron-switch-2'), 'valueChange', true);
+
+    await waitFor(() => expect(mockSetEnabled).toHaveBeenCalledWith(expect.anything(), 2, true));
+    expect((await screen.findAllByText(t('cron.toast.enabled'))).length).toBeGreaterThan(0);
+    expect(mockFetchTasks).toHaveBeenCalledTimes(2);
+  });
+
+  it('rolls back and reports failure when toggling fails', async () => {
+    mockSetEnabled.mockRejectedValue(new Error('nope'));
+    renderScreen();
+    await screen.findByText('sync');
+
+    fireEvent(screen.getByTestId('cron-switch-2'), 'valueChange', true);
+
+    expect(await screen.findByText(t('cron.toast.failed'))).toBeOnTheScreen();
+    await waitFor(() => expect(mockFetchTasks).toHaveBeenCalledTimes(2));
+  });
+
+  it('runs a task and opens its history', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('cron-run-1'));
+
+    await waitFor(() => expect(mockRun).toHaveBeenCalledWith(expect.anything(), 1));
+    expect(await screen.findByText(t('cron.toast.runStarted'))).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/tasks/[taskId]',
+      params: { serverId: 'srv-1', taskId: '1' },
+    });
+  });
+
+  it('stops the running record', async () => {
+    renderScreen();
+    await screen.findByText('busy');
+
+    fireEvent.press(screen.getByTestId('cron-stop-3'));
+
+    await waitFor(() => expect(mockFetchRecords).toHaveBeenCalled());
+    expect(mockStop).toHaveBeenCalledWith(expect.anything(), 77);
+    expect(await screen.findByText(t('cron.toast.stopped'))).toBeOnTheScreen();
+  });
+
+  it('deletes only after the danger confirmation', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('cron-delete-1'));
+    expect(await screen.findByText(t('cron.confirm.deleteTitle'))).toBeOnTheScreen();
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(expect.anything(), 1));
+    expect(await screen.findByText(t('cron.toast.deleted'))).toBeOnTheScreen();
+  });
+
+  it('opens a task from its card', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(within(screen.getByTestId('cron-card-1')).getByText('nightly'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/tasks/[taskId]',
+      params: { serverId: 'srv-1', taskId: '1' },
+    });
+  });
+});
