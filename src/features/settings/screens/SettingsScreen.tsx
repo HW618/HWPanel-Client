@@ -1,10 +1,12 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { useCallback, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
+import { visibleFeatureTabs } from '@/core/navigation/featurePages';
+import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import {
   isPollInterval,
   POLL_INTERVALS,
@@ -15,7 +17,6 @@ import { layoutConfig, useAppTheme, useThemeStore, type ThemeMode } from '@/core
 import { BottomSheet, Button, Card, StatusChip, textStyle } from '@/core/ui';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
-import { useWebsites } from '@/features/websites/hooks/useWebsites';
 
 import { GroupedListCard } from '../components/GroupedListCard';
 import { RowGlyph } from '../components/RowGlyph';
@@ -27,25 +28,25 @@ const THEME_KEYS: Record<ThemeMode, 'dark' | 'light' | 'system'> = {
 };
 
 const POLL_KEYS = {
-  '3000': 'more.polling.option.3000',
-  '5000': 'more.polling.option.5000',
-  '10000': 'more.polling.option.10000',
-  manual: 'more.polling.option.manual',
+  '3000': 'settings.polling.option.3000',
+  '5000': 'settings.polling.option.5000',
+  '10000': 'settings.polling.option.10000',
+  manual: 'settings.polling.option.manual',
 } as const;
 
 const POLL_CURRENT_KEYS = {
-  '3000': 'more.polling.current.3000',
-  '5000': 'more.polling.current.5000',
-  '10000': 'more.polling.current.10000',
-  manual: 'more.polling.current.manual',
+  '3000': 'settings.polling.current.3000',
+  '5000': 'settings.polling.current.5000',
+  '10000': 'settings.polling.current.10000',
+  manual: 'settings.polling.current.manual',
 } as const;
 
 function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** 09a — current panel, module entry, appearance/polling and security info. */
-export function MoreScreen() {
+/** Fixed settings tab: profile, overview/navigation preferences and appearance. */
+export function SettingsScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[] }>();
   const router = useRouter();
   const theme = useAppTheme();
@@ -53,27 +54,20 @@ export function MoreScreen() {
   const insets = useSafeAreaInsets();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
-  const [focused, setFocused] = useState(true);
   const [sheet, setSheet] = useState<'polling' | 'theme' | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      return () => setFocused(false);
-    }, []),
-  );
-
   const { server, sessionQuery } = useServerSession(serverId);
-  const { list: sites } = useWebsites(serverId, focused);
   const mode = useThemeStore((state) => state.mode);
   const interval = usePollingStore((state) => state.interval);
+  const navTabs = useLayoutPreferencesStore((state) => state.navTabs);
+  const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
+  const overviewMode = useLayoutPreferencesStore((state) => state.overviewMode);
+  const overviewModules = useLayoutPreferencesStore((state) => state.overviewModules);
 
   const online = server != null && sessionQuery.error == null;
-  const sslWarnings = sites.filter(
-    (site) => site.sslDaysLeft != null && site.sslDaysLeft <= 30,
-  ).length;
   const version = Constants.expoConfig?.version ?? '';
   const glyph = (server?.name ?? '').trim().slice(0, 2).toUpperCase();
+  const moduleCount = Object.values(overviewModules).filter(Boolean).length;
 
   return (
     <View style={{ backgroundColor: theme.color['bg.canvas'], flex: 1 }}>
@@ -84,13 +78,13 @@ export function MoreScreen() {
           paddingHorizontal: theme.spacing.pageHorizontal,
           paddingTop: insets.top + theme.spacing['3'],
         }}
-        testID="more-scroll"
+        testID="settings-scroll"
       >
         <Text style={{ ...textStyle(theme, 'navTitle'), color: theme.color['text.primary'] }}>
-          {t('more.title')}
+          {t('settings.title')}
         </Text>
 
-        <Card testID="more-server-card">
+        <Card testID="settings-server-card">
           <View style={{ gap: theme.spacing['3'] }}>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['3'] }}>
               <View
@@ -114,18 +108,18 @@ export function MoreScreen() {
                   numberOfLines={1}
                   style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
                 >
-                  {server?.name ?? t('more.profile.noServer')}
+                  {server?.name ?? t('settings.profile.noServer')}
                 </Text>
                 <Text
                   numberOfLines={1}
                   style={{ ...textStyle(theme, 'code'), color: theme.color['text.muted'] }}
                 >
-                  {server?.endpoint ?? t('more.profile.endpointFallback')}
+                  {server?.endpoint ?? t('settings.profile.endpointFallback')}
                 </Text>
               </View>
               {server != null ? (
                 <StatusChip
-                  label={t(online ? 'more.profile.online' : 'more.profile.offline')}
+                  label={t(online ? 'settings.profile.online' : 'settings.profile.offline')}
                   tone={online ? 'success' : 'neutral'}
                 />
               ) : null}
@@ -133,7 +127,7 @@ export function MoreScreen() {
 
             {server?.panelVersion != null && server.panelVersion.length > 0 ? (
               <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
-                {t('more.profile.version', { version: server.panelVersion })}
+                {t('settings.profile.version', { version: server.panelVersion })}
               </Text>
             ) : null}
 
@@ -141,18 +135,18 @@ export function MoreScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   fullWidth
-                  label={t('more.profile.manage')}
+                  label={t('settings.profile.manage')}
                   onPress={() => router.push('/servers')}
-                  testID="more-manage-servers"
+                  testID="settings-manage-servers"
                   variant="secondary"
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
                   fullWidth
-                  label={t('more.profile.add')}
+                  label={t('settings.profile.add')}
                   onPress={() => router.push('/servers/connect')}
-                  testID="more-add-server"
+                  testID="settings-add-server"
                   variant="ghost"
                 />
               </View>
@@ -163,23 +157,57 @@ export function MoreScreen() {
         <GroupedListCard
           rows={[
             {
-              glyph: 'websites',
-              id: 'entry-websites',
-              onPress: () =>
-                router.push({ pathname: '/(tabs)/more/websites', params: { serverId } }),
-              subtitle: t('more.entry.websitesSubtitle'),
-              testID: 'more-entry-websites',
-              title: t('more.entry.websitesTitle'),
-              trailing:
-                sites.length === 0
-                  ? undefined
-                  : sslWarnings > 0
-                    ? t('more.entry.websitesBadge', { count: sites.length, warnings: sslWarnings })
-                    : t('more.entry.websitesBadgeNoWarnings', { count: sites.length }),
+              glyph: 'overview',
+              id: 'setting-default-view',
+              onPress: () => router.push('/(tabs)/settings/overview'),
+              subtitle: t('settings.overview.defaultViewSubtitle'),
+              testID: 'settings-default-view',
+              title: t('settings.overview.defaultView'),
+              trailing: t(
+                overviewMode === 'all'
+                  ? 'settings.overview.mode.all'
+                  : 'settings.overview.mode.single',
+              ),
+            },
+            {
+              glyph: 'navigation',
+              id: 'setting-overview-modules',
+              onPress: () => router.push('/(tabs)/settings/overview'),
+              subtitle: t('settings.overview.displayContentSubtitle'),
+              testID: 'settings-overview-modules',
+              title: t('settings.overview.displayContent'),
+              trailing: t('settings.overview.moduleCount', { count: moduleCount }),
+            },
+            {
+              glyph: 'quick',
+              id: 'setting-quick-entries',
+              onPress: () => router.push('/(tabs)/settings/quick-entries'),
+              subtitle: t('settings.overview.quickEntriesSubtitle'),
+              testID: 'settings-quick-entries',
+              title: t('settings.overview.quickEntries'),
+              trailing: t('settings.overview.entryCount', { count: quickEntries.length }),
             },
           ]}
-          testID="more-modules"
-          title={t('more.sections.modules')}
+          testID="settings-overview-group"
+          title={t('settings.sections.overview')}
+        />
+
+        <GroupedListCard
+          rows={[
+            {
+              glyph: 'navigation',
+              id: 'setting-navigation',
+              onPress: () => router.push('/(tabs)/settings/nav'),
+              subtitle: t('settings.navigation.subtitle'),
+              testID: 'settings-bottom-navigation',
+              title: t('settings.navigation.title'),
+              trailing: t('settings.navigation.tabCount', {
+                count: visibleFeatureTabs(navTabs).length,
+              }),
+            },
+          ]}
+          testID="settings-navigation-group"
+          title={t('settings.sections.navigation')}
         />
 
         <GroupedListCard
@@ -188,21 +216,21 @@ export function MoreScreen() {
               glyph: 'appearance',
               id: 'setting-theme',
               onPress: () => setSheet('theme'),
-              testID: 'more-setting-theme',
-              title: t('more.theme.title'),
-              trailing: t(`more.theme.current.${THEME_KEYS[mode]}`),
+              testID: 'settings-theme',
+              title: t('settings.theme.title'),
+              trailing: t(`settings.theme.current.${THEME_KEYS[mode]}`),
             },
             {
               glyph: 'polling',
               id: 'setting-polling',
               onPress: () => setSheet('polling'),
-              testID: 'more-setting-polling',
-              title: t('more.polling.title'),
+              testID: 'settings-polling',
+              title: t('settings.polling.title'),
               trailing: t(POLL_CURRENT_KEYS[interval]),
             },
           ]}
-          testID="more-preferences"
-          title={t('more.sections.preferences')}
+          testID="settings-preferences"
+          title={t('settings.sections.preferences')}
         />
 
         <GroupedListCard
@@ -210,26 +238,26 @@ export function MoreScreen() {
             {
               glyph: 'security',
               id: 'info-storage',
-              subtitle: t('more.storage.subtitle'),
-              title: t('more.storage.title'),
+              subtitle: t('settings.storage.subtitle'),
+              title: t('settings.storage.title'),
             },
             {
               glyph: 'about',
               id: 'info-version',
-              testID: 'more-about',
-              title: t('more.about.title'),
-              trailing: version.length > 0 ? t('more.about.version', { version }) : undefined,
+              testID: 'settings-about',
+              title: t('settings.about.title'),
+              trailing: version.length > 0 ? t('settings.about.version', { version }) : undefined,
             },
           ]}
-          testID="more-security"
-          title={t('more.sections.security')}
+          testID="settings-security"
+          title={t('settings.sections.security')}
         />
       </ScrollView>
 
       <BottomSheet
         onClose={() => setSheet(null)}
         testID="sheet-theme-picker"
-        title={t('more.theme.title')}
+        title={t('settings.theme.title')}
         visible={sheet === 'theme'}
       >
         <OptionList
@@ -238,8 +266,8 @@ export function MoreScreen() {
             setSheet(null);
           }}
           options={(['system', 'light', 'dark'] as const).map((value) => ({
-            label: t(`more.theme.${value}`),
-            testID: `more-theme-option-${value}`,
+            label: t(`settings.theme.${value}`),
+            testID: `settings-theme-option-${value}`,
             value,
           }))}
           selected={mode}
@@ -249,7 +277,7 @@ export function MoreScreen() {
       <BottomSheet
         onClose={() => setSheet(null)}
         testID="sheet-polling-interval"
-        title={t('more.polling.title')}
+        title={t('settings.polling.title')}
         visible={sheet === 'polling'}
       >
         <OptionList
@@ -263,7 +291,7 @@ export function MoreScreen() {
           }}
           options={POLL_INTERVALS.map((value) => ({
             label: t(POLL_KEYS[value]),
-            testID: `more-polling-option-${value}`,
+            testID: `settings-polling-option-${value}`,
             value: String(value),
           }))}
           selected={String(interval)}

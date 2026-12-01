@@ -89,6 +89,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { margin: 0; min-height: 100%; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Roboto", sans-serif; }
     body {
       background: var(--stage-bg);
@@ -201,10 +202,11 @@
     .scroll::-webkit-scrollbar { display: none; }
     .has-tabs .scroll { padding-bottom: 102px; }
 
-    /* Bottom 5 Tab Bar */
+    /* Bottom Tab Bar */
     .tab-bar {
       position: absolute; left: 8px; right: 8px; bottom: 0; z-index: 30;
       display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
       padding: 6px 4px 22px; border-radius: 20px 20px 0 0;
       background: var(--tab-glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       box-shadow: var(--shadow-tab);
@@ -213,6 +215,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
       min-height: 50px; color: var(--muted); font-size: 10px; font-weight: 500;
     }
+    .tab-item svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .tab-item .dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; margin-top: 1px; }
     .tab-item.active { color: var(--brand); font-weight: 650; }
     .tab-item.active .dot { background: var(--brand); }
@@ -260,7 +263,8 @@
     .pill-rail { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .pill-rail::-webkit-scrollbar { display: none; }
     .filter-pill {
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; flex: none;
+      min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;
       background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     }
     .filter-pill.active { background: var(--brand); color: #fff; }
@@ -285,9 +289,14 @@
     .ring-wrap svg { width: 84px; height: 84px; transform: rotate(-90deg); }
     .ring-track { fill: none; stroke: var(--chart-track); stroke-width: 6; }
     .ring-val { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 400ms ease; }
-    .ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-    .ring-num { font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
-    .ring-sub { font-size: 10px; color: var(--muted); }
+    .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8px; }
+    .ring-num {
+      display: inline-flex; align-items: baseline; justify-content: center; gap: 1px;
+      max-width: 68px; overflow: hidden; white-space: nowrap;
+      font-size: 17px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05;
+    }
+    .ring-unit { font-size: 9px; font-weight: 650; letter-spacing: 0; }
+    .ring-sub { margin-top: 2px; font-size: 9px; line-height: 1.1; color: var(--muted); white-space: nowrap; }
     .mini-box-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
     .mini-box { background: var(--surface-soft); border-radius: 12px; padding: 10px 12px; }
     .mini-box .k { font-size: 11px; color: var(--muted); }
@@ -313,6 +322,7 @@
     }
     .switch.on { background: var(--brand); }
     .switch.on::after { transform: translateX(18px); }
+    .switch:disabled, .switch.blocked { opacity: 0.38; cursor: not-allowed; }
 
     /* Code & Log */
     .code-box {
@@ -373,9 +383,116 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* Settings, navigation and multi-panel resources */
+    .settings-hero { display: flex; align-items: center; gap: 12px; }
+    .settings-hero .brand-logo { flex: none; }
+    .settings-hero-copy { flex: 1; min-width: 0; }
+    .settings-hero-copy strong, .settings-hero-copy .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .settings-group-label { margin: 0 4px 8px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.02em; }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      width: 100%; min-height: 56px; padding: 10px 0; text-align: left;
+    }
+    .settings-row + .settings-row { border-top: 1px solid var(--line); }
+    .settings-row-main { min-width: 0; flex: 1; }
+    .settings-row-title { font-size: 14px; font-weight: 650; color: var(--ink); }
+    .settings-row-sub { margin-top: 2px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+    .settings-row-value { flex: none; color: var(--muted); font-size: 11px; }
+    .settings-row-chevron { flex: none; color: var(--muted); font-size: 18px; line-height: 1; }
+    .fixed-badge {
+      display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 3px 7px;
+      border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 10px; font-weight: 600;
+    }
+    .nav-choice { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 0; text-align: left; }
+    .nav-choice + .nav-choice { border-top: 1px solid var(--line); }
+    .nav-choice-icon {
+      display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+      border-radius: 10px; background: var(--surface-soft); color: var(--ink-2);
+    }
+    .nav-choice-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-choice-copy { flex: 1; min-width: 0; }
+    .nav-choice-copy strong { display: block; font-size: 14px; }
+    .nav-choice-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .nav-preview {
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 12px 10px 10px; border-radius: 16px; background: var(--surface-soft);
+    }
+    .nav-preview-item {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1;
+      color: var(--muted); font-size: 9px; font-weight: 550; min-width: 0;
+    }
+    .nav-preview-item svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-preview-item.active { color: var(--brand); }
+    .nav-preview-dot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+    .nav-preview-item.active .nav-preview-dot { background: var(--brand); }
+    .form-note { padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .sticky-actions { display: flex; gap: 8px; padding-top: 2px; }
+    .sticky-actions .btn { flex: 1; }
+    .module-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; }
+    .module-row + .module-row { border-top: 1px solid var(--line); }
+    .module-row-copy strong { display: block; font-size: 14px; }
+    .module-row-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .resource-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .resource-mini {
+      min-width: 0; padding: 9px 9px 8px; border-radius: 12px; background: var(--surface-soft);
+    }
+    .resource-mini-label { display: block; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .resource-mini-value { display: flex; align-items: baseline; gap: 1px; margin-top: 4px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .resource-mini-value small { font-size: 9px; font-weight: 650; }
+    .resource-mini-track { display: block; height: 4px; margin-top: 7px; border-radius: 999px; background: var(--chart-track); overflow: hidden; }
+    .resource-mini-fill { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+    .resource-mini.warning .resource-mini-fill { background: var(--warning); }
+    .resource-mini.danger .resource-mini-fill { background: var(--danger); }
+    .overview-panel-card { width: 100%; text-align: left; }
+    .overview-panel-head { display: flex; align-items: center; gap: 10px; }
+    .overview-panel-head .brand-logo { width: 36px; height: 36px; border-radius: 11px; font-size: 12px; }
+    .overview-panel-title { flex: 1; min-width: 0; }
+    .overview-panel-title strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+    .overview-panel-title .muted { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 6px; }
+    .quick-action {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      min-height: 68px; padding: 9px 3px; border-radius: 13px; background: var(--surface-soft);
+      color: var(--ink-2); font-size: 11px; font-weight: 600;
+    }
+    .quick-action-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); }
+    .quick-action-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .alert-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; text-align: left; }
+    .alert-row + .alert-row { border-top: 1px solid var(--line); }
+    .alert-copy { min-width: 0; flex: 1; }
+    .alert-copy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .alert-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .action-menu-btn {
+      display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+      border-radius: 50%; background: var(--surface-soft); color: var(--muted);
+      font-size: 20px; line-height: 1;
+    }
+    .sheet-action {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px;
+      padding: 8px 10px; border-radius: 14px; background: var(--surface-soft); text-align: left;
+    }
+    .sheet-action + .sheet-action { margin-top: 7px; }
+    .sheet-action-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--surface); color: var(--ink-2); }
+    .sheet-action-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .sheet-action-copy { flex: 1; min-width: 0; }
+    .sheet-action-copy strong { display: block; font-size: 14px; }
+    .sheet-action-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .sheet-action.danger { background: var(--danger-bg); color: var(--danger-text); }
+    .sheet-action.danger .sheet-action-icon { color: var(--danger-text); }
+    .empty-inline { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
     @media (max-width: 760px) {
       .inspector { display: none; }
-      body { padding: 8px; }
+      body {
+        display: block; padding: 0; min-height: 100dvh;
+        background: var(--bg);
+      }
+      .phone-frame {
+        width: 100vw; height: 100dvh; padding: 0; border-radius: 0;
+        background: var(--bg); box-shadow: none;
+      }
+      .phone-screen { width: 100vw; height: 100dvh; border-radius: 0; }
     }
   </style>
 </head>
@@ -386,7 +503,7 @@
       <div class="brand-logo">HW</div>
       <div>
         <h2>HWPanel MVP</h2>
-        <div class="sub">1Panel v2 · 5 Tab · fnOS 风格</div>
+        <div class="sub">1Panel v2 · 2–5 Tab · fnOS 风格</div>
       </div>
     </div>
     <div class="theme-pills">
@@ -396,7 +513,7 @@
     <div class="nav-list" id="quickNav"></div>
     <div class="inspector-note">
       严格对齐 <strong>docs/prd.md</strong> MVP 范围：<br/>
-      · 底部固定 5 Tab（概览/容器/应用/任务/更多）<br/>
+      · 底部 2–5 Tab（概览/设置固定，其余可选）<br/>
       · API-Key &amp; 用户名密码登录<br/>
       · 高危操作强提示二次确认<br/>
       · 网站与进程列表一期纯只读
@@ -505,35 +622,36 @@
           </div>
         </div>
         <div class="scroll">
-          <div style="padding:2px 4px;">
+          <button id="backToAll" class="back-btn" type="button" onclick="go('scr-overview-all')" hidden>‹ 全部面板</button>
+          <div id="ovHostBlock" style="padding:2px 4px;">
             <h1 style="font-size:24px;font-weight:750;letter-spacing:-0.03em;" id="dashHostname">prod-ecs-hz-01</h1>
             <p class="muted" style="margin-top:3px;" id="dashMeta">Ubuntu 24.04 LTS · 运行 48天 12小时 · 1Panel v2.0.8</p>
           </div>
 
-          <div class="card">
+          <div class="card" id="ovResourcesBlock">
             <div class="card-head">
               <span class="card-title">核心资源</span>
-              <span class="muted">点击下钻趋势 ›</span>
+              <span class="muted">剩余可用 · 点击看趋势 ›</span>
             </div>
             <div class="rings-grid">
-              <button class="ring-btn" onclick="openDrilldown('cpu')">
+              <button class="ring-btn" type="button" onclick="openDrilldown('cpu')" aria-label="查看 CPU 剩余资源趋势">
                 <div class="ring-wrap">
-                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle class="ring-val" cx="42" cy="42" r="35" stroke="var(--chart-cpu)" stroke-dasharray="220" stroke-dashoffset="136"/></svg>
-                  <div class="ring-center"><span class="ring-num tnum">38%</span><span class="ring-sub">8 核</span></div>
+                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle id="ringCpuArc" class="ring-val" cx="42" cy="42" r="35" pathLength="100" stroke="var(--chart-cpu)" stroke-dasharray="100" stroke-dashoffset="38"/></svg>
+                  <div class="ring-center"><span class="ring-num tnum" id="ringCpuValue">62<span class="ring-unit">%</span></span><span class="ring-sub">可用</span></div>
                 </div>
                 <span style="font-size:12px;font-weight:600;">CPU</span>
               </button>
-              <button class="ring-btn" onclick="openDrilldown('memory')">
+              <button class="ring-btn" type="button" onclick="openDrilldown('memory')" aria-label="查看内存剩余资源趋势">
                 <div class="ring-wrap">
-                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle class="ring-val" cx="42" cy="42" r="35" stroke="var(--warning)" stroke-dasharray="220" stroke-dashoffset="57"/></svg>
-                  <div class="ring-center"><span class="ring-num tnum">74%</span><span class="ring-sub">11.8/16G</span></div>
+                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle id="ringMemArc" class="ring-val" cx="42" cy="42" r="35" pathLength="100" stroke="var(--warning)" stroke-dasharray="100" stroke-dashoffset="74"/></svg>
+                  <div class="ring-center"><span class="ring-num tnum" id="ringMemValue">4.2<span class="ring-unit">GB</span></span><span class="ring-sub">可用</span></div>
                 </div>
                 <span style="font-size:12px;font-weight:600;">内存</span>
               </button>
-              <button class="ring-btn" onclick="openDrilldown('disk')">
+              <button class="ring-btn" type="button" onclick="openDrilldown('disk')" aria-label="查看磁盘剩余资源趋势">
                 <div class="ring-wrap">
-                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle class="ring-val" cx="42" cy="42" r="35" stroke="var(--chart-disk)" stroke-dasharray="220" stroke-dashoffset="97"/></svg>
-                  <div class="ring-center"><span class="ring-num tnum">56%</span><span class="ring-sub">112/200G</span></div>
+                  <svg viewBox="0 0 84 84"><circle class="ring-track" cx="42" cy="42" r="35"/><circle id="ringDiskArc" class="ring-val" cx="42" cy="42" r="35" pathLength="100" stroke="var(--chart-disk)" stroke-dasharray="100" stroke-dashoffset="56"/></svg>
+                  <div class="ring-center"><span class="ring-num tnum" id="ringDiskValue">88<span class="ring-unit">GB</span></span><span class="ring-sub">可用</span></div>
                 </div>
                 <span style="font-size:12px;font-weight:600;">磁盘</span>
               </button>
@@ -550,7 +668,15 @@
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="card" id="ovQuickBlock">
+            <div class="card-head">
+              <span class="card-title">快捷入口</span>
+              <span class="muted">常用运维动作</span>
+            </div>
+            <div class="quick-actions" id="quickActions"></div>
+          </div>
+
+          <div id="ovMetricsBlock" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <button class="card card-click" onclick="openDrilldown('network')">
               <div class="card-head" style="margin-bottom:8px;">
                 <span style="font-size:14px;font-weight:650;">网络流量</span>
@@ -571,7 +697,7 @@
             </button>
           </div>
 
-          <div class="card">
+          <div class="card" id="ovProcessBlock">
             <div class="card-head">
               <span class="card-title">进程 Top 5</span>
               <div class="segmented" style="width:138px;padding:3px;">
@@ -584,6 +710,46 @@
               查看完整进程列表（只读） ›
             </button>
           </div>
+
+          <div class="card" id="ovAlertsBlock">
+            <div class="card-head">
+              <span class="card-title">最近告警</span>
+              <span class="chip warning">2 条</span>
+            </div>
+            <button class="alert-row" type="button" onclick="go('scr-websites')">
+              <span class="dot-status warning"></span>
+              <span class="alert-copy"><strong>blog.example.com 的 HTTPS 证书将在 11 天后到期</strong><small>网站监控 · 今天 09:12</small></span>
+              <span class="muted">›</span>
+            </button>
+            <button class="alert-row" type="button" onclick="go('scr-containers')">
+              <span class="dot-status danger"></span>
+              <span class="alert-copy"><strong>worker-legacy 容器处于已停止状态</strong><small>容器监控 · 昨天 22:40</small></span>
+              <span class="muted">›</span>
+            </button>
+          </div>
+        </div>
+        <nav class="tab-bar" data-tabbar="overview"></nav>
+      </section>
+
+      <!-- 03b: 全部面板核心资源 -->
+      <section class="screen has-tabs" id="scr-overview-all">
+        <div class="topbar">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div class="brand-logo" style="width:32px;height:32px;border-radius:10px;font-size:12px;">HW</div>
+            <div style="min-width:0;">
+              <div style="font-size:17px;font-weight:700;">全部面板</div>
+              <div class="muted" style="font-size:11px;" id="allPanelSummaryTop">2 在线 · 1 离线</div>
+            </div>
+          </div>
+          <button class="btn sm secondary" type="button" onclick="go('scr-servers')">管理</button>
+        </div>
+        <div class="scroll">
+          <div class="search-pill">
+            <span class="muted">⌕</span>
+            <input id="allPanelSearch" placeholder="搜索面板名称或地址" oninput="renderOverviewAll()" />
+          </div>
+          <div class="notice">在线面板按剩余可用资源压力排序，离线面板置底。点击任一面板，查看完整概览。</div>
+          <div id="allPanelList" style="display:flex;flex-direction:column;gap:12px;"></div>
         </div>
         <nav class="tab-bar" data-tabbar="overview"></nav>
       </section>
@@ -676,7 +842,7 @@
           </div>
           <div class="search-pill">
             <span class="muted">⌕</span>
-            <input id="appSearch" placeholder="搜索应用名称、分类或简介" oninput="renderApps()" />
+            <input id="appSearch" placeholder="搜索应用名称、分类或简介" aria-label="搜索应用" oninput="state.appsQuery=this.value;renderApps()" />
           </div>
           <div id="appsContent" style="display:flex;flex-direction:column;gap:12px;"></div>
         </div>
@@ -705,87 +871,237 @@
         <nav class="tab-bar" data-tabbar="tasks"></nav>
       </section>
 
-      <!-- 09: Tab 5 更多 & 网站只读 -->
-      <section class="screen has-tabs" id="scr-more">
+      <!-- 09: Tab 5 设置 -->
+      <section class="screen has-tabs" id="scr-settings">
         <div class="topbar">
           <div style="width:40px;"></div>
-          <div class="topbar-title">更多</div>
-          <div style="width:40px;"></div>
+          <div class="topbar-title">设置</div>
+          <button class="icon-btn" type="button" onclick="toast('设置仅影响当前原型会话')" aria-label="设置说明">i</button>
         </div>
         <div class="scroll">
           <div class="card">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div class="brand-logo" style="width:46px;height:46px;border-radius:14px;font-size:16px;">1P</div>
-              <div style="flex:1;min-width:0;">
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <strong style="font-size:16px;" class="sync-server-name">生产主节点-华东</strong>
+            <div class="settings-hero">
+              <div class="brand-logo" style="width:44px;height:44px;border-radius:13px;font-size:15px;">1P</div>
+              <div class="settings-hero-copy">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <strong style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="sync-server-name">生产主节点-华东</strong>
                   <span class="chip success">在线</span>
                 </div>
                 <div class="muted mono" style="margin-top:4px;">https://hz.example.com:8443 · v2.0.8</div>
               </div>
             </div>
             <div class="btn-row" style="margin-top:14px;">
-              <button class="btn soft" style="flex:1;" onclick="go('scr-servers')">管理全部面板</button>
-              <button class="btn secondary" style="flex:1;" onclick="go('scr-connect')">添加新面板</button>
+              <button class="btn soft" style="flex:1;" type="button" onclick="go('scr-servers')">管理面板</button>
+              <button class="btn secondary" style="flex:1;" type="button" onclick="go('scr-connect')">添加面板</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="muted" style="font-weight:650;margin-bottom:8px;">运维模块</div>
-            <button class="list-row" style="width:100%;" onclick="go('scr-websites')">
-              <div style="text-align:left;">
-                <div style="font-size:15px;font-weight:600;">网站管理</div>
-                <div class="muted" style="margin-top:2px;">运行状态与 SSL 证书到期巡检（一期只读）</div>
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="chip warning">1 证书临期</span>
-                <span class="muted">›</span>
-              </div>
+            <div class="settings-group-label">概览</div>
+            <button class="settings-row" type="button" onclick="openOverviewSettings()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">默认视图</span>
+                <span class="settings-row-sub">进入「概览」时显示单面板或全部面板</span>
+              </span>
+              <span class="settings-row-value" id="overviewModeLabel">单面板</span>
+              <span class="settings-row-chevron">›</span>
+            </button>
+            <button class="settings-row" type="button" onclick="openOverviewSettings()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">展示内容</span>
+                <span class="settings-row-sub">选择单面板概览中出现的模块</span>
+              </span>
+              <span class="settings-row-value" id="overviewModulesLabel">6 项模块</span>
+              <span class="settings-row-chevron">›</span>
+            </button>
+            <button class="settings-row" type="button" onclick="openQuickSettings()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">快捷入口</span>
+                <span class="settings-row-sub">选择概览页「快速入口」展示的功能</span>
+              </span>
+              <span class="settings-row-value" id="quickEntriesLabel">4 个入口</span>
+              <span class="settings-row-chevron">›</span>
             </button>
           </div>
 
           <div class="card">
-            <div class="muted" style="font-weight:650;margin-bottom:8px;">外观与刷新</div>
-            <div class="list-row">
-              <div>
-                <div style="font-size:15px;font-weight:600;">外观模式</div>
-                <div class="muted">支持跟随系统 / 浅色 / 深色</div>
-              </div>
-              <button class="chip blue" onclick="toggleTheme()" id="moreThemeVal">浅色模式 ▾</button>
-            </div>
-            <div class="list-row">
-              <div>
-                <div style="font-size:15px;font-weight:600;">概览刷新频率</div>
-                <div class="muted">仅在前台概览页激活轮询</div>
-              </div>
-              <button class="chip" onclick="cyclePolling()" id="morePollVal">每 5 秒 ▾</button>
-            </div>
+            <div class="settings-group-label">导航</div>
+            <button class="settings-row" type="button" onclick="openNavSettings()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">底部导航</span>
+                <span class="settings-row-sub">「概览」和「设置」固定展示，其余页面可选择</span>
+              </span>
+              <span class="settings-row-value" id="navTabsLabel">5 个选项卡</span>
+              <span class="settings-row-chevron">›</span>
+            </button>
           </div>
 
           <div class="card">
-            <div class="muted" style="font-weight:650;margin-bottom:8px;">安全与关于</div>
-            <div class="list-row">
-              <div>
-                <div style="font-size:14px;font-weight:600;">本地凭据加密存储</div>
-                <div class="muted">iOS Keychain / Android Keystore 直连</div>
-              </div>
+            <div class="settings-group-label">外观与刷新</div>
+            <button class="settings-row" type="button" onclick="openThemeSheet()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">外观模式</span>
+                <span class="settings-row-sub">跟随系统、浅色或深色</span>
+              </span>
+              <span class="settings-row-value" id="themeValue">浅色模式</span>
+              <span class="settings-row-chevron">›</span>
+            </button>
+            <button class="settings-row" type="button" onclick="openPollingSheet()">
+              <span class="settings-row-main">
+                <span class="settings-row-title">概览刷新频率</span>
+                <span class="settings-row-sub">仅在前台概览页激活轮询</span>
+              </span>
+              <span class="settings-row-value" id="pollValue">每 5 秒</span>
+              <span class="settings-row-chevron">›</span>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="settings-group-label">安全与关于</div>
+            <div class="settings-row">
+              <span class="settings-row-main">
+                <span class="settings-row-title">本地凭据加密存储</span>
+                <span class="settings-row-sub">iOS Keychain / Android Keystore 直连</span>
+              </span>
               <span class="chip success">已启用</span>
             </div>
-            <div class="list-row">
-              <div style="font-size:14px;font-weight:600;">HWPanel 版本</div>
-              <span class="muted mono">v1.0.0 (MVP)</span>
+            <div class="settings-row">
+              <span class="settings-row-main">
+                <span class="settings-row-title">HWPanel 版本</span>
+                <span class="settings-row-sub">一期 MVP</span>
+              </span>
+              <span class="settings-row-value mono">v1.0.0</span>
             </div>
           </div>
         </div>
-        <nav class="tab-bar" data-tabbar="more"></nav>
+        <nav class="tab-bar" data-tabbar="settings"></nav>
       </section>
 
-      <!-- 09b: 网站只读子页 -->
-      <section class="screen" id="scr-websites">
+      <!-- 09a: 底部导航设置 -->
+      <section class="screen" id="scr-nav-settings">
         <div class="topbar">
-          <button class="back-btn" onclick="go('scr-more')">‹ 更多</button>
-          <div class="topbar-title">网站管理（只读）</div>
-          <button class="icon-btn" onclick="toast('已刷新网站与证书状态')">↻</button>
+          <button class="back-btn" type="button" onclick="go('scr-settings')">‹ 设置</button>
+          <div class="topbar-title">底部导航</div>
+          <div style="width:48px;"></div>
+        </div>
+        <div class="scroll">
+          <div class="notice">「概览」和「设置」固定展示。功能页最多选择 3 个，确保底部导航保持可读性。</div>
+          <div class="card">
+            <div class="settings-group-label">固定选项卡</div>
+            <div class="nav-choice">
+              <span class="nav-choice-icon" data-nav-icon="overview"></span>
+              <span class="nav-choice-copy"><strong>概览</strong><small>面板资源与运行状态</small></span>
+              <span class="fixed-badge">固定</span>
+            </div>
+            <div class="nav-choice">
+              <span class="nav-choice-icon" data-nav-icon="settings"></span>
+              <span class="nav-choice-copy"><strong>设置</strong><small>外观、导航与安全设置</small></span>
+              <span class="fixed-badge">固定</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="settings-group-label" style="display:flex;align-items:center;justify-content:space-between;">
+              <span>可选功能页</span>
+              <span id="navChoiceCount">3/3</span>
+            </div>
+            <div id="navChoiceList"></div>
+            <div class="form-note" style="margin-top:10px;">已达到上限时，先关闭一个功能页，再选择其他入口。</div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">预览</span>
+              <span class="muted" id="navPreviewCount">5 个选项卡</span>
+            </div>
+            <div class="nav-preview" id="navPreview"></div>
+          </div>
+          <div class="sticky-actions">
+            <button class="btn secondary" type="button" onclick="resetNavDraft()">恢复默认</button>
+            <button class="btn primary" type="button" onclick="saveNavSettings()">保存导航设置</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09b: 概览页设置 -->
+      <section class="screen" id="scr-overview-settings">
+        <div class="topbar">
+          <button class="back-btn" type="button" onclick="go('scr-settings')">‹ 设置</button>
+          <div class="topbar-title">概览页设置</div>
+          <div style="width:48px;"></div>
+        </div>
+        <div class="scroll">
+          <div class="notice">开启「全部面板」后，概览默认展示所有面板的核心资源剩余情况；点击面板卡片可进入单面板详情。</div>
+          <div class="card">
+            <div class="settings-group-label">默认视图</div>
+            <div class="segmented" id="overviewModeSegment">
+              <button type="button" id="ovModeSingleBtn" onclick="setOverviewDraftMode('single')">单面板</button>
+              <button type="button" id="ovModeAllBtn" onclick="setOverviewDraftMode('all')">全部面板</button>
+            </div>
+            <div class="form-note" id="ovModeHelp" style="margin-top:10px;">进入概览时显示当前默认面板。适合以单台服务器为主要工作对象。</div>
+          </div>
+          <div class="card">
+            <div class="settings-group-label">单面板展示内容</div>
+            <div id="overviewModuleList"></div>
+          </div>
+          <div class="card">
+            <div class="settings-group-label">全部面板视图</div>
+            <div class="module-row">
+              <div class="module-row-copy">
+                <strong>核心资源</strong>
+                <small>固定展示每台面板的 CPU、内存、磁盘剩余可用资源</small>
+              </div>
+              <span class="fixed-badge">固定</span>
+            </div>
+            <div class="module-row">
+              <div class="module-row-copy">
+                <strong>默认排序</strong>
+                <small>在线面板按剩余资源压力从高到低排列，离线面板置底</small>
+              </div>
+              <span class="fixed-badge">固定</span>
+            </div>
+          </div>
+          <div class="sticky-actions">
+            <button class="btn secondary" type="button" onclick="resetOverviewDraft()">恢复默认</button>
+            <button class="btn primary" type="button" onclick="saveOverviewSettings()">保存并查看</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09c: 快捷入口设置 -->
+      <section class="screen" id="scr-quick-settings">
+        <div class="topbar">
+          <button class="back-btn" type="button" onclick="go('scr-settings')">‹ 设置</button>
+          <div class="topbar-title">快捷入口</div>
+          <div style="width:48px;"></div>
+        </div>
+        <div class="scroll">
+          <div class="notice">快捷入口与底部导航独立配置：底部导航决定常驻页面，快捷入口用于概览页的轻量跳转。至少保留 1 个入口。</div>
+          <div class="card">
+            <div class="settings-group-label" style="display:flex;align-items:center;justify-content:space-between;">
+              <span>可用功能页</span>
+              <span id="quickChoiceCount">4 个入口</span>
+            </div>
+            <div id="quickChoiceList"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">概览页预览</span>
+              <span class="muted">快速入口</span>
+            </div>
+            <div class="quick-actions" id="quickPreview"></div>
+          </div>
+          <div class="sticky-actions">
+            <button class="btn secondary" type="button" onclick="resetQuickDraft()">恢复默认</button>
+            <button class="btn primary" type="button" onclick="saveQuickSettings()">保存快捷入口</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09d: 网站管理功能页 -->
+      <section class="screen has-tabs" id="scr-websites">
+        <div class="topbar">
+          <div style="width:40px;"></div>
+          <div class="topbar-title">网站管理</div>
+          <button class="icon-btn" type="button" onclick="toast('已刷新网站与证书状态')" aria-label="刷新网站与证书状态">↻</button>
         </div>
         <div class="scroll">
           <div class="notice">当前一期支持网站状态与 SSL 证书巡检，站点配置修改与建站将在二期版本提供。</div>
@@ -823,6 +1139,7 @@
             <div class="muted mono" style="margin-top:10px;">根目录：/opt/1panel/www/sites/staging</div>
           </div>
         </div>
+        <nav class="tab-bar" data-tabbar="website"></nav>
       </section>
 
       <!-- Modal / Sheet Overlay -->
@@ -836,16 +1153,26 @@
     const state = {
       screen: 'scr-overview',
       theme: 'light',
+      themePref: 'light',
       pollSec: 5,
       procSort: 'cpu',
       drillTab: 'cpu',
       contTab: 'containers',
+      contFilter: 'all',
       appsTab: 'store',
+      appsQuery: '',
+      overviewMode: 'single',
+      overviewModules: { host: true, resources: true, quick: true, metrics: true, processes: true, alerts: true },
+      overviewDraft: null,
+      navTabs: ['containers', 'apps', 'tasks'],
+      navDraft: null,
+      quickEntries: ['containers', 'apps', 'tasks', 'website'],
+      quickDraft: null,
       currentServerId: 's1',
       servers: [
-        { id: 's1', name: '生产主节点-华东', host: 'https://hz.example.com:8443', hostname: 'prod-ecs-hz-01', os: 'Ubuntu 24.04 LTS', uptime: '48天 12小时', ver: 'v2.0.8', auth: 'API-Key', online: true, isDefault: true, cpu: 38, mem: 74, containers: '12/14' },
-        { id: 's2', name: '新加坡出海节点', host: 'https://sg-01.example.com:8443', hostname: 'sg-prod-01', os: 'Debian 12', uptime: '19天 04小时', ver: 'v2.0.8', auth: '用户名密码', online: true, isDefault: false, cpu: 22, mem: 49, containers: '6/6' },
-        { id: 's3', name: '家庭 NAS 测试机', host: 'https://192.168.1.50:9999', hostname: 'home-nas', os: 'Ubuntu 22.04', uptime: '-', ver: 'v2.0.6', auth: 'API-Key', online: false, isDefault: false, cpu: 0, mem: 0, containers: '0/5', lastSeen: '2小时前 · 连接超时' }
+        { id: 's1', name: '生产主节点-华东', host: 'https://hz.example.com:8443', hostname: 'prod-ecs-hz-01', os: 'Ubuntu 24.04 LTS', uptime: '48天 12小时', ver: 'v2.0.8', auth: 'API-Key', online: true, isDefault: true, cpu: 38, mem: 74, memTotal: 16, disk: 56, diskTotal: 200, containers: '12/14' },
+        { id: 's2', name: '新加坡出海节点', host: 'https://sg-01.example.com:8443', hostname: 'sg-prod-01', os: 'Debian 12', uptime: '19天 04小时', ver: 'v2.0.8', auth: '用户名密码', online: true, isDefault: false, cpu: 22, mem: 49, memTotal: 8, disk: 68, diskTotal: 240, containers: '6/6' },
+        { id: 's3', name: '家庭 NAS 测试机', host: 'https://192.168.1.50:9999', hostname: 'home-nas', os: 'Ubuntu 22.04', uptime: '-', ver: 'v2.0.6', auth: 'API-Key', online: false, isDefault: false, cpu: 0, mem: 0, memTotal: 0, disk: 0, diskTotal: 0, containers: '0/5', lastSeen: '2小时前 · 连接超时' }
       ],
       containers: [
         { id: 'c1', name: 'openresty-prod', image: '1panel/openresty:1.21.4.3', state: 'running', ports: '80, 443 -> 80, 443', cpu: '4.2%', mem: '128 MB' },
@@ -884,30 +1211,73 @@
     const quickNavItems = [
       ['scr-servers', '01 全部面板总览', '启动页'],
       ['scr-connect', '02 添加面板/鉴权', '登录'],
-      ['scr-overview', '03 单机概览页', 'Tab 1'],
+      ['scr-overview-all', '03a 全部面板资源', '多面板'],
+      ['scr-overview', '03b 单机概览页', 'Tab 1'],
       ['scr-drilldown', '04 监控下钻详情', '下钻'],
-      ['scr-containers', '05 容器与编排', 'Tab 2'],
-      ['scr-apps', '07 应用商店', 'Tab 3'],
-      ['scr-tasks', '08 计划任务', 'Tab 4'],
-      ['scr-more', '09 更多与设置', 'Tab 5'],
-      ['scr-websites', '09b 网站只读列表', '只读']
+      ['scr-containers', '05 容器与编排', '功能页'],
+      ['scr-apps', '07 应用商店', '功能页'],
+      ['scr-tasks', '08 计划任务', '功能页'],
+      ['scr-settings', '09 设置', 'Tab 5'],
+      ['scr-nav-settings', '09a 底部导航设置', '设置'],
+      ['scr-overview-settings', '09b 概览页设置', '设置'],
+      ['scr-quick-settings', '09c 快捷入口设置', '设置'],
+      ['scr-websites', '09d 网站管理', '功能页']
     ];
 
-    const tabsMeta = [
-      { id: 'overview', label: '概览', icon: '◎', screen: 'scr-overview' },
-      { id: 'containers', label: '容器', icon: '⬡', screen: 'scr-containers' },
-      { id: 'apps', label: '应用', icon: '⊞', screen: 'scr-apps' },
-      { id: 'tasks', label: '任务', icon: '◷', screen: 'scr-tasks' },
-      { id: 'more', label: '更多', icon: '☰', screen: 'scr-more' }
+    const allTabs = [
+      { id: 'overview', label: '概览', icon: 'overview', screen: 'scr-overview', desc: '面板资源与运行状态', fixed: true },
+      { id: 'containers', label: '容器', icon: 'containers', screen: 'scr-containers', desc: '容器与编排列表' },
+      { id: 'apps', label: '应用', icon: 'apps', screen: 'scr-apps', desc: '应用商店与已安装' },
+      { id: 'tasks', label: '任务', icon: 'tasks', screen: 'scr-tasks', desc: '计划任务与执行历史' },
+      { id: 'website', label: '网站', icon: 'website', screen: 'scr-websites', desc: '站点状态与证书巡检' },
+      { id: 'settings', label: '设置', icon: 'settings', screen: 'scr-settings', desc: '外观、导航与安全设置', fixed: true }
     ];
+    const optionalTabs = allTabs.filter(tab => !tab.fixed);
+    const defaultNavTabs = ['containers', 'apps', 'tasks'];
+    const defaultQuickEntries = optionalTabs.map(tab => tab.id);
+    const NAV_OPTIONAL_LIMIT = 3;
+
+    function navIcon(name) {
+      const icons = {
+        overview: '<circle cx="12" cy="12" r="7.5"/><path d="M12 12l3.8-3.8"/><path d="M12 4.5v1.8M19.5 12h-1.8M12 19.5v-1.8M4.5 12h1.8"/>',
+        containers: '<path d="M4 7.2l8-4.2 8 4.2v9.6l-8 4.2-8-4.2z"/><path d="M4.4 7.4L12 11.5l7.6-4.1M12 11.5v9.3"/>',
+        apps: '<rect x="4" y="4" width="6.2" height="6.2" rx="1.6"/><rect x="13.8" y="4" width="6.2" height="6.2" rx="1.6"/><rect x="4" y="13.8" width="6.2" height="6.2" rx="1.6"/><rect x="13.8" y="13.8" width="6.2" height="6.2" rx="1.6"/>',
+        tasks: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.2 2"/>',
+        settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+        play: '<path d="M8 5.5l10 6.5-10 6.5z"/>',
+        stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
+        restart: '<path d="M20 11a8 8 0 1 0-2.2 5.4"/><path d="M20 4v7h-7"/>',
+        rebuild: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/>',
+        logs: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+        delete: '<path d="M5 7h14M9 7V5h6v2M8 10v8M12 10v8M16 10v8M6.5 7l.8 13h9.4l.8-13"/>',
+        website: '<circle cx="12" cy="12" r="8"/><path d="M4.5 12h15M12 4c2.5 2.4 3.8 5.2 3.8 8S14.5 17.6 12 20c-2.5-2.4-3.8-5.2-3.8-8S9.5 6.4 12 4z"/>'
+      };
+      return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.overview}</svg>`;
+    }
+
+    function visibleTabs() {
+      return allTabs.filter(tab => tab.fixed || state.navTabs.includes(tab.id));
+    }
+
+    function tabScreen(tab) {
+      if (tab.id === 'overview') return state.overviewMode === 'all' ? 'scr-overview-all' : 'scr-overview';
+      return tab.screen;
+    }
+
+    function goTab(id) {
+      const tab = allTabs.find(item => item.id === id);
+      if (tab) go(tabScreen(tab));
+    }
 
     function renderTabBars() {
+      const tabs = visibleTabs();
       document.querySelectorAll('[data-tabbar]').forEach(nav => {
         const activeId = nav.getAttribute('data-tabbar');
-        nav.innerHTML = tabsMeta.map(t => `
-          <button class="tab-item ${t.id === activeId ? 'active' : ''}" onclick="go('${t.screen}')">
-            <span style="font-size:18px;line-height:1;">${t.icon}</span>
-            <span>${t.label}</span>
+        nav.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+        nav.innerHTML = tabs.map(tab => `
+          <button class="tab-item ${tab.id === activeId ? 'active' : ''}" type="button" onclick="goTab('${tab.id}')" ${tab.id === activeId ? 'aria-current="page"' : ''}>
+            ${navIcon(tab.icon)}
+            <span>${tab.label}</span>
             <span class="dot"></span>
           </button>
         `).join('');
@@ -926,27 +1296,51 @@
       state.screen = screenId;
       document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screenId));
       renderQuickNav();
+      updateContextBack(screenId);
       if (screenId === 'scr-servers') renderServers();
       if (screenId === 'scr-containers') renderContainers();
       if (screenId === 'scr-apps') renderApps();
       if (screenId === 'scr-tasks') renderCrons();
       if (screenId === 'scr-drilldown') renderDrilldown();
+      if (screenId === 'scr-overview') { renderRings(); renderOverviewModules(); }
+      if (screenId === 'scr-overview-all') renderOverviewAll();
+      if (screenId === 'scr-settings') renderSettingsSummary();
+      if (screenId === 'scr-nav-settings') renderNavSettings();
+      if (screenId === 'scr-overview-settings') renderOverviewSettings();
+      if (screenId === 'scr-quick-settings') renderQuickSettings();
+    }
+
+    function updateContextBack(screenId) {
+      document.querySelectorAll('.context-back').forEach(el => el.remove());
+      const tab = allTabs.find(item => item.screen === screenId && !item.fixed);
+      if (!tab || state.navTabs.includes(tab.id)) return;
+      const scroll = document.getElementById(screenId)?.querySelector('.scroll');
+      if (!scroll) return;
+      const back = document.createElement('button');
+      back.className = 'back-btn context-back';
+      back.type = 'button';
+      back.textContent = '‹ 概览';
+      back.onclick = () => goTab('overview');
+      scroll.prepend(back);
     }
 
     function setTheme(mode) {
-      state.theme = mode;
-      document.documentElement.setAttribute('data-theme', mode);
-      document.getElementById('btnLight').classList.toggle('active', mode === 'light');
-      document.getElementById('btnDark').classList.toggle('active', mode === 'dark');
-      document.getElementById('moreThemeVal').textContent = (mode === 'light' ? '浅色模式' : '深色模式') + ' ▾';
+      state.themePref = mode;
+      state.theme = mode === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : mode;
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('btnLight')?.classList.toggle('active', mode === 'light');
+      document.getElementById('btnDark')?.classList.toggle('active', mode === 'dark');
+      renderSettingsSummary();
     }
     function toggleTheme() { setTheme(state.theme === 'light' ? 'dark' : 'light'); }
 
-    function cyclePolling() {
-      const seq = [3, 5, 10, 0];
-      state.pollSec = seq[(seq.indexOf(state.pollSec) + 1) % seq.length];
-      document.getElementById('morePollVal').textContent = state.pollSec ? `每 ${state.pollSec} 秒 ▾` : '仅手动刷新 ▾';
+    function setPolling(sec) {
+      state.pollSec = sec;
       document.getElementById('pollBadge').textContent = state.pollSec ? `${state.pollSec}s 实时` : '手动模式';
+      renderSettingsSummary();
+      closeModal();
       toast('已更新概览刷新频率');
     }
 
@@ -956,6 +1350,404 @@
       document.querySelectorAll('.sync-server-name').forEach(el => el.textContent = s.name);
       document.getElementById('dashHostname').textContent = s.hostname;
       document.getElementById('dashMeta').textContent = `${s.os} · 运行 ${s.uptime} · 1Panel ${s.ver}`;
+      renderRings();
+      renderOverviewModules();
+      renderSettingsSummary();
+    }
+
+    function remainingOf(server) {
+      if (!server || !server.online) return { cpuPct: 0, memPct: 0, diskPct: 0, memGB: 0, diskGB: 0 };
+      const cpuPct = Math.max(0, Math.round(100 - server.cpu));
+      const memPct = Math.max(0, Math.round(100 - server.mem));
+      const diskPct = Math.max(0, Math.round(100 - server.disk));
+      const memGB = server.memTotal ? server.memTotal * memPct / 100 : 0;
+      const diskGB = server.diskTotal ? server.diskTotal * diskPct / 100 : 0;
+      return { cpuPct, memPct, diskPct, memGB, diskGB };
+    }
+
+    function resourceTone(remainPct) {
+      if (remainPct <= 10) return 'danger';
+      if (remainPct <= 30) return 'warning';
+      return '';
+    }
+
+    function ringColor(tone, baseColor) {
+      if (tone === 'danger') return 'var(--danger)';
+      if (tone === 'warning') return 'var(--warning)';
+      return baseColor;
+    }
+
+    function setRing(arcId, valueId, remainPct, valueText, unitText, baseColor) {
+      const arc = document.getElementById(arcId);
+      const value = document.getElementById(valueId);
+      if (!arc || !value) return;
+      const tone = resourceTone(remainPct);
+      arc.style.stroke = ringColor(tone, baseColor);
+      arc.style.strokeDasharray = '100';
+      arc.style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, remainPct)));
+      value.innerHTML = `${valueText}<span class="ring-unit">${unitText}</span>`;
+    }
+
+    function renderRings() {
+      const server = state.servers.find(item => item.id === state.currentServerId) || state.servers[0];
+      const remain = remainingOf(server);
+      setRing('ringCpuArc', 'ringCpuValue', remain.cpuPct, String(remain.cpuPct), '%', 'var(--chart-cpu)');
+      setRing('ringMemArc', 'ringMemValue', remain.memPct, remain.memGB.toFixed(1), 'GB', 'var(--chart-mem)');
+      setRing('ringDiskArc', 'ringDiskValue', remain.diskPct, String(Math.round(remain.diskGB)), 'GB', 'var(--chart-disk)');
+      const back = document.getElementById('backToAll');
+      if (back) back.hidden = state.overviewMode !== 'all';
+    }
+
+    function renderOverviewModules() {
+      const map = {
+        ovHostBlock: state.overviewModules.host,
+        ovResourcesBlock: state.overviewModules.resources,
+        ovQuickBlock: state.overviewModules.quick,
+        ovMetricsBlock: state.overviewModules.metrics,
+        ovProcessBlock: state.overviewModules.processes,
+        ovAlertsBlock: state.overviewModules.alerts
+      };
+      Object.entries(map).forEach(([id, visible]) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.hidden = !visible;
+          el.style.display = visible ? (id === 'ovMetricsBlock' ? 'grid' : '') : 'none';
+        }
+      });
+      const quick = document.getElementById('quickActions');
+      if (quick) {
+        const entries = optionalTabs.filter(tab => state.quickEntries.includes(tab.id));
+        quick.innerHTML = entries.map(tab => `
+          <button class="quick-action" type="button" onclick="go('${tab.screen}')">
+            <span class="quick-action-icon">${navIcon(tab.icon)}</span>
+            <span>${tab.label}</span>
+          </button>
+        `).join('');
+      }
+    }
+
+    function renderOverviewAll() {
+      const query = (document.getElementById('allPanelSearch')?.value || '').trim().toLowerCase();
+      const online = state.servers.filter(s => s.online).length;
+      const top = document.getElementById('allPanelSummaryTop');
+      if (top) top.textContent = `${online} 在线 · ${state.servers.length - online} 离线`;
+      const servers = state.servers
+        .filter(s => s.name.toLowerCase().includes(query) || s.host.toLowerCase().includes(query))
+        .sort((a, b) => {
+          if (a.online !== b.online) return a.online ? -1 : 1;
+          const aRemain = Math.min(...Object.values(remainingOf(a)).filter((_, i) => i < 3));
+          const bRemain = Math.min(...Object.values(remainingOf(b)).filter((_, i) => i < 3));
+          return aRemain - bRemain;
+        });
+      const list = document.getElementById('allPanelList');
+      if (!list) return;
+      list.innerHTML = servers.length ? servers.map(server => {
+        if (!server.online) {
+          return `
+            <article class="card overview-panel-card" aria-label="${server.name} 离线">
+              <div class="overview-panel-head">
+                <div class="brand-logo" style="background:var(--control-border);box-shadow:none;">!</div>
+                <div class="overview-panel-title"><strong>${server.name}</strong><span class="muted mono">${server.host}</span></div>
+                <span class="chip danger">离线</span>
+              </div>
+              <div class="empty-inline">${server.lastSeen || '当前离线'}。恢复连接后可查看剩余资源。</div>
+            </article>`;
+        }
+        const remain = remainingOf(server);
+        const cards = [
+          ['CPU 剩余', `${remain.cpuPct}`, '%', remain.cpuPct],
+          ['内存剩余', remain.memGB.toFixed(1), 'GB', remain.memPct],
+          ['磁盘剩余', String(Math.round(remain.diskGB)), 'GB', remain.diskPct]
+        ];
+        return `
+          <button class="card overview-panel-card" type="button" onclick="selectServer('${server.id}')">
+            <div class="overview-panel-head">
+              <div class="brand-logo">1P</div>
+              <div class="overview-panel-title">
+                <strong>${server.name}</strong>
+                <span class="muted mono">${server.host}</span>
+              </div>
+              <span class="chip success">在线</span>
+            </div>
+            <div class="resource-mini-grid">
+              ${cards.map(([label, value, unit, pct]) => {
+                const tone = resourceTone(pct);
+                return `<div class="resource-mini ${tone}">
+                  <span class="resource-mini-label">${label}</span>
+                  <span class="resource-mini-value">${value}<small>${unit}</small></span>
+                  <span class="resource-mini-track"><span class="resource-mini-fill" style="width:${pct}%"></span></span>
+                </div>`;
+              }).join('')}
+            </div>
+            <div class="muted" style="margin-top:10px;">点击查看详细概览 ›</div>
+          </button>`;
+      }).join('') : '<div class="empty-inline">没有匹配的面板</div>';
+    }
+
+    function renderSettingsSummary() {
+      const mode = state.overviewMode === 'all' ? '全部面板' : '单面板';
+      const moduleCount = Object.values(state.overviewModules).filter(Boolean).length;
+      const modeEl = document.getElementById('overviewModeLabel');
+      const modulesEl = document.getElementById('overviewModulesLabel');
+      const quickEl = document.getElementById('quickEntriesLabel');
+      const navEl = document.getElementById('navTabsLabel');
+      const themeEl = document.getElementById('themeValue');
+      const pollEl = document.getElementById('pollValue');
+      if (modeEl) modeEl.textContent = mode;
+      if (modulesEl) modulesEl.textContent = `${moduleCount} 项模块`;
+      if (quickEl) quickEl.textContent = `${state.quickEntries.length} 个入口`;
+      if (navEl) navEl.textContent = `${visibleTabs().length} 个选项卡`;
+      if (themeEl) themeEl.textContent = state.themePref === 'system' ? '跟随系统' : state.themePref === 'dark' ? '深色模式' : '浅色模式';
+      if (pollEl) pollEl.textContent = state.pollSec ? `每 ${state.pollSec} 秒` : '仅手动刷新';
+    }
+
+    function openNavSettings() {
+      state.navDraft = [...state.navTabs];
+      go('scr-nav-settings');
+    }
+
+    function renderNavSettings() {
+      if (!state.navDraft) state.navDraft = [...state.navTabs];
+      document.querySelectorAll('[data-nav-icon]').forEach(el => el.innerHTML = navIcon(el.getAttribute('data-nav-icon')));
+      const atLimit = state.navDraft.length >= NAV_OPTIONAL_LIMIT;
+      const choiceCount = document.getElementById('navChoiceCount');
+      if (choiceCount) choiceCount.textContent = `${state.navDraft.length}/${NAV_OPTIONAL_LIMIT}`;
+      const list = document.getElementById('navChoiceList');
+      if (list) {
+        list.innerHTML = optionalTabs.map(tab => {
+          const enabled = state.navDraft.includes(tab.id);
+          const blocked = !enabled && atLimit;
+          return `
+            <div class="nav-choice">
+              <span class="nav-choice-icon">${navIcon(tab.icon)}</span>
+              <span class="nav-choice-copy"><strong>${tab.label}</strong><small>${tab.desc}</small></span>
+              <button class="switch ${enabled ? 'on' : ''} ${blocked ? 'blocked' : ''}" type="button" role="switch" aria-checked="${enabled}" aria-label="${tab.label}" ${blocked ? 'aria-disabled="true"' : ''} onclick="toggleNavDraft('${tab.id}')"></button>
+            </div>`;
+        }).join('');
+      }
+      const tabs = allTabs.filter(tab => tab.fixed || state.navDraft.includes(tab.id));
+      const preview = document.getElementById('navPreview');
+      const count = document.getElementById('navPreviewCount');
+      if (count) count.textContent = `${tabs.length} 个选项卡`;
+      if (preview) {
+        preview.innerHTML = tabs.map(tab => `
+          <span class="nav-preview-item ${tab.id === 'settings' ? '' : tab.id === 'overview' ? 'active' : ''}">
+            ${navIcon(tab.icon)}
+            <span>${tab.label}</span>
+            <span class="nav-preview-dot"></span>
+          </span>
+        `).join('');
+      }
+    }
+
+    function toggleNavDraft(id) {
+      const selected = state.navDraft.includes(id);
+      if (selected) state.navDraft = state.navDraft.filter(item => item !== id);
+      else {
+        if (state.navDraft.length >= NAV_OPTIONAL_LIMIT) {
+          toast(`最多选择 ${NAV_OPTIONAL_LIMIT} 个功能页`);
+          return;
+        }
+        state.navDraft = [...state.navDraft, id];
+      }
+      renderNavSettings();
+    }
+
+    function resetNavDraft() {
+      state.navDraft = [...defaultNavTabs];
+      renderNavSettings();
+    }
+
+    function saveNavSettings() {
+      state.navTabs = state.navDraft.slice(0, NAV_OPTIONAL_LIMIT);
+      state.navDraft = null;
+      renderTabBars();
+      renderSettingsSummary();
+      go('scr-settings');
+      toast('底部导航已更新');
+    }
+
+    function openQuickSettings() {
+      state.quickDraft = [...state.quickEntries];
+      go('scr-quick-settings');
+    }
+
+    function renderQuickSettings() {
+      if (!state.quickDraft) state.quickDraft = [...state.quickEntries];
+      const count = document.getElementById('quickChoiceCount');
+      if (count) count.textContent = `${state.quickDraft.length} 个入口`;
+      const list = document.getElementById('quickChoiceList');
+      if (list) {
+        list.innerHTML = optionalTabs.map(tab => {
+          const enabled = state.quickDraft.includes(tab.id);
+          const blocked = enabled && state.quickDraft.length === 1;
+          return `
+            <div class="nav-choice">
+              <span class="nav-choice-icon">${navIcon(tab.icon)}</span>
+              <span class="nav-choice-copy"><strong>${tab.label}</strong><small>${tab.desc}</small></span>
+              <button class="switch ${enabled ? 'on' : ''} ${blocked ? 'blocked' : ''}" type="button" role="switch" aria-checked="${enabled}" aria-label="${tab.label}" ${blocked ? 'aria-disabled="true"' : ''} onclick="toggleQuickDraft('${tab.id}')"></button>
+            </div>`;
+        }).join('');
+      }
+      const selected = optionalTabs.filter(tab => state.quickDraft.includes(tab.id));
+      const preview = document.getElementById('quickPreview');
+      if (preview) {
+        preview.innerHTML = selected.map(tab => `
+          <span class="quick-action">
+            <span class="quick-action-icon">${navIcon(tab.icon)}</span>
+            <span>${tab.label}</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    function toggleQuickDraft(id) {
+      const selected = state.quickDraft.includes(id);
+      if (selected) {
+        if (state.quickDraft.length === 1) {
+          toast('至少保留一个快捷入口');
+          return;
+        }
+        state.quickDraft = state.quickDraft.filter(item => item !== id);
+      } else {
+        state.quickDraft = [...state.quickDraft, id];
+      }
+      renderQuickSettings();
+    }
+
+    function resetQuickDraft() {
+      state.quickDraft = [...defaultQuickEntries];
+      renderQuickSettings();
+    }
+
+    function saveQuickSettings() {
+      if (!state.quickDraft.length) {
+        toast('至少保留一个快捷入口');
+        return;
+      }
+      state.quickEntries = [...state.quickDraft];
+      state.quickDraft = null;
+      renderSettingsSummary();
+      go('scr-settings');
+      toast('快捷入口已更新');
+    }
+
+    function openOverviewSettings() {
+      state.overviewDraft = { mode: state.overviewMode, modules: { ...state.overviewModules } };
+      go('scr-overview-settings');
+    }
+
+    function renderOverviewSettings() {
+      if (!state.overviewDraft) {
+        state.overviewDraft = { mode: state.overviewMode, modules: { ...state.overviewModules } };
+      }
+      const draft = state.overviewDraft;
+      document.getElementById('ovModeSingleBtn')?.classList.toggle('active', draft.mode === 'single');
+      document.getElementById('ovModeAllBtn')?.classList.toggle('active', draft.mode === 'all');
+      const help = document.getElementById('ovModeHelp');
+      if (help) help.textContent = draft.mode === 'all'
+        ? '进入概览时先显示全部面板的核心资源；点击面板卡片进入单面板详情。'
+        : '进入概览时显示当前默认面板。适合以单台服务器为主要工作对象。';
+      const list = document.getElementById('overviewModuleList');
+      const modules = [
+        ['host', '主机摘要', '主机名、系统版本与运行时长'],
+        ['resources', '核心资源', 'CPU / 内存 / 磁盘剩余可用'],
+        ['quick', '快捷入口', '容器 / 应用 / 任务 / 网站'],
+        ['metrics', '网络与磁盘 I/O', '实时吞吐与累计流量'],
+        ['processes', '进程 Top 5', '按 CPU 或内存排序'],
+        ['alerts', '最近告警', '容器与证书异常提示']
+      ];
+      if (list) {
+        list.innerHTML = modules.map(([key, title, sub]) => `
+          <div class="module-row">
+            <div class="module-row-copy"><strong>${title}</strong><small>${sub}</small></div>
+            <button class="switch ${draft.modules[key] ? 'on' : ''}" type="button" role="switch" aria-checked="${Boolean(draft.modules[key])}" aria-label="${title}" onclick="toggleOverviewModule('${key}')"></button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function setOverviewDraftMode(mode) {
+      if (!state.overviewDraft) state.overviewDraft = { mode: state.overviewMode, modules: { ...state.overviewModules } };
+      state.overviewDraft.mode = mode;
+      renderOverviewSettings();
+    }
+
+    function toggleOverviewModule(key) {
+      if (!state.overviewDraft) state.overviewDraft = { mode: state.overviewMode, modules: { ...state.overviewModules } };
+      state.overviewDraft.modules[key] = !state.overviewDraft.modules[key];
+      renderOverviewSettings();
+    }
+
+    function resetOverviewDraft() {
+      state.overviewDraft = {
+        mode: 'single',
+        modules: { host: true, resources: true, quick: true, metrics: true, processes: true, alerts: true }
+      };
+      renderOverviewSettings();
+    }
+
+    function saveOverviewSettings() {
+      const draft = state.overviewDraft;
+      if (!draft || !Object.values(draft.modules).some(Boolean)) {
+        toast('至少保留一个概览展示模块');
+        return;
+      }
+      state.overviewMode = draft.mode;
+      state.overviewModules = { ...draft.modules };
+      state.overviewDraft = null;
+      renderSettingsSummary();
+      go(state.overviewMode === 'all' ? 'scr-overview-all' : 'scr-overview');
+      toast('概览页设置已保存');
+    }
+
+    function openThemeSheet() {
+      const options = [
+        ['system', '跟随系统', '自动匹配系统外观'],
+        ['light', '浅色模式', '始终使用浅色界面'],
+        ['dark', '深色模式', '始终使用深色界面']
+      ];
+      openModal(`
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <h3 style="font-size:17px;">外观模式</h3>
+          ${options.map(([value, label, sub]) => `
+            <button class="sheet-action" type="button" onclick="confirmTheme('${value}')">
+              <span class="sheet-action-icon">${state.themePref === value ? '✓' : ''}</span>
+              <span class="sheet-action-copy"><strong>${label}</strong><small>${sub}</small></span>
+            </button>
+          `).join('')}
+          <button class="btn secondary" type="button" onclick="closeModal()">取消</button>
+        </div>
+      `, true);
+    }
+
+    function confirmTheme(mode) {
+      setTheme(mode);
+      closeModal();
+      toast('外观模式已更新');
+    }
+
+    function openPollingSheet() {
+      const options = [
+        [3, '每 3 秒', '更实时，请求更频繁'],
+        [5, '每 5 秒', '默认频率'],
+        [10, '每 10 秒', '更省电'],
+        [0, '仅手动刷新', '不自动轮询']
+      ];
+      openModal(`
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <h3 style="font-size:17px;">概览刷新频率</h3>
+          ${options.map(([value, label, sub]) => `
+            <button class="sheet-action" type="button" onclick="setPolling(${value})">
+              <span class="sheet-action-icon">${state.pollSec === value ? '✓' : ''}</span>
+              <span class="sheet-action-copy"><strong>${label}</strong><small>${sub}</small></span>
+            </button>
+          `).join('')}
+          <button class="btn secondary" type="button" onclick="closeModal()">取消</button>
+        </div>
+      `, true);
     }
 
     function renderServers() {
@@ -1104,55 +1896,143 @@
 
     function setContainerTab(tab) {
       state.contTab = tab;
+      state.contFilter = 'all';
       document.getElementById('segContBtn').classList.toggle('active', tab === 'containers');
       document.getElementById('segCompBtn').classList.toggle('active', tab === 'compose');
       document.getElementById('contSearch').placeholder = tab === 'containers' ? '搜索容器名称或镜像' : '搜索 Compose 编排名称';
       renderContainers();
     }
 
+    function setContainerFilter(filter) {
+      state.contFilter = filter;
+      renderContainers();
+    }
+
     function renderContainers() {
       const q = (document.getElementById('contSearch')?.value || '').trim().toLowerCase();
-      document.getElementById('contFilters').innerHTML = (state.contTab === 'containers'
-        ? ['全部','运行中','已停止','异常'] : ['全部','运行中','部分运行','已停止'])
-        .map((l, i) => `<button class="filter-pill ${i === 0 ? 'active' : ''}">${l}</button>`).join('');
+      const isContainers = state.contTab === 'containers';
+      const filters = isContainers
+        ? [
+            ['all', '全部', state.containers.length],
+            ['running', '运行中', state.containers.filter(c => c.state === 'running').length],
+            ['stopped', '已停止', state.containers.filter(c => c.state === 'stopped').length],
+            ['error', '异常', 0]
+          ]
+        : [
+            ['all', '全部', state.composes.length],
+            ['running', '运行中', state.composes.filter(p => p.status === 'running').length],
+            ['partial', '部分运行', state.composes.filter(p => p.status === 'partial').length],
+            ['stopped', '已停止', 0]
+          ];
+      document.getElementById('contFilters').innerHTML = filters.map(([key, label, count]) => `
+        <button class="filter-pill ${state.contFilter === key ? 'active' : ''}" type="button" onclick="setContainerFilter('${key}')">${label} ${count}</button>
+      `).join('');
       const box = document.getElementById('contList');
-      if (state.contTab === 'containers') {
-        box.innerHTML = state.containers.filter(c => c.name.includes(q) || c.image.includes(q)).map(c => `
+      if (isContainers) {
+        const visible = state.containers.filter(c => {
+          const matchesQuery = c.name.toLowerCase().includes(q) || c.image.toLowerCase().includes(q);
+          const matchesFilter = state.contFilter === 'all' || state.contFilter === c.state || (state.contFilter === 'error' && false);
+          return matchesQuery && matchesFilter;
+        });
+        box.innerHTML = visible.length ? visible.map(c => `
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="openContainerDetail('${c.id}')">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="dot-status ${c.state === 'running' ? 'online' : 'offline'}"></span>
-                <strong style="font-size:15px;">${c.name}</strong>
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <div style="flex:1;min-width:0;cursor:pointer;" onclick="openContainerDetail('${c.id}')">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="dot-status ${c.state === 'running' ? 'online' : 'offline'}"></span>
+                  <strong style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</strong>
+                  <span class="chip ${c.state === 'running' ? 'success' : ''}">${c.state === 'running' ? '运行中' : '已停止'}</span>
+                </div>
+                <div class="muted mono" style="margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.image}</div>
+                <div class="muted tnum" style="margin-top:4px;">端口：${c.ports} · CPU ${c.cpu} · 内存 ${c.mem}</div>
               </div>
-              <span class="chip ${c.state === 'running' ? 'success' : ''}">${c.state === 'running' ? '运行中' : '已停止'}</span>
-            </div>
-            <div class="muted mono" style="margin-top:6px;">${c.image}</div>
-            <div class="muted tnum" style="margin-top:4px;">端口：${c.ports} · CPU ${c.cpu} · 内存 ${c.mem}</div>
-            <div class="btn-row" style="margin-top:12px;">
-              <button class="btn sm ${c.state === 'running' ? 'primary' : 'soft'}" onclick="toggleContainer('${c.id}')">${c.state === 'running' ? '停止' : '启动'}</button>
-              <button class="btn sm secondary" onclick="toast('正在重启 ${c.name}...')">重启</button>
-              <button class="btn sm secondary" onclick="openContainerDetail('${c.id}', true)">日志</button>
-              <button class="btn sm danger-soft" onclick="openDangerConfirm('确认删除容器？','将永久删除容器「${c.name}」，未持久化数据将不可恢复。','确认删除', true)">删除</button>
+              <button class="action-menu-btn" type="button" aria-label="${c.name} 更多操作" onclick="event.stopPropagation();openContainerActions('${c.id}')">⋯</button>
             </div>
           </div>
-        `).join('');
+        `).join('') : '<div class="empty-inline">没有符合条件的容器</div>';
       } else {
-        box.innerHTML = state.composes.filter(p => p.name.includes(q)).map(p => `
+        const visible = state.composes.filter(p => {
+          const matchesQuery = p.name.toLowerCase().includes(q);
+          const matchesFilter = state.contFilter === 'all' || state.contFilter === p.status;
+          return matchesQuery && matchesFilter;
+        });
+        box.innerHTML = visible.length ? visible.map(p => `
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="openComposeDetail('${p.id}')">
-              <strong style="font-size:15px;">${p.name}</strong>
-              <span class="chip ${p.status === 'running' ? 'success' : 'warning'}">${p.ratio}</span>
-            </div>
-            <div class="muted" style="margin-top:6px;">更新时间：${p.updated}</div>
-            <div class="btn-row" style="margin-top:12px;">
-              <button class="btn sm soft" onclick="toast('已重启编排 ${p.name}')">重启</button>
-              <button class="btn sm warning-soft" onclick="openDangerConfirm('确认重建编排？','将重新构建并重启「${p.name}」，期间业务会短暂中断。','确认重建', false)">重建</button>
-              <button class="btn sm secondary" onclick="openComposeDetail('${p.id}')">YAML / 日志</button>
-              <button class="btn sm danger-soft" onclick="openDangerConfirm('确认删除编排？','将停止并移除编排「${p.name}」下的全部容器，不可恢复。','确认删除', false)">删除</button>
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <div style="flex:1;min-width:0;cursor:pointer;" onclick="openComposeDetail('${p.id}')">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</strong>
+                  <span class="chip ${p.status === 'running' ? 'success' : 'warning'}">${p.ratio}</span>
+                </div>
+                <div class="muted" style="margin-top:6px;">更新时间：${p.updated}</div>
+              </div>
+              <button class="action-menu-btn" type="button" aria-label="${p.name} 更多操作" onclick="event.stopPropagation();openComposeActions('${p.id}')">⋯</button>
             </div>
           </div>
-        `).join('');
+        `).join('') : '<div class="empty-inline">没有符合条件的编排</div>';
       }
+    }
+
+    function openContainerActions(id) {
+      const c = state.containers.find(item => item.id === id);
+      if (!c) return;
+      const actions = c.state === 'running'
+        ? [
+            ['stop', '停止容器', '暂停当前容器进程', `closeModal();toggleContainer('${id}')`],
+            ['restart', '重启容器', '重启后重新加载配置', `closeModal();toast('正在重启 ${c.name}')`],
+            ['logs', '查看日志', '打开最近 200 行运行日志', `closeModal();openContainerDetail('${id}', true)`],
+            ['delete', '删除容器', '不可恢复，将先进行二次确认', `closeModal();openDangerConfirm('确认删除容器？','将永久删除容器「${c.name}」，未持久化数据将不可恢复。','确认删除', true)`]
+          ]
+        : [
+            ['play', '启动容器', '恢复容器运行', `closeModal();toggleContainer('${id}')`],
+            ['logs', '查看日志', '查看停止前的日志', `closeModal();openContainerDetail('${id}', true)`],
+            ['delete', '删除容器', '不可恢复，将先进行二次确认', `closeModal();openDangerConfirm('确认删除容器？','将永久删除容器「${c.name}」。','确认删除', true)`]
+          ];
+      openModal(`
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}</strong>
+            <span class="chip ${c.state === 'running' ? 'success' : ''}">${c.state === 'running' ? '运行中' : '已停止'}</span>
+          </div>
+          <div class="muted mono">${c.image}</div>
+          ${actions.map(([icon, title, sub, action]) => `
+            <button class="sheet-action ${icon === 'delete' ? 'danger' : ''}" type="button" onclick="${action}">
+              <span class="sheet-action-icon">${navIcon(icon)}</span>
+              <span class="sheet-action-copy"><strong>${title}</strong><small>${sub}</small></span>
+            </button>
+          `).join('')}
+          <button class="btn secondary" type="button" onclick="closeModal()">取消</button>
+        </div>
+      `, true);
+    }
+
+    function openComposeActions(id) {
+      const p = state.composes.find(item => item.id === id);
+      if (!p) return;
+      const actions = [
+        ['restart', '重启编排', '重启编排内全部服务', `closeModal();toast('已重启编排 ${p.name}')`],
+        ['rebuild', '重建编排', '重新构建并启动，期间会短暂中断', `closeModal();openDangerConfirm('确认重建编排？','将重新构建并重启「${p.name}」，期间业务会短暂中断。','确认重建', false)`],
+        ['logs', 'YAML / 日志', '编辑配置或查看合并日志', `closeModal();openComposeDetail('${id}')`],
+        ['delete', '删除编排', '移除编排及其容器，不可恢复', `closeModal();openDangerConfirm('确认删除编排？','将停止并移除编排「${p.name}」下的全部容器，不可恢复。','确认删除', false)`]
+      ];
+      openModal(`
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</strong>
+            <span class="chip ${p.status === 'running' ? 'success' : 'warning'}">${p.ratio}</span>
+          </div>
+          <div class="muted">更新时间：${p.updated}</div>
+          ${actions.map(([icon, title, sub, action]) => `
+            <button class="sheet-action ${icon === 'delete' ? 'danger' : ''}" type="button" onclick="${action}">
+              <span class="sheet-action-icon">${navIcon(icon)}</span>
+              <span class="sheet-action-copy"><strong>${title}</strong><small>${sub}</small></span>
+            </button>
+          `).join('')}
+          <button class="btn secondary" type="button" onclick="closeModal()">取消</button>
+        </div>
+      `, true);
     }
 
     function toggleContainer(id) {
@@ -1240,8 +2120,10 @@ postgres-1  | database system is ready to accept connections</div>
     }
     function renderApps() {
       const box = document.getElementById('appsContent');
+      const query = (state.appsQuery || '').trim().toLowerCase();
       if (state.appsTab === 'store') {
-        box.innerHTML = state.appsStore.map(a => `
+        const visible = state.appsStore.filter(a => `${a.name} ${a.cat} ${a.desc}`.toLowerCase().includes(query));
+        box.innerHTML = visible.length ? visible.map(a => `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
               <div>
@@ -1252,12 +2134,15 @@ postgres-1  | database system is ready to accept connections</div>
                 </div>
                 <div class="muted" style="margin-top:5px;line-height:1.45;">${a.desc}</div>
               </div>
-              <button class="btn sm primary" onclick="openAppInstallModal('${a.name}','${a.ver}')">安装</button>
+              ${a.installed
+                ? `<button class="btn sm soft" type="button" onclick="setAppsTab('installed')">管理</button>`
+                : `<button class="btn sm primary" type="button" onclick="openAppInstallModal('${a.name}','${a.ver}')">安装</button>`}
             </div>
           </div>
-        `).join('');
+        `).join('') : '<div class="empty-inline">没有匹配的应用<br/>试试其他名称、分类或关键词</div>';
       } else {
-        box.innerHTML = state.appsInstalled.map(i => `
+        const visible = state.appsInstalled.filter(i => `${i.instance} ${i.app} ${i.ver}`.toLowerCase().includes(query));
+        box.innerHTML = visible.length ? visible.map(i => `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <div>
@@ -1275,7 +2160,7 @@ postgres-1  | database system is ready to accept connections</div>
               <button class="btn sm danger-soft" onclick="openUninstallModal('${i.instance}','v${i.ver}')">卸载</button>
             </div>
           </div>
-        `).join('');
+        `).join('') : '<div class="empty-inline">没有匹配的已安装应用</div>';
       }
     }
 
@@ -1388,7 +2273,7 @@ postgres-1  | database system is ready to accept connections</div>
             </button>
           `).join('')}
           <div class="btn-row" style="margin-top:4px;">
-            <button class="btn soft" style="flex:1;" onclick="closeModal();go('scr-servers')">查看全部面板</button>
+            <button class="btn soft" style="flex:1;" onclick="closeModal();go('scr-overview-all')">全部面板资源</button>
             <button class="btn primary" style="flex:1;" onclick="closeModal();go('scr-connect')">+ 添加新面板</button>
           </div>
         </div>

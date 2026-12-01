@@ -1,6 +1,6 @@
 // i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
@@ -47,6 +47,7 @@ jest.mock('../../api/containers', () => ({
 jest.mock('../../api/compose', () => ({
   ...jest.requireActual('../../api/compose'),
   fetchComposeList: jest.fn(),
+  operateCompose: jest.fn(),
 }));
 
 const mockListServers = registryApi.listServers as jest.Mock;
@@ -56,6 +57,7 @@ const mockFetchContainers = containersApi.fetchContainers as jest.Mock;
 const mockFetchStatus = containersApi.fetchContainerStatus as jest.Mock;
 const mockOperate = containersApi.operateContainer as jest.Mock;
 const mockFetchCompose = composeApi.fetchComposeList as jest.Mock;
+const mockOperateCompose = composeApi.operateCompose as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -131,6 +133,7 @@ beforeEach(() => {
   mockFetchStatus.mockResolvedValue({ abnormal: 0, all: 2, running: 1, stopped: 1 });
   mockFetchCompose.mockResolvedValue([project()]);
   mockOperate.mockResolvedValue(undefined);
+  mockOperateCompose.mockResolvedValue(undefined);
 });
 
 describe('ContainersScreen', () => {
@@ -144,8 +147,9 @@ describe('ContainersScreen', () => {
     await screen.findByText('web-srv-1');
     fireEvent.press(screen.getByTestId('pill-server-switch'));
     fireEvent.press(await screen.findByText('Other'));
-    const card = await screen.findByTestId('container-card-web-srv-2');
-    fireEvent.press(within(card).getByText(t('containers.detail.actions.stop')));
+    await screen.findByTestId('container-card-web-srv-2');
+    fireEvent.press(screen.getByTestId('container-card-web-srv-2-actions'));
+    fireEvent.press(await screen.findByTestId('container-action-stop'));
     fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
     await waitFor(() =>
       expect(mockOperate).toHaveBeenCalledWith({ id: 'srv-2' }, 'stop', 'web-srv-2'),
@@ -207,8 +211,8 @@ describe('ContainersScreen', () => {
     renderScreen();
     await screen.findByText('web');
 
-    const card = screen.getByTestId('container-card-web');
-    fireEvent.press(within(card).getByText(t('containers.detail.actions.stop')));
+    fireEvent.press(screen.getByTestId('container-card-web-actions'));
+    fireEvent.press(await screen.findByTestId('container-action-stop'));
 
     expect(await screen.findByText(t('containers.confirm.stopTitle'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
@@ -222,11 +226,8 @@ describe('ContainersScreen', () => {
     renderScreen();
     await screen.findByText('web');
 
-    fireEvent.press(
-      within(screen.getByTestId('container-card-web')).getByText(
-        t('containers.detail.actions.delete'),
-      ),
-    );
+    fireEvent.press(screen.getByTestId('container-card-web-actions'));
+    fireEvent.press(await screen.findByTestId('container-action-remove'));
 
     expect(await screen.findByText(t('containers.detail.delete.title'))).toBeOnTheScreen();
     expect(screen.getByTestId('danger-confirm-confirm')).toBeDisabled();
@@ -239,6 +240,22 @@ describe('ContainersScreen', () => {
     );
   });
 
+  it('keeps destructive actions inside the per-container action menu', async () => {
+    renderScreen();
+    await screen.findByText('web');
+
+    expect(screen.queryByText(t('containers.detail.actions.stop'))).toBeNull();
+    expect(screen.queryByText(t('containers.detail.actions.delete'))).toBeNull();
+
+    fireEvent.press(screen.getByTestId('container-card-web-actions'));
+
+    expect(await screen.findByTestId('container-actions-sheet')).toBeOnTheScreen();
+    expect(screen.getByTestId('container-action-stop')).toBeOnTheScreen();
+    expect(screen.getByTestId('container-action-restart')).toBeOnTheScreen();
+    expect(screen.getByTestId('container-action-logs')).toBeOnTheScreen();
+    expect(screen.getByTestId('container-action-remove')).toBeOnTheScreen();
+  });
+
   it('opens the container detail route', async () => {
     renderScreen();
     await screen.findByText('web');
@@ -249,5 +266,28 @@ describe('ContainersScreen', () => {
       params: { id: 'web', kind: 'container', serverId: 'srv-1' },
       pathname: '/(tabs)/containers/[kind]/[id]',
     });
+  });
+
+  it('keeps compose actions inside the per-project menu', async () => {
+    renderScreen();
+    await screen.findByText('web');
+
+    fireEvent.press(screen.getByTestId('containers-segment-compose'));
+    expect(await screen.findByText('demo')).toBeOnTheScreen();
+    expect(screen.queryByText(t('containers.compose.actions.restart'))).toBeNull();
+
+    fireEvent.press(screen.getByTestId('compose-card-demo-actions'));
+    expect(await screen.findByTestId('compose-actions-sheet')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('compose-action-restart'));
+    fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+
+    await waitFor(() =>
+      expect(mockOperateCompose).toHaveBeenCalledWith(expect.anything(), {
+        name: 'demo',
+        operation: 'restart',
+        path: '/opt/1panel/docker/compose/demo/docker-compose.yml',
+        withFile: true,
+      }),
+    );
   });
 });

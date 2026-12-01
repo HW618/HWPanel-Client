@@ -24,7 +24,7 @@ export function loadTone(percent: number): 'normal' | 'warning' | 'danger';
 
 | 场景 | 区间 | 说明 |
 |---|---|---|
-| 概览实时 | 3s / 5s（默认）/ 10s / 手动 | 用户可在「更多 → 概览刷新频率」修改 |
+| 概览实时 | 3s / 5s（默认）/ 10s / 手动 | 用户可在「设置 → 概览刷新频率」修改 |
 | 指标下钻（实时部分） | 同上 | 与概览共享用户设置 |
 | 日志实时追踪 | 1s（增量拉取） | 仅在追踪开关打开且页面可见时 |
 | 任务执行日志 | 2s | 状态离开 `running` 即停 |
@@ -45,6 +45,7 @@ export function loadTone(percent: number): 'normal' | 'warning' | 'danger';
 ## 4. 展示格式
 
 - 百分比：整数 + `%`；`tabular-nums`。
+- 核心资源展示剩余可用值：CPU 为 `100 - usedPercent`，内存/磁盘为 `total - used` 或接口 `available`；颜色阈值仍按 `usedPercent` 判定。
 - 速率：`B/s → KB/s → MB/s`，保留 1 位小数；0 显示 `0 B/s` 不显示 `0.0`。
 - 容量：`GB` 保留 1 位小数。
 - 时间：距今用相对描述（`3 分钟前`），精确值放副标题/长按；跨天用 `MM-DD HH:mm`。

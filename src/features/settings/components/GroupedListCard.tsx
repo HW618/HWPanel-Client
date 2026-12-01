@@ -22,7 +22,6 @@ export interface GroupedListCardProps {
   testID?: string;
 }
 
-/** Sectioned rows inside one card (design 09a GroupedListCard). */
 export function GroupedListCard({ title, rows, testID }: GroupedListCardProps) {
   const theme = useAppTheme();
 

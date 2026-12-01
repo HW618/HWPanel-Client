@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
+import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { composeStatus, containerFilterOf } from '@/core/status';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -28,8 +29,11 @@ import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverReg
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { operateContainer } from '../api/containers';
-import type { ContainerAction, ContainerSummary } from '../api/types';
+import { operateCompose } from '../api/compose';
+import type { ComposeSummary, ContainerAction, ContainerSummary } from '../api/types';
+import { ComposeActionSheet, type ComposeMenuAction } from '../components/ComposeActionSheet';
 import { ComposeCard } from '../components/ComposeCard';
+import { ContainerActionSheet } from '../components/ContainerActionSheet';
 import { ContainerCard } from '../components/ContainerCard';
 import { useContainers } from '../hooks/useContainers';
 
@@ -56,6 +60,12 @@ const TOAST_KEYS = {
   stop: 'containers.detail.toast.stopped',
 } as const;
 
+const COMPOSE_TOAST_KEYS = {
+  delete: 'containers.compose.toast.deleted',
+  rebuild: 'containers.compose.toast.rebuilt',
+  restart: 'containers.compose.toast.restarted',
+} as const;
+
 function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -74,8 +84,14 @@ export function ContainersScreen() {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [actionTarget, setActionTarget] = useState<ContainerSummary | null>(null);
+  const [composeActionTarget, setComposeActionTarget] = useState<ComposeSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pending, setPending] = useState<{ name: string; action: ContainerAction } | null>(null);
+  const [composePending, setComposePending] = useState<{
+    action: ComposeMenuAction;
+    name: string;
+  } | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
 
   useFocusEffect(
@@ -241,6 +257,79 @@ export function ContainersScreen() {
     confirmLifecycle(container, action);
   };
 
+  const runComposeAction = useCallback(
+    async (project: ComposeSummary, action: ComposeMenuAction): Promise<boolean> => {
+      if (session == null || project.path.length === 0) {
+        return false;
+      }
+      setComposePending({ action, name: project.name });
+      try {
+        await operateCompose(session, {
+          name: project.name,
+          operation: action,
+          path: project.path,
+          withFile: true,
+        });
+        await refresh();
+        showToast(t(COMPOSE_TOAST_KEYS[action]), 'success');
+        return true;
+      } catch {
+        showToast(t('containers.compose.toast.failed'), 'danger');
+        return false;
+      } finally {
+        setComposePending(null);
+      }
+    },
+    [refresh, session, t],
+  );
+
+  const confirmComposeAction = (project: ComposeSummary, action: ComposeMenuAction) => {
+    const copy = {
+      delete: {
+        body: t('containers.compose.confirm.deleteBody', {
+          count: project.total,
+          name: project.name,
+        }),
+        confirmLabel: t('containers.compose.confirm.delete'),
+        title: t('containers.compose.confirm.deleteTitle'),
+        tone: 'danger' as const,
+      },
+      rebuild: {
+        body: t('containers.compose.confirm.rebuildBody', { name: project.name }),
+        confirmLabel: t('containers.compose.confirm.rebuild'),
+        title: t('containers.compose.confirm.rebuildTitle'),
+        tone: 'warning' as const,
+      },
+      restart: {
+        body: t('containers.compose.confirm.restartBody', { name: project.name }),
+        confirmLabel: t('containers.compose.confirm.restart'),
+        title: t('containers.compose.confirm.restartTitle'),
+        tone: 'warning' as const,
+      },
+    }[action];
+
+    void confirm({
+      cancelLabel: t('containers.compose.confirm.cancel'),
+      confirmLabel: copy.confirmLabel,
+      description: copy.body,
+      onConfirm: async () => {
+        const ok = await runComposeAction(project, action);
+        if (!ok) {
+          throw new Error('compose operation failed');
+        }
+      },
+      title: copy.title,
+      tone: copy.tone,
+    });
+  };
+
+  const openComposeLogs = (project: ComposeSummary) => {
+    router.push({
+      pathname: '/(tabs)/containers/[kind]/[id]',
+      params: { id: project.name, kind: 'compose', serverId, tab: 'logs' },
+    });
+  };
+
   const error = listQuery.error ?? sessionQuery.error;
   const loaded = segment === 'containers' ? listQuery.isSuccess : composeQuery.isSuccess;
   const loading = segment === 'containers' ? listQuery.isPending : composeQuery.isPending;
@@ -278,6 +367,7 @@ export function ContainersScreen() {
         }
         testID="containers-scroll"
       >
+        <FeatureBackLink pageId="containers" testID="containers-back-to-overview" />
         <View
           style={{
             alignItems: 'center',
@@ -396,8 +486,7 @@ export function ContainersScreen() {
               <ContainerCard
                 container={container}
                 key={container.id}
-                onAction={(action) => handleAction(container, action)}
-                onLogs={() => openLogs(container)}
+                onOpenActions={() => setActionTarget(container)}
                 onPress={() => openDetail(container)}
                 pending={pending?.name === container.name ? pending.action : null}
                 testID={`container-card-${container.name}`}
@@ -412,6 +501,8 @@ export function ContainersScreen() {
                     params: { id: project.name, kind: 'compose', serverId },
                   })
                 }
+                onOpenActions={() => setComposeActionTarget(project)}
+                pending={composePending?.name === project.name}
                 project={project}
                 testID={`compose-card-${project.name}`}
               />
@@ -436,6 +527,36 @@ export function ContainersScreen() {
         }}
         servers={serversQuery.data ?? []}
         visible={sheetOpen}
+      />
+
+      <ContainerActionSheet
+        container={actionTarget}
+        onAction={(action) => {
+          if (actionTarget != null) {
+            handleAction(actionTarget, action);
+          }
+        }}
+        onClose={() => setActionTarget(null)}
+        onLogs={() => {
+          if (actionTarget != null) {
+            openLogs(actionTarget);
+          }
+        }}
+      />
+
+      <ComposeActionSheet
+        onAction={(action) => {
+          if (composeActionTarget != null) {
+            confirmComposeAction(composeActionTarget, action);
+          }
+        }}
+        onClose={() => setComposeActionTarget(null)}
+        onLogs={() => {
+          if (composeActionTarget != null) {
+            openComposeLogs(composeActionTarget);
+          }
+        }}
+        project={composeActionTarget}
       />
 
       {toast != null ? <Toast message={toast.message} tone={toast.tone} /> : null}

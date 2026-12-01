@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
+import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
   EmptyState,
@@ -253,6 +254,7 @@ export function TasksScreen() {
         }
         testID="tasks-scroll"
       >
+        <FeatureBackLink pageId="tasks" testID="tasks-back-to-overview" />
         <View
           style={{
             alignItems: 'center',

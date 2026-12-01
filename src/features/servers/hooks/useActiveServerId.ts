@@ -4,8 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { SERVERS_QUERY_KEY, listServers } from '../api/serverRegistry';
 
 /**
- * The single "current panel" shared by Tab 1–4 (docs/prd.md §3.2). Tab
- * switches do not carry route params, so the selection is kept in a tiny
+ * The single "current panel" shared by server-scoped feature pages (docs/prd.md §3.2).
+ * Server switches do not carry route params, so the selection is kept in a tiny
  * external store; every queryKey still starts with this serverId so caches
  * never mix panels.
  */

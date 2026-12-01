@@ -1,7 +1,7 @@
 {
   "schemaVersion": "opendesign/1.0",
   "id": "screen-containers-compose",
-  "name": "容器与编排列表页（Tab 2）",
+  "name": "容器与编排列表页（可选功能页）",
   "route": "/tabs/containers",
   "activeTab": "containers",
   "viewport": { "width": 390, "height": 844 },
@@ -9,7 +9,7 @@
   "themeSupport": ["light", "dark"],
   "shell": {
     "hasBottomTabBar": true,
-    "tabBarCount": 5,
+    "tabBar": { "fixed": ["overview", "settings"], "optionalLimit": 3, "maxVisible": 5 },
     "backgroundToken": "bg.heroGradient",
     "pullToRefresh": true
   },
@@ -53,12 +53,16 @@
               "radiusToken": "radius.lg",
               "onPress": { "navigate": "screen-container-compose-detail", "params": { "kind": "container", "id": "{{item.id}}" } },
               "fields": ["StatusDot + Name", "StatusChip(运行中/已停止/异常)", "ImageTag(mono)", "PortsSummary", "CpuMemMiniRow(when running)"],
-              "actions": [
-                { "id": "start-or-stop", "dynamicLabel": "运行中→停止 / 已停止→启动", "variant": "primary-or-soft" },
-                { "id": "restart", "label": "重启", "variant": "secondary" },
-                { "id": "logs", "label": "日志", "navigate": "screen-container-compose-detail", "tab": "logs" },
-                { "id": "delete", "label": "删除", "danger": true, "opensModal": "modal-delete-container" }
-              ]
+              "actionMenu": {
+                "trigger": "IconButton(⋯)",
+                "id": "sheet-container-actions",
+                "items": [
+                  { "id": "start-or-stop", "dynamicLabel": "运行中→停止 / 已停止→启动" },
+                  { "id": "restart", "label": "重启", "visibleWhen": "running" },
+                  { "id": "logs", "label": "日志", "navigate": "screen-container-compose-detail", "tab": "logs" },
+                  { "id": "delete", "label": "删除", "danger": true, "opensModal": "modal-delete-container" }
+                ]
+              }
             }
           },
           "compose": {
@@ -67,14 +71,16 @@
               "radiusToken": "radius.lg",
               "onPress": { "navigate": "screen-container-compose-detail", "params": { "kind": "compose", "id": "{{item.id}}" } },
               "fields": ["StatusDot + ComposeName", "StatusChip", "ContainerRatio({{item.running}}/{{item.total}} 容器)", "UpdatedAt"],
-              "actions": [
-                { "id": "start-or-stop", "dynamicLabel": "运行中→停止 / 已停止→启动" },
-                { "id": "restart", "label": "重启" },
-                { "id": "rebuild", "label": "重建", "opensModal": "modal-rebuild-compose" },
-                { "id": "edit-yaml", "label": "编辑 YAML", "navigate": "screen-container-compose-detail", "tab": "yaml" },
-                { "id": "logs", "label": "日志", "navigate": "screen-container-compose-detail", "tab": "logs" },
-                { "id": "delete", "label": "删除", "danger": true, "opensModal": "modal-delete-compose" }
-              ]
+              "actionMenu": {
+                "trigger": "IconButton(⋯)",
+                "id": "sheet-container-actions",
+                "items": [
+                  { "id": "restart", "label": "重启编排" },
+                  { "id": "rebuild", "label": "重建编排", "opensModal": "modal-rebuild-compose" },
+                  { "id": "edit-yaml-or-logs", "label": "YAML / 日志", "navigate": "screen-container-compose-detail" },
+                  { "id": "delete", "label": "删除编排", "danger": true, "opensModal": "modal-delete-compose" }
+                ]
+              }
             }
           }
         }

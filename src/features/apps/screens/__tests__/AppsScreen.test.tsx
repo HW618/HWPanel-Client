@@ -231,5 +231,12 @@ describe('AppsScreen', () => {
     expect(
       within(screen.getByTestId('app-card-openresty')).getByText(t('apps.store.installed')),
     ).toBeOnTheScreen();
+    expect(screen.getByTestId('app-card-action-openresty')).toHaveTextContent(
+      t('apps.store.manage'),
+    );
+
+    fireEvent.press(screen.getByTestId('app-card-action-openresty'));
+
+    expect(await screen.findByTestId('installed-card-7')).toBeOnTheScreen();
   });
 });

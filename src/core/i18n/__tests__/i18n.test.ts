@@ -12,7 +12,8 @@ describe('i18n bootstrap', () => {
     expect(i18n.t('tabs.containers')).toBe('容器');
     expect(i18n.t('tabs.apps')).toBe('应用');
     expect(i18n.t('tabs.tasks')).toBe('任务');
-    expect(i18n.t('tabs.more')).toBe('更多');
+    expect(i18n.t('tabs.website')).toBe('网站');
+    expect(i18n.t('tabs.settings')).toBe('设置');
   });
 
   it('keeps all five tab screen titles translated', () => {
@@ -20,6 +21,6 @@ describe('i18n bootstrap', () => {
     expect(i18n.t('screens.containers.title')).not.toBe('screens.containers.title');
     expect(i18n.t('screens.apps.title')).not.toBe('screens.apps.title');
     expect(i18n.t('screens.tasks.title')).not.toBe('screens.tasks.title');
-    expect(i18n.t('screens.more.title')).not.toBe('screens.more.title');
+    expect(i18n.t('screens.settings.title')).not.toBe('screens.settings.title');
   });
 });

@@ -1,16 +1,17 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { formatBytes, formatBytesPair, formatLoad } from '@/core/format';
+import { formatBytes, formatBytesParts, formatLoad } from '@/core/format';
 import { useTranslation } from '@/core/i18n';
 import { useAppTheme } from '@/core/theme';
 import { Card, RingGauge, textStyle } from '@/core/ui';
+
+import { remainingResource } from '../resources';
 
 export type ResourceDimension = 'cpu' | 'memory' | 'disk';
 
 export interface ResourceOverviewCardProps {
   cpuPercent: number;
-  cpuCores: number;
-  memory: { used: number; total: number; percent: number };
+  memory: { used: number; total: number; percent: number; available?: number };
   disk: { used: number; total: number; percent: number };
   swap: { used: number; total: number; percent: number };
   load: { l1: number; l5: number; l15: number };
@@ -21,7 +22,6 @@ export interface ResourceOverviewCardProps {
 
 export function ResourceOverviewCard({
   cpuPercent,
-  cpuCores,
   memory,
   disk,
   swap,
@@ -31,12 +31,36 @@ export function ResourceOverviewCard({
 }: ResourceOverviewCardProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const remainingCpu = Math.max(0, 100 - cpuPercent);
+  const memoryRemaining = remainingResource(
+    memory.total,
+    memory.used,
+    memory.percent,
+    memory.available,
+  );
+  const diskRemaining = remainingResource(disk.total, disk.used, disk.percent);
+  const memoryParts = formatBytesParts(memoryRemaining.availableBytes);
+  const diskParts = formatBytesParts(diskRemaining.availableBytes);
 
   return (
     <Card testID={testID}>
-      <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
-        {t('overview.core.title')}
-      </Text>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}>
+        <Text
+          style={{
+            ...textStyle(theme, 'cardTitle'),
+            color: theme.color['text.primary'],
+            flex: 1,
+          }}
+        >
+          {t('overview.core.title')}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+        >
+          {t('overview.core.remainingHint')}
+        </Text>
+      </View>
       <View
         style={{
           flexDirection: 'row',
@@ -50,11 +74,14 @@ export function ResourceOverviewCard({
           onPress={() => onPressDimension?.('cpu')}
         >
           <RingGauge
-            detail={t('overview.core.cores', { count: cpuCores })}
+            detail={t('overview.core.available')}
             dimension="cpu"
             label={t('overview.dimensions.cpu')}
-            percent={cpuPercent}
+            percent={remainingCpu}
             testID="ring-cpu"
+            tonePercent={cpuPercent}
+            unit="%"
+            value={String(Math.round(remainingCpu))}
           />
         </Pressable>
         <Pressable
@@ -63,11 +90,14 @@ export function ResourceOverviewCard({
           onPress={() => onPressDimension?.('memory')}
         >
           <RingGauge
-            detail={formatBytesPair(memory.used, memory.total)}
+            detail={t('overview.core.available')}
             dimension="memory"
             label={t('overview.dimensions.memory')}
-            percent={memory.percent}
+            percent={memoryRemaining.availablePercent}
             testID="ring-memory"
+            tonePercent={memory.percent}
+            unit={memoryParts.unit}
+            value={memoryParts.value}
           />
         </Pressable>
         <Pressable
@@ -76,11 +106,14 @@ export function ResourceOverviewCard({
           onPress={() => onPressDimension?.('disk')}
         >
           <RingGauge
-            detail={formatBytesPair(disk.used, disk.total)}
+            detail={t('overview.core.available')}
             dimension="disk"
             label={t('overview.dimensions.disk')}
-            percent={disk.percent}
+            percent={diskRemaining.availablePercent}
             testID="ring-disk"
+            tonePercent={disk.percent}
+            unit={diskParts.unit}
+            value={diskParts.value}
           />
         </Pressable>
       </View>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "opendesign/1.0",
   "id": "screen-cron-tasks",
-  "name": "计划任务管理页（Tab 4）",
+  "name": "计划任务管理页（可选功能页）",
   "route": "/tabs/tasks",
   "activeTab": "tasks",
   "viewport": { "width": 390, "height": 844 },
@@ -9,7 +9,7 @@
   "themeSupport": ["light", "dark"],
   "shell": {
     "hasBottomTabBar": true,
-    "tabBarCount": 5,
+    "tabBar": { "fixed": ["overview", "settings"], "optionalLimit": 3, "maxVisible": 5 },
     "backgroundToken": "bg.heroGradient",
     "pullToRefresh": true
   },

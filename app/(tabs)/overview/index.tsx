@@ -1,3 +1,3 @@
-import { OverviewScreen } from '@/features/overview/screens/OverviewScreen';
+import { OverviewRouteScreen } from '@/features/overview/screens/OverviewRouteScreen';
 
-export default OverviewScreen;
+export default OverviewRouteScreen;

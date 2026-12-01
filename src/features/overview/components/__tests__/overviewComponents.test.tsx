@@ -58,7 +58,6 @@ describe('HostGreetingStrip', () => {
 
 describe('ResourceOverviewCard', () => {
   const props = {
-    cpuCores: 8,
     cpuPercent: 42,
     disk: { percent: 16.3448, total: 30_467_424_256, used: 4_979_855_360 },
     load: { l1: 0.12, l5: 0.08, l15: 0.05 },
@@ -67,14 +66,15 @@ describe('ResourceOverviewCard', () => {
   };
 
   it('renders the three gauges and their details', () => {
-    const { getByText } = renderWithTheme(<ResourceOverviewCard {...props} testID="core" />);
+    const { getAllByText, getByTestId, getByText } = renderWithTheme(
+      <ResourceOverviewCard {...props} testID="core" />,
+    );
 
-    expect(getByText('42%')).toBeTruthy();
-    expect(getByText('25%')).toBeTruthy();
-    expect(getByText('16%')).toBeTruthy();
-    expect(getByText(t('overview.core.cores', { count: 8 }))).toBeTruthy();
-    expect(getByText('1.0/4.0 GB')).toBeTruthy();
-    expect(getByText('4.6/28.4 GB')).toBeTruthy();
+    expect(getByTestId('ring-cpu-value')).toHaveTextContent('58%');
+    expect(getByTestId('ring-memory-value')).toHaveTextContent('3.0GB');
+    expect(getByTestId('ring-disk-value')).toHaveTextContent('23.7GB');
+    expect(getByText(t('overview.core.remainingHint'))).toBeTruthy();
+    expect(getAllByText(t('overview.core.available'))).toHaveLength(3);
   });
 
   it('shows the load average and the swap strip', () => {

@@ -166,9 +166,11 @@ function baseFixture() {
         layout: { tabBarHeight: 56 },
         components: {
           tabBar: {
-            columns: 5,
             activeIndicator: 'bottom-dot-5px',
+            fixedIds: ['overview', 'settings'],
             items: [{ id: 'overview', label: '概览', icon: 'gauge' }],
+            maxColumns: 5,
+            optionalLimit: 3,
           },
           loadThresholds: { normalMax: 69, warningMax: 89, dangerMin: 90 },
         },
@@ -209,6 +211,8 @@ describe('build-tokens', () => {
     expect(source).toContain("shadowColor: 'rgb(20, 30, 60)',");
     expect(source).toContain('elevation: 2,');
     expect(source).toContain('activeDotSize: 5,');
+    expect(source).toContain('maxColumns: 5,');
+    expect(source).toContain('optionalLimit: 3,');
     expect(source).toContain('legacy: 12,');
     expect(source).not.toContain('概览');
 

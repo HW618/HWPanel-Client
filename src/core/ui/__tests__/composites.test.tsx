@@ -83,6 +83,16 @@ describe('RingGauge', () => {
 
     expect(screen.getByText('43%')).toBeOnTheScreen();
   });
+
+  it('keeps the dimension label below the ring instead of inside it', () => {
+    renderWithTheme(
+      <RingGauge detail="avail" dimension="cpu" label="CPU" percent={42.6} testID="gauge" />,
+    );
+
+    expect(screen.getByTestId('gauge-ring')).not.toContainElement(screen.getByText('CPU'));
+    expect(screen.getByTestId('gauge-ring')).toContainElement(screen.getByText('avail'));
+    expect(screen.getByTestId('gauge')).toContainElement(screen.getByText('CPU'));
+  });
 });
 
 describe('MiniProgressBar', () => {
