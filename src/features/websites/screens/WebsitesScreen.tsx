@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
+import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
   Card,
@@ -16,8 +17,8 @@ import {
   Skeleton,
   textStyle,
 } from '@/core/ui';
-import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { WebsiteSummary } from '../api/types';
 import { WebsiteCard } from '../components/WebsiteCard';
@@ -49,7 +50,7 @@ function matchesFilter(site: WebsiteSummary, filter: Filter): boolean {
   return true;
 }
 
-/** 09b — read-only website list (no create/start/stop/edit/delete entries). */
+/** Standalone read-only website feature page (no write affordances). */
 export function WebsitesScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[] }>();
   const router = useRouter();
@@ -57,7 +58,7 @@ export function WebsitesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
-  const serverId = paramOf(params.serverId) ?? '';
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const [focused, setFocused] = useState(true);
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -106,7 +107,7 @@ export function WebsitesScreen() {
       <ScrollView
         contentContainerStyle={{
           gap: theme.spacing.cardGap,
-          paddingBottom: insets.bottom + theme.spacing['4'],
+          paddingBottom: insets.bottom + layoutConfig.tabBarHeight + theme.spacing['4'],
           paddingHorizontal: theme.spacing.pageHorizontal,
           paddingTop: insets.top + theme.spacing['3'],
         }}
@@ -122,6 +123,7 @@ export function WebsitesScreen() {
         }
         testID="websites-scroll"
       >
+        <FeatureBackLink pageId="website" testID="websites-back-to-overview" />
         <View
           style={{
             alignItems: 'center',
@@ -130,18 +132,6 @@ export function WebsitesScreen() {
             minHeight: layoutConfig.touchTargetMin,
           }}
         >
-          <IconButton
-            accessibilityLabel={t('websites.back')}
-            icon={
-              <ChevronLeftIcon
-                color={theme.color['text.primary']}
-                size={theme.iconSize.md}
-                strokeWidth={theme.borderWidth.iconStroke}
-              />
-            }
-            onPress={() => router.back()}
-            testID="websites-back"
-          />
           <Text
             numberOfLines={1}
             style={{ ...textStyle(theme, 'navTitle'), color: theme.color['text.primary'], flex: 1 }}
@@ -233,7 +223,7 @@ export function WebsitesScreen() {
             key={site.id}
             onPress={() =>
               router.push({
-                pathname: '/(tabs)/more/websites/[siteId]',
+                pathname: '/(tabs)/website/[siteId]',
                 params: { serverId, siteId: String(site.id) },
               })
             }

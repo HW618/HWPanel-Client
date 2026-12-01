@@ -27,7 +27,7 @@
 
 | 组件 | 覆盖原型类型 | 核心绑定令牌 | 备注 |
 | --- | --- | --- | --- |
-| `RingGauge`（`HwRingGaugeCard` 的环形部分） | `RingGauge`、`ResourceOverviewCard` | `chart.track/cpu/memory/disk`、`status.warning/danger`、`text.primary/muted`、`layoutConfig.ringGaugeSize/ringStrokeWidth` | 阈值：`>=70` 警告、`>=90` 危险；中心显示取整百分比 |
+| `RingGauge`（`HwRingGaugeCard` 的环形部分） | `RingGauge`、`ResourceOverviewCard` | `chart.track/cpu/memory/disk`、`status.warning/danger`、`text.primary/muted`、`typography.scale.metricLarge/metricLabel`、`layoutConfig.ringGaugeSize/ringStrokeWidth` | 阈值：`>=70` 警告、`>=90` 危险；中心显示取整百分比与「可用」，维度名在圆环下方 |
 | `MiniProgressBar` | 资源行、指标条 | `chart.track`、`chart.cpu/memory/disk`、`status.warning/danger`、`radius.pill` | 填充宽度按百分比，上限 100% |
 | `KeyValueCard` | `KeyValueCard`、`EnvVarCard`、只读信息卡 | `bg.surface`、`border.hairline`、`text.primary/muted`、`spacing['2']/['3']` | 值可指定等宽字体 |
 | `LogStreamBox`（`HwCodeViewport`） | `LogStreamBox` | `bg.codeBlock`、`text.code`、`status.warning`、`bg.surface`、`radius.md`、`typography.code` | 深色底两模式一致；搜索高亮、行数切换、自动滚底、复制入口；文案由调用方传入 |

@@ -25,6 +25,25 @@ export function formatBytes(bytes: number): string {
   return scale(value, '');
 }
 
+export interface ByteParts {
+  value: string;
+  unit: string;
+}
+
+/** Same scaling as `formatBytes`, split for compact two-size ring typography. */
+export function formatBytesParts(bytes: number): ByteParts {
+  let value = Math.max(0, finiteOrZero(bytes));
+  if (value < 1024) {
+    return { unit: 'B', value: String(Math.round(value)) };
+  }
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < UNITS.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return { unit: UNITS[unitIndex]!, value: value.toFixed(1) };
+}
+
 /** Transfer rate; zero is shown as `0 B/s` without a decimal. */
 export function formatRate(bytesPerSecond: number): string {
   const value = Math.max(0, finiteOrZero(bytesPerSecond));

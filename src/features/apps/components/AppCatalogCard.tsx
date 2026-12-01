@@ -1,8 +1,8 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useTranslation } from '@/core/i18n';
 import { useAppTheme } from '@/core/theme';
-import { Card, StatusChip, textStyle } from '@/core/ui';
+import { Button, Card, StatusChip, textStyle } from '@/core/ui';
 
 import type { CatalogApp } from '../api/types';
 
@@ -20,46 +20,77 @@ export function AppCatalogCard({ app, onPress }: AppCatalogCardProps) {
   const { t } = useTranslation();
 
   return (
-    <Card accessibilityLabel={app.name} onPress={onPress} testID={`app-card-${app.key}`}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['3'] }}>
-        <View
+    <Card padded={false}>
+      <View style={{ alignItems: 'center', flexDirection: 'row' }}>
+        <Pressable
+          accessibilityLabel={app.name}
+          accessibilityRole="button"
+          onPress={onPress}
           style={{
             alignItems: 'center',
-            backgroundColor: theme.color['brand.soft'],
-            borderRadius: theme.radius.md,
-            height: theme.spacing['8'],
-            justifyContent: 'center',
-            width: theme.spacing['8'],
+            flex: 1,
+            flexDirection: 'row',
+            gap: theme.spacing['3'],
+            padding: theme.spacing.cardPadding,
           }}
+          testID={`app-card-${app.key}`}
         >
-          <Text
+          <View
             style={{
-              ...textStyle(theme, 'sectionTitle'),
-              color: theme.color['brand.primary'],
+              alignItems: 'center',
+              backgroundColor: theme.color['brand.soft'],
+              borderRadius: theme.radius.md,
+              height: theme.spacing['8'],
+              justifyContent: 'center',
+              width: theme.spacing['8'],
             }}
           >
-            {monogramOf(app.name || app.key)}
-          </Text>
-        </View>
-
-        <View style={{ flex: 1, gap: theme.spacing['1'] }}>
-          <Text
-            numberOfLines={1}
-            style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-          >
-            {app.name || app.key}
-          </Text>
-          {app.description.length > 0 ? (
             <Text
-              numberOfLines={2}
-              style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+              style={{
+                ...textStyle(theme, 'sectionTitle'),
+                color: theme.color['brand.primary'],
+              }}
             >
-              {app.description}
+              {monogramOf(app.name || app.key)}
             </Text>
-          ) : null}
-        </View>
+          </View>
 
-        {app.installed ? <StatusChip label={t('apps.store.installed')} tone="success" /> : null}
+          <View style={{ flex: 1, gap: theme.spacing['1'] }}>
+            <Text
+              numberOfLines={1}
+              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
+            >
+              {app.name || app.key}
+            </Text>
+            {app.description.length > 0 ? (
+              <Text
+                numberOfLines={2}
+                style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+              >
+                {app.description}
+              </Text>
+            ) : null}
+            {app.installed ? (
+              <View style={{ marginTop: theme.spacing['1'] }}>
+                <StatusChip label={t('apps.store.installed')} tone="success" />
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+
+        <View
+          style={{
+            paddingRight: theme.spacing.cardPadding,
+            paddingVertical: theme.spacing.cardPadding,
+          }}
+        >
+          <Button
+            label={t(app.installed ? 'apps.store.manage' : 'apps.store.install')}
+            onPress={onPress}
+            testID={`app-card-action-${app.key}`}
+            variant={app.installed ? 'secondary' : 'primary'}
+          />
+        </View>
       </View>
     </Card>
   );

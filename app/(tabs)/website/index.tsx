@@ -1,5 +1,5 @@
 import { WebsitesScreen } from '@/features/websites/screens/WebsitesScreen';
 
-export default function WebsitesRoute() {
+export default function WebsiteRoute() {
   return <WebsitesScreen />;
 }

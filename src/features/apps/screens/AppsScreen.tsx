@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
+import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
   EmptyState,
@@ -136,6 +137,7 @@ export function AppsScreen() {
         }
         testID="apps-scroll"
       >
+        <FeatureBackLink pageId="apps" testID="apps-back-to-overview" />
         <View
           style={{
             alignItems: 'center',
@@ -241,7 +243,13 @@ export function AppsScreen() {
               <AppCatalogCard
                 app={app}
                 key={app.key}
-                onPress={() => openCatalog(app.id, app.key, app.name, app.description)}
+                onPress={() => {
+                  if (app.installed) {
+                    setSegment('installed');
+                    return;
+                  }
+                  openCatalog(app.id, app.key, app.name, app.description);
+                }}
               />
             ))}
           </>

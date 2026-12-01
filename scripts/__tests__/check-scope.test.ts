@@ -69,11 +69,8 @@ describe('check-scope', () => {
   });
 
   it('accepts whitelisted routes and harmless copy', () => {
-    write(
-      'app/(tabs)/more/websites/index.tsx',
-      'export default function Page() { return null; }\n',
-    );
-    write('src/feature.ts', "router.push('/(tabs)/more/websites');\n");
+    write('app/(tabs)/website/index.tsx', 'export default function Page() { return null; }\n');
+    write('src/feature.ts', "router.push('/(tabs)/website');\n");
     write('src/core/i18n/locales/zh-CN.ts', "export default { entry: '网站管理' };\n");
     const result = run(['--root', tmp]);
     expect(result.stderr).toBe('');

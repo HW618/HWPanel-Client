@@ -171,7 +171,7 @@ describe('WebsitesScreen', () => {
     fireEvent.press(screen.getByTestId('website-card-4'));
 
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/more/websites/[siteId]',
+      pathname: '/(tabs)/website/[siteId]',
       params: { serverId: 'srv-1', siteId: '4' },
     });
   });

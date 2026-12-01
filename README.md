@@ -35,7 +35,7 @@ npm run contrast:check # 文字对比度门禁（16 组 ≥ 4.5:1）
 ## 目录
 
 ```
-app/                  Expo Router 路由（5 Tab + 各 Tab 独立 Stack）
+app/                  Expo Router 路由（固定概览/设置 + 可选功能页，各 Tab 独立 Stack）
 src/core/             主题、i18n、设计系统、transport、query 等横切能力
 src/features/         按业务切片组织的 api / hooks / components / screens
 modules/hwp-transport 本地 Expo Module：按实例放宽 TLS 的 HTTP 传输

@@ -131,9 +131,9 @@ describe('OverviewScreen', () => {
 
     expect(await screen.findByText('panel-host')).toBeOnTheScreen();
     expect(screen.getByText('Prod')).toBeOnTheScreen();
-    expect(screen.getByText('42%')).toBeOnTheScreen();
-    expect(screen.getByText('25%')).toBeOnTheScreen();
-    expect(screen.getByText('16%')).toBeOnTheScreen();
+    expect(screen.getByTestId('ring-cpu-value')).toHaveTextContent('58%');
+    expect(screen.getByTestId('ring-memory-value')).toHaveTextContent('3.0GB');
+    expect(screen.getByTestId('ring-disk-value')).toHaveTextContent('23.7GB');
     expect(screen.getByText(t('overview.network.title'))).toBeOnTheScreen();
     expect(screen.getByText(t('overview.diskIo.title'))).toBeOnTheScreen();
     expect(screen.getByText('agent')).toBeOnTheScreen();

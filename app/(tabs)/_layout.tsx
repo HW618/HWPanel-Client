@@ -4,8 +4,8 @@ import { useTranslation } from '@/core/i18n';
 import { AppTabBar } from '@/core/ui';
 
 /**
- * Five MVP tabs, fixed order (docs/prd.md §3.2). Each tab owns a nested Stack
- * so detail pages push inside the tab and the tab bar hides on child routes.
+ * Every registered feature page owns a nested Stack. AppTabBar decides which
+ * roots are visible from the persisted navigation preference.
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -16,7 +16,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="containers" options={{ title: t('tabs.containers') }} />
       <Tabs.Screen name="apps" options={{ title: t('tabs.apps') }} />
       <Tabs.Screen name="tasks" options={{ title: t('tabs.tasks') }} />
-      <Tabs.Screen name="more" options={{ title: t('tabs.more') }} />
+      <Tabs.Screen name="website" options={{ title: t('tabs.website') }} />
+      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
     </Tabs>
   );
 }

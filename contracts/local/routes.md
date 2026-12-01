@@ -1,36 +1,41 @@
 # 契约 · 路由表（白名单）
 
-来源：9 份 `.opendesign.json` 的 `route` / `navigate`。本表是**唯一白名单**：表外路由不得注册。
+来源：评审通过的 `hwpanel-mvp` 原型及其 `route` / `navigate`。本表是**唯一白名单**：表外路由不得注册。
 
 ## 变更
 
 - 2026-11-27 / T01 / 初版；修正 07 子页缺导航边、08/09 别名不一致
+- 2026-12-01 / T12 / “更多”拆为“设置”和独立“网站”，新增导航、概览与快捷入口设置
 
 ## 1. 表
 
 | # | Expo Router 路径 | 原型 route | 底栏 | 来源 |
 |---|---|---|---|---|
+| 00 | `/` | `/` | 无 | 框架启动入口 |
 | 01 | `/servers` | `/servers` | 无 | 启动 / 胶囊「查看全部面板」 |
-| 02 | `/servers/connect` | `/servers/connect` | 无 | 01 的 `+`、空态按钮、09 的「添加新面板」 |
-| 03 | `/(tabs)/overview` | `/tabs/overview` | 有 | 默认机启动 / 卡片点击 |
+| 02 | `/servers/connect` | `/servers/connect` | 无 | 01 的 `+`、空态按钮、设置页的「添加新面板」 |
+| 03 | `/(tabs)/overview` | `/tabs/overview` | 固定 | 默认机启动 / 全部面板卡片点击 |
 | 04 | `/(tabs)/overview/metrics/[tab]` | `/tabs/overview/metrics/:tab` | 无 | 03 五处下钻 |
-| 05 | `/(tabs)/containers` | `/tabs/containers` | 有 | Tab 2 |
+| 05 | `/(tabs)/containers` | `/tabs/containers` | 可配置 | 功能页 / 概览快捷入口 |
 | 06 | `/(tabs)/containers/[kind]/[id]` | `/tabs/containers/:kind/:id` | 无 | 05 卡片 / 日志 |
-| 07a | `/(tabs)/apps` | `/tabs/apps` | 有 | Tab 3 |
+| 07a | `/(tabs)/apps` | `/tabs/apps` | 可配置 | 功能页 / 概览快捷入口 |
 | 07b | `/(tabs)/apps/catalog/[appId]` | `/tabs/apps/catalog/:appId` | 无 | 07a 商店卡片 →**补边** |
 | 07c | `/(tabs)/apps/catalog/[appId]/install` | `/tabs/apps/catalog/:appId/install` | 无 | 07b 底部主按钮 →**补边** |
 | 07d | `/(tabs)/apps/tasks/[taskId]` | `/tabs/apps/tasks/:taskId` | 无 | 07c 提交 →**补边** |
 | 07e | `/(tabs)/apps/installed/[id]` | `/tabs/apps/installed/:instanceId` | 无 | 07a 已安装卡片 →**补边** |
-| 08a | `/(tabs)/tasks` | `/tabs/tasks` | 有 | Tab 4 |
+| 08a | `/(tabs)/tasks` | `/tabs/tasks` | 可配置 | 功能页 / 概览快捷入口 |
 | 08b | `/(tabs)/tasks/[taskId]` | `/tabs/tasks/:taskId` | 无 | 08a 卡片（原型别名 `subpage-task-detail`） |
-| 09a | `/(tabs)/more` | `/tabs/more` | 有 | Tab 5 |
-| 09b | `/(tabs)/more/websites` | `/tabs/more/websites` | 无 | 09a（原型别名 `subpage-websites-list`） |
-| 09c | `/(tabs)/more/websites/[siteId]` | `/tabs/more/websites/:siteId` | 无 | 09b 卡片 |
+| 09a | `/(tabs)/website` | `/tabs/website` | 可配置 | 独立网站功能页 / 概览快捷入口 |
+| 09b | `/(tabs)/website/[siteId]` | `/tabs/website/:siteId` | 无 | 09a 卡片 |
+| 10 | `/(tabs)/settings` | `/tabs/settings` | 固定 | 固定设置 Tab |
+| 11 | `/(tabs)/settings/nav` | `/tabs/settings/nav` | 无 | 10 的「底部导航」 |
+| 12 | `/(tabs)/settings/overview` | `/tabs/settings/overview` | 无 | 10 的概览默认视图 / 展示内容 |
+| 13 | `/(tabs)/settings/quick-entries` | `/tabs/settings/quick-entries` | 无 | 10 的「快速入口」 |
 
 ## 2. 导航实现
 
 - 每个 Tab 是独立 `Stack`（`app/(tabs)/<tab>/_layout.tsx`），Tab 内页面 push 到自己的栈，返回不会跨 Tab。
-- 底栏用自定义 `TabBar`：当前路由不在 `Tab 根页` 集合时隐藏（对应原型 `hasBottomTabBar: false`），带位移/透明度过渡而不是硬切。
+- 底栏用自定义 `TabBar`：`概览` 与 `设置` 固定显示，容器/应用/任务/网站可选，功能页最多 3 个；当前路由不在可见 Tab 根页时隐藏。
 - 参数类型用 `expo-router` 的 typed routes；`[tab]` 只允许 `cpu|memory|disk|network|processes`，`[kind]` 只允许 `container|compose`。
 
 ## 3. 弹层（不算路由）
@@ -38,8 +43,9 @@
 | id | 类型 | 归属 |
 |---|---|---|
 | `sheet-server-switcher` | BottomSheet | 03 胶囊 |
-| `sheet-theme-picker` | BottomSheet | 09a |
-| `sheet-polling-interval` | BottomSheet | 09a |
+| `sheet-theme-picker` | BottomSheet | 10 |
+| `sheet-polling-interval` | BottomSheet | 10 |
+| `sheet-container-actions` | BottomSheet | 05 |
 | `sheet-app-upgrade` | BottomSheet | 07e |
 | `modal-delete-server` | CenterDialog | 01 |
 | `modal-captcha` / `modal-mfa` | CenterDialog | 02 |

@@ -10,7 +10,7 @@ api/
 labels.ts       type 文案映射、证书日期格式化（UTC）
 hooks/          列表（跟随刷新频率轮询）、详情（证书仅在已配置 HTTPS 时请求）
 components/    WebsiteCard
-screens/       Websites（09b）、WebsiteDetail（09c）
+screens/       Websites（独立功能页）、WebsiteDetail
 ```
 
 ## 约束
@@ -21,5 +21,5 @@ screens/       Websites（09b）、WebsiteDetail（09c）
 - SSL 文案与配色统一走 `src/core/status` 的 `sslStatus(daysLeft)`：
   `>30` 绿、`1–30` 琥珀、`已过期` 红、`未开启` 灰。
 - 列表搜索为本地过滤（域名 / 别名 / 备注），筛选：全部 / 运行中 / 已停止 / 证书预警。
-- 证书预警 = `sslDaysLeft != null && sslDaysLeft <= 30`；更多页徽标同口径。
+- 证书预警 = `sslDaysLeft != null && sslDaysLeft <= 30`；概览最近告警与证书预警筛选同口径。
 - 详情页底部固定脚注，引导用户前往 1Panel Web 端修改或续签。

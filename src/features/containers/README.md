@@ -1,6 +1,6 @@
 # Containers feature (T08 + T09)
 
-Tab 2 owns both container and Compose list rows. Compose detail edits YAML,
+The optional containers feature page owns both container and Compose list rows. Compose detail edits YAML,
 runs lifecycle actions and embeds the compose log stream.
 
 ## Routes

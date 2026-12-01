@@ -23,7 +23,7 @@ T05 完成前，T06/T08/T10/T11/T12 只能做静态部分（骨架屏、空态�
 
 **产出**
 - Expo + TypeScript strict 工程；iOS/Android 可构建（EAS 或本地 prebuild）
-- Expo Router 骨架 + 5 Tab 空壳（路由表见 `contracts/local/routes.md`）
+- Expo Router 骨架 + 动态底栏空壳（概览/设置固定，功能页可选；路由表见 `contracts/local/routes.md`）
 - ESLint / Prettier / tsc / jest 配置；CI（lint + typecheck + test）
 - `.gitignore` 换成 RN 版本（`.expo/`、`node_modules/`、`ios/Pods/`、`android/.gradle/`、`*.jks`、`*.keystore`、`*.mobileprovision`、`GoogleService-Info.plist`）
 - `modules/hwp-transport` 本地 Expo Module 骨架
@@ -208,15 +208,23 @@ T05 完成前，T06/T08/T10/T11/T12 只能做静态部分（骨架屏、空态�
 
 ---
 
-## T12 · 更多 / 网站只读 / 设置
+## T12 · 动态导航 / 概览视图 / 快捷入口 / 网站只读 / 设置
 
 **产出**
-- 更多主页（当前服务器卡、模块入口、外观/刷新设置、关于与安全说明）
-- 网站列表与详情（只读）
+- 设置主页（当前服务器卡、概览/导航/外观/安全）
+- 底部导航设置（概览、设置固定；容器/应用/任务/网站可选，最多 3 个）
+- 概览页设置（单面板/全部面板默认视图、单面板模块开关、全部面板剩余资源）
+- 快捷入口设置（与底栏独立，至少一个入口）
+- 网站独立功能页、列表与详情（只读）
+- 核心资源剩余值与全部面板资源总览
+- 容器/编排卡片 `⋯` 操作菜单与二次确认
+- 应用商店已安装项「管理」入口
 - 主题 Sheet、轮询间隔 Sheet
 
 **验收**
-- AC-07.1 / AC-07.2
+- AC-03.1 / AC-03.4 / AC-04.1 / AC-07.1 / AC-07.2 / AC-07.3 / AC-08
+- 概览与设置始终固定，底栏总数保持 2–5 个
+- 环内剩余资源单行居中、不溢出
 - 网站页可访问性树中不存在任何写操作按钮
 - 轮询间隔修改后立即作用于概览页
 

@@ -10,7 +10,7 @@ api/
 labels.ts      type 文案映射、耗时格式化、周期描述
 hooks/         任务列表（5 秒轮询）、执行记录（运行中 3 秒轮询）、单条日志、下次执行
 components/    CronTaskCard
-screens/       Tasks（Tab 4）、TaskDetail（执行历史与日志）
+screens/       Tasks（可选任务功能页）、TaskDetail（执行历史与日志）
 ```
 
 ## 约束

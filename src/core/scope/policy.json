@@ -14,9 +14,12 @@
     "/(tabs)/apps/installed/[id]",
     "/(tabs)/tasks",
     "/(tabs)/tasks/[taskId]",
-    "/(tabs)/more",
-    "/(tabs)/more/websites",
-    "/(tabs)/more/websites/[siteId]"
+    "/(tabs)/website",
+    "/(tabs)/website/[siteId]",
+    "/(tabs)/settings",
+    "/(tabs)/settings/nav",
+    "/(tabs)/settings/overview",
+    "/(tabs)/settings/quick-entries"
   ],
   "forbiddenRoutePatterns": [
     "^/terminal(?:$|/)",

@@ -63,7 +63,7 @@ export interface ComposeDetail extends ComposeSummary {
 1. 编辑态离开页面/返回时，若内容已修改，弹"放弃修改？"确认；不得静默丢弃。
 2. 删除编排：强提示弹窗，展示编排名 + 关联容器数 + "将停止并移除该编排管理的所有容器"，危险红按钮。
 3. 重建：警告色，文案含"业务会短暂中断"。
-4. 编排下子容器点击可跳转容器详情（`/tabs/containers/container/:id`），导航上下文保留在 Tab 2 的 Stack 内。
+4. 编排下子容器点击可跳转容器详情（`/tabs/containers/container/:id`），导航上下文保留在容器功能页的 Stack 内。
 
 ## 5. 已核实与未决
 

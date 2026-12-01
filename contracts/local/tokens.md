@@ -1,6 +1,6 @@
 # 契约 · 设计令牌
 
-源文件：`docs/design/tokens.json`（**v1.0.1 严格 DTCG**）
+源文件：`docs/design/tokens.json`（**v1.0.2 严格 DTCG**）
 生成物：`src/core/theme/tokens.generated.ts`（入库，CI 校验可复现）
 管线：`scripts/build-tokens.mjs`
 
@@ -8,6 +8,7 @@
 
 - 2026-11-27 / T02 / 初版
 - 2026-11-27 / T02 / **对齐 tokens v1.0.1**：pm-bot 已修复引用断裂、补齐 DTCG 与缺口令牌、收敛字重、通过对比度门禁。本文随之改写；旧版的别名表降级为防御性校验。
+- 2026-12-01 / T12 / **v1.0.2**：`components.tabBar` 从固定 5 栏改为 `fixedIds + optionalLimit + maxColumns`，与动态底部导航一致。
 
 ---
 
@@ -20,7 +21,7 @@ $extensions.hwpanel = { meta, layout, components } ← 非令牌的产品配置
 ```
 
 - 已用脚本核验：**184 个叶子令牌，0 个结构错误**（无裸值、无缺 `$type`）。
-- `$extensions.hwpanel` 里的 `layout` / `components`（Tab 定义、阈值）**不是令牌**，管线单独输出为 `layoutConfig` / `appConfig`，不要混进 theme。
+- `$extensions.hwpanel` 里的 `layout` / `components`（动态 Tab 定义、阈值）**不是令牌**，管线单独输出为 `layoutConfig` / `appConfig`，不要混进 theme。底栏语义为「概览、设置固定，功能页最多 3 个、总栏位最多 5 个」。
 
 ## 2. 引用完整性（防御性校验，保留）
 
