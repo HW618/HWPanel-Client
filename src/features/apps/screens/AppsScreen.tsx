@@ -21,7 +21,7 @@ import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
+import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { InstalledApp } from '../api/types';
 import { AppCatalogCard } from '../components/AppCatalogCard';
@@ -303,6 +303,7 @@ export function AppsScreen() {
         }}
         onClose={() => setSheetOpen(false)}
         onSelect={(nextId) => {
+          setActiveServerId(nextId);
           setSheetOpen(false);
           router.replace({ pathname: '/(tabs)/apps', params: { serverId: nextId } });
         }}

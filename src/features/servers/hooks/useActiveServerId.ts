@@ -31,31 +31,16 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function getSnapshot(): string | null {
-  return activeId;
-}
-
-/**
- * Resolve the server for a tab: an explicit route param wins and becomes the
- * new current panel; otherwise fall back to the last selection, then the
- * default panel, then the first registered one.
- */
 export function useActiveServerId(paramId?: string): string {
-  const saved = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const saved = useSyncExternalStore(subscribe, getActiveServerId, getActiveServerId);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
   const servers = serversQuery.data ?? [];
 
   useEffect(() => {
-    if (paramId != null && paramId.length > 0) {
+    if (getActiveServerId() == null && paramId) {
       setActiveServerId(paramId);
     }
   }, [paramId]);
 
-  if (paramId != null && paramId.length > 0) {
-    return paramId;
-  }
-  if (saved != null && (servers.length === 0 || servers.some((server) => server.id === saved))) {
-    return saved;
-  }
-  return (servers.find((server) => server.isDefault) ?? servers[0])?.id ?? '';
+  return saved ?? (paramId || (servers.find((server) => server.isDefault) ?? servers[0])?.id || '');
 }

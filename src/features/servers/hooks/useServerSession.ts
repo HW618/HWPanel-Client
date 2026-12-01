@@ -2,14 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getServer } from '@/features/servers/api/serverRegistry';
 import { openServerSession } from '@/features/servers/api/session';
+import { serverConnectionKeys } from '../api/serverConnectionCache';
 
-/**
- * Server record + authenticated session for one panel. Shared by features
- * that do not need the overview snapshot (containers, apps, tasks, websites).
- */
 export function useServerSession(serverId: string) {
   const serverQuery = useQuery({
-    queryKey: [serverId, 'record'],
+    queryKey: serverConnectionKeys.record(serverId),
     queryFn: () => getServer(serverId),
     enabled: serverId.length > 0,
     staleTime: 30_000,
@@ -17,7 +14,7 @@ export function useServerSession(serverId: string) {
   const server = serverQuery.data ?? null;
 
   const sessionQuery = useQuery({
-    queryKey: [serverId, 'session'],
+    queryKey: serverConnectionKeys.session(serverId),
     queryFn: () => openServerSession(serverId),
     enabled: server != null,
     retry: false,

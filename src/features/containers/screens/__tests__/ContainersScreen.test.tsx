@@ -16,6 +16,7 @@ import { ContainersScreen } from '../ContainersScreen';
 
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
+import { setActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -119,6 +120,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setActiveServerId('srv-1');
   mockListServers.mockResolvedValue([record()]);
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
@@ -132,6 +134,24 @@ beforeEach(() => {
 });
 
 describe('ContainersScreen', () => {
+  it('sends the confirmed operation to the selected panel, not the tab’s retained route', async () => {
+    const other = { ...record(), id: 'srv-2', isDefault: false, name: 'Other' };
+    mockListServers.mockResolvedValue([record(), other]);
+    mockGetServer.mockImplementation(async (id) => (id === other.id ? other : record()));
+    mockOpenSession.mockImplementation(async (id) => ({ id }));
+    mockFetchContainers.mockImplementation(async ({ id }) => [container({ name: `web-${id}` })]);
+    renderScreen();
+    await screen.findByText('web-srv-1');
+    fireEvent.press(screen.getByTestId('pill-server-switch'));
+    fireEvent.press(await screen.findByText('Other'));
+    const card = await screen.findByTestId('container-card-web-srv-2');
+    fireEvent.press(within(card).getByText(t('containers.detail.actions.stop')));
+    fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+    await waitFor(() =>
+      expect(mockOperate).toHaveBeenCalledWith({ id: 'srv-2' }, 'stop', 'web-srv-2'),
+    );
+  });
+
   it('renders containers with counts', async () => {
     renderScreen();
 

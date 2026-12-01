@@ -11,6 +11,7 @@ import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as connectionApi from '../../api/connection';
 import * as registryApi from '../../api/serverRegistry';
+import { openServerSession } from '../../api/session';
 import { ConnectScreen } from '../ConnectScreen';
 
 const mockRouter = {
@@ -18,6 +19,7 @@ const mockRouter = {
   canGoBack: jest.fn(() => false),
   replace: jest.fn(),
 };
+jest.mock('../../api/session', () => ({ openServerSession: jest.fn() }));
 let mockParams: { serverId?: string } = {};
 
 jest.mock('expo-router', () => ({
@@ -273,6 +275,28 @@ describe('ConnectScreen — password', () => {
 });
 
 describe('ConnectScreen — edit', () => {
+  it('replaces the edited session and discards only its previous endpoint data', async () => {
+    mockParams = { serverId: 'srv-1' };
+    mockGetServer.mockResolvedValue(record());
+    mockLoadSecrets.mockResolvedValue({ apiKey: 'saved' });
+    const updated = record({ endpoint: 'https://new.example.com' });
+    mockUpdateProbe.mockResolvedValue(updated);
+    (openServerSession as jest.Mock).mockResolvedValue({ endpoint: updated.endpoint });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('connect-name-input').props.value).toBe('Prod'));
+    queryClient.setDefaultOptions({ queries: { gcTime: Infinity, retry: false } });
+    queryClient.setQueryData(['srv-1', 'session'], { endpoint: record().endpoint });
+    queryClient.setQueryData(['srv-1', 'containers'], ['old-container']);
+    queryClient.setQueryData(['srv-2', 'containers'], ['other-container']);
+    fireEvent.changeText(screen.getByTestId('connect-endpoint-input'), updated.endpoint);
+    fireEvent.press(screen.getByTestId('connect-save'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(queryClient.getQueryData(['srv-1', 'session'])).toEqual({ endpoint: updated.endpoint });
+    expect(queryClient.getQueryData(['srv-1', 'record'])).toEqual(updated);
+    expect(queryClient.getQueryData(['srv-1', 'containers'])).toBeUndefined();
+    expect(queryClient.getQueryData(['srv-2', 'containers'])).toEqual(['other-container']);
+  });
+
   it('loads the saved server, reuses the stored API-Key and updates in place', async () => {
     mockParams = { serverId: 'srv-1' };
     mockGetServer.mockResolvedValue(record({ isDefault: true, name: 'Prod' }));

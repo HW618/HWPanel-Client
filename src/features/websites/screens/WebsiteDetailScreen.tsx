@@ -20,7 +20,6 @@ import {
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { formatSslDate, websiteTypeLabel, type WebsiteTranslate } from '../labels';
 import { useWebsiteDetail } from '../hooks/useWebsiteDetail';
@@ -43,7 +42,7 @@ export function WebsiteDetailScreen() {
   const tr = t as unknown as WebsiteTranslate;
   const insets = useSafeAreaInsets();
 
-  const serverId = useActiveServerId(paramOf(params.serverId));
+  const serverId = paramOf(params.serverId) ?? '';
   const siteId = Number(paramOf(params.siteId) ?? '0');
   const [focused, setFocused] = useState(true);
 

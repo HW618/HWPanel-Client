@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { resolveEntry, type Entry } from '@/core/servers';
 import { useAppTheme } from '@/core/theme';
 import { listServers } from '@/features/servers/api/serverRegistry';
+import { setActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 /** Boot entry: resolves AC-01.1 / AC-01.2 / AC-01.3 once per cold start. */
 export default function Index() {
@@ -16,7 +17,11 @@ export default function Index() {
     listServers()
       .then((records) => {
         if (active) {
-          setEntry(resolveEntry(records));
+          const resolved = resolveEntry(records);
+          if (resolved.kind === 'dashboard') {
+            setActiveServerId(resolved.serverId);
+          }
+          setEntry(resolved);
         }
       })
       .catch(() => {

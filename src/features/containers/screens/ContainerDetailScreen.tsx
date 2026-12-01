@@ -25,7 +25,6 @@ import {
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { ContainerAction } from '../api/types';
 import { useContainerDetail } from '../hooks/useContainerDetail';
@@ -63,7 +62,7 @@ export function ContainerDetailScreen() {
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
 
-  const serverId = useActiveServerId(paramOf(params.serverId));
+  const serverId = paramOf(params.serverId) ?? '';
   const name = paramOf(params.id) ?? '';
   const [focused, setFocused] = useState(true);
   const [tab, setTab] = useState<'info' | 'logs'>(paramOf(params.tab) === 'logs' ? 'logs' : 'info');

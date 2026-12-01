@@ -25,7 +25,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
+import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { operateContainer } from '../api/containers';
 import type { ContainerAction, ContainerSummary } from '../api/types';
@@ -426,6 +426,7 @@ export function ContainersScreen() {
         }}
         onClose={() => setSheetOpen(false)}
         onSelect={(nextId) => {
+          setActiveServerId(nextId);
           setSheetOpen(false);
           router.replace({ pathname: '/(tabs)/containers', params: { serverId: nextId } });
         }}

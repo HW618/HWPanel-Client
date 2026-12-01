@@ -28,7 +28,6 @@ import {
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import {
   type ComposeOperation,
@@ -86,7 +85,7 @@ export function ComposeDetailScreen() {
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
 
-  const serverId = useActiveServerId(paramOf(params.serverId));
+  const serverId = paramOf(params.serverId) ?? '';
   const name = paramOf(params.id) ?? '';
   const [focused, setFocused] = useState(true);
   const initialTab = paramOf(params.tab);

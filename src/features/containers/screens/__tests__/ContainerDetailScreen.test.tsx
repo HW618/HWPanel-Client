@@ -16,6 +16,7 @@ import { ContainerDetailScreen } from '../ContainerDetailScreen';
 
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
+import { getActiveServerId, setActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 let mockParams: Record<string, string> = { id: 'web', serverId: 'srv-1', tab: 'info' };
 const mockBack = jest.fn();
@@ -170,6 +171,8 @@ describe('ContainerDetailScreen', () => {
   });
 
   it('stops through confirmation and refetches the detail', async () => {
+    setActiveServerId('srv-2');
+    mockOpenSession.mockImplementation(async (id) => ({ id }));
     renderScreen();
     await screen.findByText('nginx:alpine');
 
@@ -180,7 +183,8 @@ describe('ContainerDetailScreen', () => {
       fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
     });
 
-    await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'stop', 'web'));
+    await waitFor(() => expect(mockOperate).toHaveBeenCalledWith({ id: 'srv-1' }, 'stop', 'web'));
+    expect(getActiveServerId()).toBe('srv-2');
     expect(await screen.findByText(t('containers.detail.toast.stopped'))).toBeOnTheScreen();
     await waitFor(() => expect(mockFetchDetail.mock.calls.length).toBeGreaterThan(1));
   });

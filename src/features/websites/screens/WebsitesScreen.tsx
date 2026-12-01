@@ -18,7 +18,6 @@ import {
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { WebsiteSummary } from '../api/types';
 import { WebsiteCard } from '../components/WebsiteCard';
@@ -58,7 +57,7 @@ export function WebsitesScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
-  const serverId = useActiveServerId(paramOf(params.serverId));
+  const serverId = paramOf(params.serverId) ?? '';
   const [focused, setFocused] = useState(true);
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
