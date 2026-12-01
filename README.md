@@ -3,6 +3,7 @@
 1Panel v2 的 iOS / Android 客户端（Expo SDK 54 + React Native 0.81 + TypeScript strict）。
 
 - 需求：`docs/prd.md`
+- [产品路线图：一期之后优先做什么](docs/roadmap.md)
 - 架构：`docs/architecture.md`
 - 任务切片：`docs/tasks.md`
 - 接口契约：`contracts/**`（唯一事实来源）
