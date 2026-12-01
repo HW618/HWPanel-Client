@@ -330,6 +330,13 @@ export function ContainersScreen() {
     });
   };
 
+  const openComposeYaml = (project: ComposeSummary) => {
+    router.push({
+      pathname: '/(tabs)/containers/[kind]/[id]',
+      params: { id: project.name, kind: 'compose', serverId, tab: 'yaml' },
+    });
+  };
+
   const error = listQuery.error ?? sessionQuery.error;
   const loaded = segment === 'containers' ? listQuery.isSuccess : composeQuery.isSuccess;
   const loading = segment === 'containers' ? listQuery.isPending : composeQuery.isPending;
@@ -551,6 +558,11 @@ export function ContainersScreen() {
           }
         }}
         onClose={() => setComposeActionTarget(null)}
+        onEditYaml={() => {
+          if (composeActionTarget != null) {
+            openComposeYaml(composeActionTarget);
+          }
+        }}
         onLogs={() => {
           if (composeActionTarget != null) {
             openComposeLogs(composeActionTarget);

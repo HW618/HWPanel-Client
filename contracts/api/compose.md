@@ -8,6 +8,13 @@
 - 2026-11-30 / T08 / 实测 v2.5.1：`compose/search` 字段回填；`compose/env` 只读 `.env`，
   YAML 正文须走 `POST /files/content {path}`（U2 读取路径修正）
 - 2026-11-30 / T09 / 保存与操作请求体实测通过；YAML 三 Tab、校验与确认流落地
+- 2026-12-01 / fix/compose-yaml-sync / 对照 v2.5.1 源码修正保存语义：
+  `compose/update` 写入文件后在后台任务中自行执行 `compose up`（`forcePull` 控制拉镜像），
+  「保存并重建」不再追加 `compose/operate(rebuild)`（两者并发会让 update 失败并回滚 YAML）；
+  保存必须回传 `compose/search` 返回的 `env`，否则 `newComposeEnv` 会截断 `.env`
+- 2026-12-01 / fix/compose-yaml-sync / 源码核实多文件保存字段：`detailPath` 是当前编辑的
+  单个文件（`ComposeUpdate` 用它读写），`path` 传给 `compose.UpWithTask`，多文件项目必须是
+  逗号分隔的**全部**文件；只传编辑文件会让 `up` 丢掉其它编排文件
 
 ## 1. 端点
 
@@ -52,9 +59,22 @@ export interface ComposeDetail extends ComposeSummary {
 3. `yaml` 包可解析；
 4. 顶层含 `services`。
 
-保存成功后提供两个动作：
-- 「仅保存」→ `compose/update`（不重建）
-- 「保存并重建」→ 先 `compose/update`，再 `compose/operate(action=rebuild)`，且重建前弹**警告级**二次确认（`确认重建`）。
+保存成功后提供两个动作，均只发一次 `compose/update`（该端点写入文件后在后台任务里自己执行
+`compose up`，不是“只保存”）：
+
+- 「仅保存」→ `forcePull=false`
+- 「保存并重建」→ `forcePull=true`（先拉取镜像再 up），且弹**警告级**二次确认（`确认重建`）
+
+**不要**在 `compose/update` 之后再追加 `compose/operate(action=rebuild)`：update 的 `up` 在后台
+任务中运行，与 rebuild 的 down/up 并发；update 的 `up` 一旦失败会 `recreateCompose` 把 YAML
+回滚成旧内容，用户看到“重建成功”但文件没更新。
+
+保存返回时后台任务可能还没写完文件，客户端**不要立刻**用 `/files/content` 读回；先用本次提交的
+内容更新本地缓存，等下次进入页面或手动刷新再读磁盘。`env` 必须回传 `compose/search` 里该项目
+的 `env`（见 §5.7），空串会截断 `.env`。
+
+多文件编排：`detailPath` 传当前编辑的文件，`path` 传 `compose/search` 的 `path`（逗号分隔的全部
+文件，见 §5.6）。
 
 服务端校验失败时，把返回的错误信息原样展示在错误条，**不要吞掉**。
 
@@ -106,6 +126,14 @@ POST /containers/compose/operate
 {"name":"demo","path":"…/docker-compose.yml","operation":"restart","withFile":true}
 ```
 
+多文件项目：`path` 是逗号分隔的全部文件，`detailPath` 是本次编辑的那个文件（v2.5.1 源码核实：
+`ComposeUpdate` 用 `DetailPath` 读写文件，`Path` 交给 `compose.UpWithTask` 与 `newComposeEnv`）。
+
 `POST /files/content {path}` 返回 `{path,name,content,size,mode,mtime,…}`，`content` 为原文。
-`POST /containers/compose/env {path}` 在 `.env` 不存在时返回业务 500（不是空串）——
-客户端保存时以空 `env` 提交即可，不需要预先读取。
+`POST /containers/compose/env {path}` 在 `.env` 不存在时返回业务 500（不是空串）。
+
+7. **`env` 必须原样回传（v2.5.1 源码核实）**：`compose/update` 会调用 `newComposeEnv`，
+   用请求里的 `env` **截断/创建**编排目录下的 `.env`。`compose/search` 已通过 `loadEnv`
+   把该文件内容放进每项的 `env` 字段，客户端保存时直接回传，无需额外读 `compose/env`；
+   传空串会把已有 `.env` 清空。
+

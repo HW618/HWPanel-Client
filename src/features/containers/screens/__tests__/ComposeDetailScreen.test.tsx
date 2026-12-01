@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { DangerConfirmProvider } from '@/core/ui';
@@ -19,11 +20,18 @@ import * as sessionApi from '@/features/servers/api/session';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockNavigationDispatch = jest.fn();
+const mockPreventRemove = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ id: 'demo', serverId: 'srv-1' }),
+  useNavigation: () => ({ dispatch: mockNavigationDispatch }),
   useRouter: () => ({ back: mockBack, push: mockPush, replace: jest.fn() }),
+}));
+
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (prevent: boolean, callback: unknown) => mockPreventRemove(prevent, callback),
 }));
 
 jest.mock('expo-clipboard', () => ({
@@ -62,6 +70,7 @@ const t = i18n.t.bind(i18n);
 
 const YAML = 'services:\n  demo-api:\n    image: nginx:alpine\n';
 const YAML_EDITED = 'services:\n  demo-api:\n    image: nginx:1.27\n';
+const YAML_SAVED = 'services:\n  demo-api:\n    image: nginx:1.27-alpine\n';
 
 function record(): ServerRecord {
   return {
@@ -88,14 +97,16 @@ const project: ComposeSummary = {
   running: 1,
   total: 2,
   updatedAt: '2026-11-30 19:43:15',
+  env: '',
   workdir: '/opt/1panel/docker/compose/demo',
 };
 
-function renderScreen() {
+function makeQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
+}
+
+function renderScreen(queryClient: QueryClient = makeQueryClient()) {
   useThemeStore.setState({ mode: 'light' });
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: 0, retry: false } },
-  });
 
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
@@ -184,12 +195,187 @@ describe('ComposeDetailScreen', () => {
         expect.anything(),
         expect.objectContaining({
           content: YAML_EDITED,
+          env: '',
           name: 'demo',
           paths: ['/opt/1panel/docker/compose/demo/docker-compose.yml'],
         }),
       ),
     );
     expect(await screen.findByText(t('containers.compose.toast.saved'))).toBeOnTheScreen();
+    // The submitted content stays in the editor; the file is not read back
+    // while the panel's async update task may still be writing it.
+    expect(screen.getByDisplayValue(YAML_EDITED)).toBeOnTheScreen();
+    expect(screen.queryByText(t('containers.compose.yaml.unsaved'))).toBeNull();
+  });
+
+  it('re-reads the YAML from the panel when refresh is pressed', async () => {
+    await openYamlTab();
+
+    mockFetchYaml.mockResolvedValue(YAML_SAVED);
+    fireEvent.press(screen.getByTestId('compose-detail-refresh'));
+
+    await waitFor(() => expect(screen.getByDisplayValue(YAML_SAVED)).toBeOnTheScreen());
+  });
+
+  it('re-reads the YAML when the screen is opened again', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+    });
+    const first = renderScreen(queryClient);
+    await screen.findByText('demo');
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.yaml')));
+    expect(await screen.findByDisplayValue(YAML)).toBeOnTheScreen();
+    first.unmount();
+
+    mockFetchYaml.mockResolvedValue(YAML_SAVED);
+    renderScreen(queryClient);
+    await screen.findByText('demo');
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.yaml')));
+
+    await waitFor(() => expect(screen.getByDisplayValue(YAML_SAVED)).toBeOnTheScreen());
+  });
+
+  it('discards edits on refresh even when the file on disk is unchanged', async () => {
+    await openYamlTab();
+
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    expect(screen.getByText(t('containers.compose.yaml.unsaved'))).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId('compose-detail-refresh'));
+    expect(await screen.findByText(t('containers.compose.confirm.discardTitle'))).toBeOnTheScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByText(t('containers.compose.yaml.unsaved'))).toBeNull(),
+    );
+    expect(screen.getByDisplayValue(YAML)).toBeOnTheScreen();
+  });
+
+  it('keeps unsaved edits when switching tabs', async () => {
+    await openYamlTab();
+
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.services')));
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.yaml')));
+
+    expect(await screen.findByDisplayValue(YAML_EDITED)).toBeOnTheScreen();
+    expect(screen.getByText(t('containers.compose.yaml.unsaved'))).toBeOnTheScreen();
+    // The query stays active across tabs, so switching back must not re-read
+    // (and possibly clobber) the draft.
+    expect(mockFetchYaml).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks the editor while a save is in flight', async () => {
+    await openYamlTab();
+
+    let resolveSave: () => void = () => {};
+    mockSave.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    fireEvent.press(screen.getByTestId('compose-yaml-save'));
+
+    await waitFor(() => expect(mockSave).toHaveBeenCalled());
+    expect(screen.getByTestId('compose-yaml-editor')).toHaveProp('editable', false);
+
+    await act(async () => {
+      resolveSave();
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('compose-yaml-editor')).toHaveProp('editable', true),
+    );
+  });
+
+  it('saves the edited override file while keeping every project file in path', async () => {
+    const overridePath = '/opt/1panel/docker/compose/demo/docker-compose.override.yml';
+    const multi: ComposeSummary = {
+      ...project,
+      paths: [project.path, overridePath],
+    };
+    mockFetchCompose.mockResolvedValue([multi]);
+
+    await openYamlTab();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`compose-yaml-files-${overridePath}`));
+    });
+    expect(await screen.findByDisplayValue(YAML)).toBeOnTheScreen();
+
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    fireEvent.press(screen.getByTestId('compose-yaml-save'));
+
+    await waitFor(() =>
+      expect(mockSave).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          detailPath: overridePath,
+          paths: [project.path, overridePath],
+        }),
+      ),
+    );
+    // Let the save's cache seed and list refetch settle inside act.
+    await act(async () => {});
+  });
+
+  it('shows an empty state instead of a permanent skeleton when there are no files', async () => {
+    mockFetchCompose.mockResolvedValue([{ ...project, paths: [] }]);
+
+    renderScreen();
+    await screen.findByText('demo');
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.yaml')));
+
+    expect(await screen.findByTestId('compose-yaml-empty')).toBeOnTheScreen();
+    expect(screen.queryByTestId('compose-yaml-editor')).toBeNull();
+    expect(mockFetchYaml).not.toHaveBeenCalled();
+  });
+
+  it('shows the panel error in the error bar instead of a toast', async () => {
+    await openYamlTab();
+
+    mockSave.mockRejectedValue(
+      new PanelRequestError({
+        kind: 'business',
+        message: 'YAML 校验失败：services 不能为空',
+        retryable: false,
+      }),
+    );
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    fireEvent.press(screen.getByTestId('compose-yaml-save'));
+
+    expect(await screen.findByTestId('compose-error-bar')).toHaveTextContent(
+      'YAML 校验失败：services 不能为空',
+    );
+    expect(screen.queryByText(t('containers.compose.toast.saved'))).toBeNull();
+  });
+
+  it('confirms before leaving through the system back gesture', async () => {
+    await openYamlTab();
+
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    const calls = mockPreventRemove.mock.calls;
+    const [prevent, onPrevented] = calls[calls.length - 1] as [
+      boolean,
+      (event: { data: { action: { type: string } } }) => void,
+    ];
+    expect(prevent).toBe(true);
+
+    const action = { type: 'GO_BACK' };
+    await act(async () => {
+      onPrevented({ data: { action } });
+    });
+    expect(await screen.findByText(t('containers.compose.confirm.discardTitle'))).toBeOnTheScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+    });
+    expect(mockNavigationDispatch).toHaveBeenCalledWith(action);
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it('saves and rebuilds after confirmation', async () => {
@@ -204,11 +390,14 @@ describe('ComposeDetailScreen', () => {
     });
 
     await waitFor(() =>
-      expect(mockOperate).toHaveBeenCalledWith(
+      expect(mockSave).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ operation: 'rebuild' }),
+        expect.objectContaining({ content: YAML_EDITED, forcePull: true }),
       ),
     );
+    // `compose/update` already runs `compose up`; a second operate call would
+    // race it and make the panel roll the YAML back on failure.
+    expect(mockOperate).not.toHaveBeenCalled();
     expect(await screen.findByText(t('containers.compose.toast.rebuilt'))).toBeOnTheScreen();
   });
 

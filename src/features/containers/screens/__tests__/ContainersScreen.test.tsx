@@ -97,6 +97,7 @@ function project(): ComposeSummary {
     running: 1,
     total: 2,
     updatedAt: '2026-11-30 19:43:15',
+    env: '',
     workdir: '/opt/1panel/docker/compose/demo',
   };
 }
@@ -289,5 +290,21 @@ describe('ContainersScreen', () => {
         withFile: true,
       }),
     );
+  });
+
+  it('opens the YAML editor from the compose menu', async () => {
+    renderScreen();
+    await screen.findByText('web');
+
+    fireEvent.press(screen.getByTestId('containers-segment-compose'));
+    expect(await screen.findByText('demo')).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId('compose-card-demo-actions'));
+    fireEvent.press(await screen.findByTestId('compose-action-edit-yaml'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { id: 'demo', kind: 'compose', serverId: 'srv-1', tab: 'yaml' },
+      pathname: '/(tabs)/containers/[kind]/[id]',
+    });
   });
 });
