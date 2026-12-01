@@ -144,7 +144,7 @@ describe('createPanelTransport.request', () => {
     expect(jar.csrfToken).toBe('csrf-2');
   });
 
-  it('applies the trust policy before every request', async () => {
+  it('applies the trust policy before every request and forwards allowSelfSigned per request', async () => {
     const runtime = runtimeWith(() => response());
     const transport = createPanelTransport(
       { ...ENDPOINT, allowSelfSigned: true },
@@ -158,6 +158,7 @@ describe('createPanelTransport.request', () => {
     await transport.request({ method: 'GET', path: '/core/auth/current' });
 
     expect(runtime.trust).toEqual([true]);
+    expect(runtime.requests[0]?.allowSelfSigned).toBe(true);
   });
 
   it('maps native timeout and TLS failures through the error catalogue', async () => {

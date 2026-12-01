@@ -1,17 +1,19 @@
 /**
- * SSE log streaming lives in the local module's JS layer because it needs the
- * same headers as `PanelTransport` and must not fall back to global
- * EventSource. T05 wires it into `PanelTransport.openLogStream()`.
+ * SSE log streaming runs through the native `hwp-transport` module so it
+ * reuses per-connection auth headers and `host:port`-scoped TLS policy on both
+ * iOS and Android without touching global `fetch` or `EventSource`.
  */
 export {
   decodeBase64Utf8,
   decodeLogData,
+  isEventStreamContentType,
   openLogStream,
   readLogStream,
   SseParser,
 } from '../../../modules/hwp-transport/src/sse';
 export type {
   LogStreamOptions,
+  NativeEventStreamClient,
   OpenLogStreamOptions,
   SseMessage,
 } from '../../../modules/hwp-transport/src/sse';

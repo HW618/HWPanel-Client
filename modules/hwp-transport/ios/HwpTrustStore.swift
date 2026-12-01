@@ -30,7 +30,7 @@ final class HwpTrustStore {
     return allowedKeys.contains(key)
   }
 
-  func allowedKeys() -> [String] {
+  func allowedKeysSnapshot() -> [String] {
     lock.lock()
     defer { lock.unlock() }
     return allowedKeys.sorted()

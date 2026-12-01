@@ -1,4 +1,5 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import type { TaskReadResult, TaskReader } from '../taskStream';
 
@@ -17,7 +18,11 @@ export async function readTaskLog(session: PanelSession, taskId: string): Promis
     timeoutMs: 40_000,
   });
 
-  const data = recordOf(outcome.ok ? outcome.data : null);
+  if (!outcome.ok) {
+    throw new PanelRequestError(outcome.error);
+  }
+
+  const data = recordOf(outcome.data);
   return {
     lines: Array.isArray(data.lines)
       ? data.lines.filter((line): line is string => typeof line === 'string')

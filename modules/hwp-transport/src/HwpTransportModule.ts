@@ -6,6 +6,11 @@ export interface HwpTransportRequest {
   headers: Record<string, string>;
   body?: string;
   timeoutMs?: number;
+  /**
+   * Optional per-request TLS self-signed opt-in scoped strictly to this
+   * request's `host:port`. When provided, native skips the shared trust store.
+   */
+  allowSelfSigned?: boolean;
 }
 
 export interface HwpTransportResponse {
@@ -22,6 +27,12 @@ export interface HwpTransportResponse {
 export interface HwpWebSocketRequest {
   url: string;
   headers: Record<string, string>;
+  /**
+   * Per-connection TLS self-signed opt-in scoped strictly to this socket's
+   * `host:port`. Defaults to `false` (strict system trust) and never reads the
+   * shared trust store.
+   */
+  allowSelfSigned?: boolean;
 }
 
 export interface HwpWebSocketEvent {
@@ -34,8 +45,35 @@ export interface HwpWebSocketEvent {
   reason?: string;
 }
 
+export interface HwpEventStreamRequest {
+  url: string;
+  headers: Record<string, string>;
+  /**
+   * Per-connection TLS self-signed opt-in scoped strictly to this stream's
+   * `host:port`. Defaults to `false` (strict system trust) and never reads the
+   * shared trust store.
+   */
+  allowSelfSigned?: boolean;
+}
+
+export interface HwpEventStreamEvent {
+  /** Stream id returned by `openEventStream`. */
+  id: string;
+  type: 'open' | 'chunk' | 'close' | 'error';
+  /** UTF-8 text chunk for `chunk` events. */
+  data?: string;
+  /** HTTP status code on `open` or HTTP/content-type `error` events. */
+  status?: number;
+  /** Response `Content-Type` header on `open` or `content-type` `error` events. */
+  contentType?: string;
+  /** `http` | `content-type` | `tls` | `timeout` | `network` on `error` events. */
+  errorCode?: string;
+  errorMessage?: string;
+}
+
 export declare class HwpTransportNativeModule extends NativeModule<{
   onSocketEvent: (event: HwpWebSocketEvent) => void;
+  onSseEvent: (event: HwpEventStreamEvent) => void;
 }> {
   readonly platform: 'ios' | 'android';
   /** Native identity, used to prove the local module is linked. */
@@ -49,10 +87,14 @@ export declare class HwpTransportNativeModule extends NativeModule<{
   getAllowedHosts(): Promise<string[]>;
   /** One HTTP request through URLSession / OkHttp with this module's trust policy. */
   request(input: HwpTransportRequest): Promise<HwpTransportResponse>;
-  /** Opens a WebSocket with the same per-host TLS policy; resolves with its id. */
+  /** Opens a WebSocket with a per-connection `host:port` TLS policy; resolves with its id. */
   openWebSocket(input: HwpWebSocketRequest): Promise<string>;
   sendWebSocket(id: string, message: string): Promise<void>;
   closeWebSocket(id: string): Promise<void>;
+  /** Opens a native SSE stream with per-connection headers and `host:port` TLS policy. */
+  openEventStream(input: HwpEventStreamRequest): Promise<string>;
+  /** Cancels and releases an active SSE stream; idempotent. */
+  closeEventStream(id: string): Promise<void>;
 }
 
 export default requireNativeModule<HwpTransportNativeModule>('HwpTransport');

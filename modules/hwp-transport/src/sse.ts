@@ -1,12 +1,22 @@
 /**
  * SSE log transport for 1Panel container/compose logs (verified v2.5.1).
  *
- * RN's EventSource cannot set headers, so we read `fetch`'s ReadableStream and
- * parse `text/event-stream` ourselves. Every event's data is base64; decode it
- * to UTF-8 before handing log lines to the UI.
+ * Streams through the native `HwpTransport` module (URLSessionDataDelegate on
+ * iOS, OkHttp streaming call on Android) instead of global `fetch` or
+ * `EventSource`, so every connection reuses per-connection auth headers and a
+ * `host:port`-scoped TLS policy with no global certificate relaxation.
+ *
+ * Every event's data is base64; decode it to UTF-8 before handing log lines
+ * to the UI.
  *
  * Contracts: contracts/api/container.md §4, contracts/api/compose.md §5.
  */
+
+import type {
+  HwpEventStreamEvent,
+  HwpEventStreamRequest,
+  HwpTransportNativeModule,
+} from './HwpTransportModule';
 
 export interface SseMessage {
   event: string;
@@ -14,7 +24,22 @@ export interface SseMessage {
   id?: string;
 }
 
+export interface NativeEventStreamClient {
+  openEventStream(input: HwpEventStreamRequest): Promise<string>;
+  closeEventStream(id: string): Promise<void>;
+  addEventStreamListener(listener: (event: HwpEventStreamEvent) => void): () => void;
+}
+
 const EVENT_BOUNDARY = /\r?\n\r?\n/;
+
+/** Returns true when a `Content-Type` header carries the `text/event-stream` media type. */
+export function isEventStreamContentType(contentType: string | null | undefined): boolean {
+  if (contentType == null) {
+    return false;
+  }
+  const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  return mediaType === 'text/event-stream';
+}
 
 /** Incremental SSE parser: feed decoded chunks, receive complete events. */
 export class SseParser {
@@ -230,33 +255,257 @@ export async function* readLogStream(
 
 export interface OpenLogStreamOptions extends LogStreamOptions {
   headers?: Record<string, string>;
+  /**
+   * Per-connection TLS self-signed opt-in scoped strictly to this stream's
+   * `host:port`. Defaults to `false` (strict system trust).
+   */
+  allowSelfSigned?: boolean;
+  /** Test/runtime seam; production lazily binds the native `HwpTransport` module. */
+  streamClient?: NativeEventStreamClient;
+}
+
+function defaultStreamClient(): NativeEventStreamClient {
+  // Loaded lazily so pure JS tests injecting `streamClient` never require the native module.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const nativeModule = (require('./HwpTransportModule') as { default: HwpTransportNativeModule })
+    .default;
+  return {
+    openEventStream: (input) => nativeModule.openEventStream(input),
+    closeEventStream: (id) => nativeModule.closeEventStream(id),
+    addEventStreamListener: (listener) => {
+      const subscription = nativeModule.addListener('onSseEvent', listener);
+      return () => subscription.remove();
+    },
+  };
+}
+
+function withEventStreamAccept(
+  headers: Record<string, string> | undefined,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (headers != null) {
+    for (const [name, value] of Object.entries(headers)) {
+      if (name.toLowerCase() === 'accept') {
+        continue;
+      }
+      result[name] = value;
+    }
+  }
+  result.Accept = 'text/event-stream';
+  return result;
 }
 
 /**
- * Opens a log stream. `Accept: text/event-stream` is mandatory: without it the
- * panel replies `200 {code:200, data:null}` instead of streaming.
+ * Opens a native SSE log stream. `Accept: text/event-stream` is mandatory:
+ * without it the panel replies `200 {code:200, data:null}` instead of streaming.
+ *
+ * Uses the native `HwpTransport` stream API (never global `fetch`) so
+ * per-connection auth headers and `host:port` TLS settings are enforced on both
+ * iOS and Android.
  */
 export async function openLogStream(
   url: string,
   options: OpenLogStreamOptions = {},
 ): Promise<AsyncGenerator<string>> {
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: { ...options.headers, Accept: 'text/event-stream' },
-    signal: options.signal,
-  });
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('text/event-stream')) {
-    throw new Error(`Unexpected log response content-type: ${contentType || '(none)'}`);
-  }
-  if (response.body == null) {
-    throw new Error('Log response has no readable body');
+  const { allowSelfSigned = false, headers, signal } = options;
+  if (signal?.aborted) {
+    throw new AbortError();
   }
 
-  return readLogStream(response.body as ReadableStream<Uint8Array>, {
-    signal: options.signal,
+  const client = options.streamClient ?? defaultStreamClient();
+  const requestHeaders = withEventStreamAccept(headers);
+
+  let streamId: string | null = null;
+  let opened = false;
+  let closed = false;
+  let nativeClosed = false;
+  let terminalError: Error | null = null;
+  const chunks: string[] = [];
+  let pendingEvents: HwpEventStreamEvent[] = [];
+  let notifyWaiter: (() => void) | null = null;
+  let resolveOpen: (() => void) | null = null;
+  let rejectOpen: ((error: Error) => void) | null = null;
+
+  const openPromise = new Promise<void>((resolve, reject) => {
+    resolveOpen = resolve;
+    rejectOpen = reject;
   });
+  // Prevent unhandled rejection if abort/error fires while `openEventStream` is still pending.
+  openPromise.catch(() => undefined);
+
+  let unsubscribe = () => undefined as void;
+
+  const wake = () => {
+    const waiter = notifyWaiter;
+    notifyWaiter = null;
+    waiter?.();
+  };
+
+  const closeNative = () => {
+    if (nativeClosed || streamId == null) {
+      return;
+    }
+    nativeClosed = true;
+    void client.closeEventStream(streamId).catch(() => undefined);
+  };
+
+  const cleanup = () => {
+    unsubscribe();
+    unsubscribe = () => undefined;
+    signal?.removeEventListener('abort', onAbort);
+  };
+
+  const failStream = (error: Error) => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    terminalError = error;
+    cleanup();
+    closeNative();
+    if (!opened) {
+      const reject = rejectOpen;
+      resolveOpen = null;
+      rejectOpen = null;
+      reject?.(error);
+    }
+    wake();
+  };
+
+  const onAbort = () => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    cleanup();
+    closeNative();
+    if (!opened) {
+      const reject = rejectOpen;
+      resolveOpen = null;
+      rejectOpen = null;
+      reject?.(new AbortError());
+    }
+    wake();
+  };
+
+  const handleEvent = (event: HwpEventStreamEvent) => {
+    if (streamId == null) {
+      pendingEvents.push(event);
+      return;
+    }
+    if (event.id !== streamId || closed) {
+      return;
+    }
+
+    if (event.type === 'open') {
+      if (event.status != null && (event.status < 200 || event.status >= 300)) {
+        failStream(new Error(`Unexpected log response status: ${event.status}`));
+        return;
+      }
+      if (event.contentType != null && !isEventStreamContentType(event.contentType)) {
+        failStream(
+          new Error(`Unexpected log response content-type: ${event.contentType || '(none)'}`),
+        );
+        return;
+      }
+      opened = true;
+      const resolve = resolveOpen;
+      resolveOpen = null;
+      rejectOpen = null;
+      resolve?.();
+      return;
+    }
+
+    if (event.type === 'chunk') {
+      if (event.data != null && event.data.length > 0) {
+        chunks.push(event.data);
+        wake();
+      }
+      return;
+    }
+
+    if (event.type === 'error') {
+      nativeClosed = true;
+      failStream(new Error(event.errorMessage || event.errorCode || 'Log stream error'));
+      return;
+    }
+
+    if (event.type === 'close') {
+      nativeClosed = true;
+      if (!opened) {
+        failStream(new Error('Log stream closed before opening'));
+        return;
+      }
+      closed = true;
+      cleanup();
+      wake();
+    }
+  };
+
+  unsubscribe = client.addEventStreamListener(handleEvent);
+  signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    const id = await client.openEventStream({
+      allowSelfSigned,
+      headers: requestHeaders,
+      url,
+    });
+    streamId = id;
+
+    if (closed) {
+      closeNative();
+    } else {
+      const buffered = pendingEvents;
+      pendingEvents = [];
+      for (const event of buffered) {
+        handleEvent(event);
+      }
+    }
+
+    await openPromise;
+  } catch (error) {
+    closed = true;
+    cleanup();
+    closeNative();
+    throw error;
+  }
+
+  const parser = new SseParser();
+
+  return (async function* () {
+    try {
+      while (true) {
+        while (chunks.length > 0) {
+          const nextChunk = chunks.shift()!;
+          for (const message of parser.feed(nextChunk)) {
+            yield decodeLogData(message.data);
+          }
+        }
+
+        if (closed) {
+          if (signal?.aborted) {
+            return;
+          }
+          if (terminalError != null) {
+            throw terminalError;
+          }
+          for (const message of parser.flush()) {
+            yield decodeLogData(message.data);
+          }
+          return;
+        }
+
+        await new Promise<void>((resolve) => {
+          notifyWaiter = resolve;
+        });
+      }
+    } finally {
+      closed = true;
+      cleanup();
+      closeNative();
+    }
+  })();
 }
 
 function readWithAbort(

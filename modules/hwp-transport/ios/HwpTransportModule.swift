@@ -7,21 +7,28 @@ struct HwpSocketError: Error, LocalizedError {
 }
 
 /**
- * `HwpTransport` — panel HTTP transport with a per-instance TLS relaxation.
+ * `HwpTransport` — panel HTTP/WebSocket/SSE transport with per-connection
+ * `host:port` TLS relaxation.
  *
- * T01 exposes `ping()` plus the trust-policy controls. The URLSession factory
- * and delegate below are the real implementation T05 will use for requests;
- * there is intentionally NO global "allow all certificates" switch.
+ * There is intentionally NO global "allow all certificates" switch.
  */
 public class HwpTransportModule: Module {
+  private struct ActiveEventStream {
+    let session: URLSession
+    let task: URLSessionDataTask
+    let delegate: HwpEventStreamDelegate
+  }
+
   private let sessionFactory = HwpSessionFactory()
   private var sockets: [String: (session: URLSession, task: URLSessionWebSocketTask)] = [:]
   private let socketsLock = NSLock()
+  private var eventStreams: [String: ActiveEventStream] = [:]
+  private let eventStreamsLock = NSLock()
 
   public func definition() -> ModuleDefinition {
     Name("HwpTransport")
 
-    Events("onSocketEvent")
+    Events("onSocketEvent", "onSseEvent")
 
     Constant("platform") {
       "ios"
@@ -38,7 +45,7 @@ public class HwpTransportModule: Module {
     }
 
     AsyncFunction("getAllowedHosts") { () -> [String] in
-      HwpTrustStore.shared.allowedKeys()
+      HwpTrustStore.shared.allowedKeysSnapshot()
     }
 
     /**
@@ -47,11 +54,18 @@ public class HwpTransportModule: Module {
      */
     AsyncFunction("request") { (input: [String: Any]) -> [String: Any] in
       guard let urlString = input["url"] as? String,
-            let url = URL(string: urlString) else {
+            let url = URL(string: urlString),
+            HwpStreamValidation.isValidHttpURL(url) else {
         return Self.failure(code: "network", message: "Invalid request URL")
       }
 
       let timeoutMs = (input["timeoutMs"] as? NSNumber)?.doubleValue ?? 15_000
+      let policy = HwpSessionFactory.resolveTrustPolicy(
+        url: url,
+        allowSelfSigned: input["allowSelfSigned"] as? Bool,
+        fallbackToStore: true
+      )
+
       var request = URLRequest(url: url)
       request.httpMethod = input["method"] as? String ?? "GET"
       request.timeoutInterval = max(timeoutMs, 1) / 1_000
@@ -64,7 +78,7 @@ public class HwpTransportModule: Module {
         request.httpBody = body.data(using: .utf8)
       }
 
-      let session = self.sessionFactory.makeSession()
+      let session = self.sessionFactory.makeSession(policy: policy)
       let semaphore = DispatchSemaphore(value: 0)
       let lock = NSLock()
       var payload: [String: Any] = Self.failure(code: "network", message: "No response")
@@ -122,14 +136,21 @@ public class HwpTransportModule: Module {
     }
 
     /**
-     * WebSocket on the same per-host trust policy. Frames arrive as
-     * `onSocketEvent` events; `closeWebSocket` is idempotent.
+     * WebSocket bound to this connection's own `allowSelfSigned` and `host:port`.
+     * Never consults the shared `HwpTrustStore`.
      */
     AsyncFunction("openWebSocket") { (input: [String: Any]) -> String in
       guard let urlString = input["url"] as? String,
-            let url = URL(string: urlString) else {
+            let url = URL(string: urlString),
+            HwpStreamValidation.isValidWebSocketURL(url) else {
         throw HwpSocketError(message: "Invalid WebSocket URL")
       }
+
+      let policy = HwpSessionFactory.resolveTrustPolicy(
+        url: url,
+        allowSelfSigned: input["allowSelfSigned"] as? Bool,
+        fallbackToStore: false
+      )
 
       var request = URLRequest(url: url)
       if let headers = input["headers"] as? [String: String] {
@@ -138,7 +159,7 @@ public class HwpTransportModule: Module {
         }
       }
 
-      let session = self.sessionFactory.makeSession()
+      let session = self.sessionFactory.makeSession(policy: policy)
       let task = session.webSocketTask(with: request)
       let id = UUID().uuidString
 
@@ -170,6 +191,77 @@ public class HwpTransportModule: Module {
       entry.task.cancel(with: .normalClosure, reason: nil)
       entry.session.invalidateAndCancel()
     }
+
+    /**
+     * Native SSE stream with per-connection headers and `host:port` TLS policy.
+     * Validates HTTP 2xx + `text/event-stream` before streaming chunks as `onSseEvent`.
+     */
+    AsyncFunction("openEventStream") { (input: [String: Any]) -> String in
+      guard let urlString = input["url"] as? String,
+            let url = URL(string: urlString),
+            HwpStreamValidation.isValidHttpURL(url) else {
+        throw HwpSocketError(message: "Invalid event stream URL")
+      }
+
+      let policy = HwpSessionFactory.resolveTrustPolicy(
+        url: url,
+        allowSelfSigned: input["allowSelfSigned"] as? Bool,
+        fallbackToStore: false
+      )
+
+      var request = URLRequest(url: url)
+      request.httpMethod = "GET"
+      request.cachePolicy = .reloadIgnoringLocalCacheData
+      if let headers = input["headers"] as? [String: String] {
+        for (name, value) in headers where name.caseInsensitiveCompare("Accept") != .orderedSame {
+          request.setValue(value, forHTTPHeaderField: name)
+        }
+      }
+      request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+      request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+
+      let id = UUID().uuidString
+      let delegate = HwpEventStreamDelegate(
+        id: id,
+        policy: policy,
+        classifyError: { Self.classify($0) },
+        onEvent: { [weak self] payload in
+          self?.sendEvent("onSseEvent", payload)
+        },
+        onFinished: { [weak self] in
+          if let finished = self?.takeEventStream(id: id) {
+            finished.session.invalidateAndCancel()
+          }
+        }
+      )
+
+      let session = self.sessionFactory.makeEventStreamSession(delegate: delegate)
+      let task = session.dataTask(with: request)
+      let active = ActiveEventStream(session: session, task: task, delegate: delegate)
+
+      self.eventStreamsLock.lock()
+      self.eventStreams[id] = active
+      self.eventStreamsLock.unlock()
+
+      delegate.scheduleConnectTimeout(seconds: 15) {
+        task.cancel()
+      }
+      task.resume()
+      return id
+    }
+
+    AsyncFunction("closeEventStream") { (id: String) in
+      guard let entry = self.takeEventStream(id: id) else {
+        return
+      }
+      entry.delegate.markClosed()
+      entry.task.cancel()
+      entry.session.invalidateAndCancel()
+    }
+
+    OnDestroy {
+      self.cleanupAll()
+    }
   }
 
   private func entry(id: String) -> (session: URLSession, task: URLSessionWebSocketTask)? {
@@ -182,6 +274,35 @@ public class HwpTransportModule: Module {
     socketsLock.lock()
     defer { socketsLock.unlock() }
     return sockets.removeValue(forKey: id)
+  }
+
+  private func takeEventStream(id: String) -> ActiveEventStream? {
+    eventStreamsLock.lock()
+    defer { eventStreamsLock.unlock() }
+    return eventStreams.removeValue(forKey: id)
+  }
+
+  private func cleanupAll() {
+    socketsLock.lock()
+    let activeSockets = sockets
+    sockets.removeAll()
+    socketsLock.unlock()
+
+    for (_, entry) in activeSockets {
+      entry.task.cancel(with: .normalClosure, reason: nil)
+      entry.session.invalidateAndCancel()
+    }
+
+    eventStreamsLock.lock()
+    let activeStreams = eventStreams
+    eventStreams.removeAll()
+    eventStreamsLock.unlock()
+
+    for (_, entry) in activeStreams {
+      entry.delegate.markClosed()
+      entry.task.cancel()
+      entry.session.invalidateAndCancel()
+    }
   }
 
   private func receive(id: String) {
@@ -228,7 +349,7 @@ public class HwpTransportModule: Module {
     ]
   }
 
-  private static func classify(_ error: Error) -> (code: String, message: String) {
+  static func classify(_ error: Error) -> (code: String, message: String) {
     guard let urlError = error as? URLError else {
       return ("network", error.localizedDescription)
     }

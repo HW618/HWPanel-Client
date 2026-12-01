@@ -1,3 +1,5 @@
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
+
 /**
  * Task log polling abstraction (contracts/api/app.md §4). Screens depend on
  * `TaskStream`, never on `setInterval` or the read endpoint directly.
@@ -14,34 +16,66 @@ export interface TaskReadResult {
 export type TaskReader = (taskId: string) => Promise<TaskReadResult>;
 
 export type TaskStreamEvent =
-  { kind: 'log'; lines: string[] } | { kind: 'status'; status: TaskStatus };
+  | { kind: 'log'; lines: string[] }
+  | { kind: 'status'; status: TaskStatus }
+  | { kind: 'error'; error: unknown; retrying: boolean };
 
 export interface TaskStream {
   /** Returns an unsubscribe function; calling it aborts timers immediately. */
   subscribe(taskId: string, onEvent: (event: TaskStreamEvent) => void): () => void;
 }
 
+export const DEFAULT_TASK_POLL_MS = 3000;
+export const DEFAULT_TASK_MAX_RETRIES = 3;
+
 export interface TaskStreamOptions {
   intervalMs?: number;
+  /** Consecutive retryable read failures allowed before pausing auto-polling. */
+  maxRetries?: number;
+  /** Initial absolute line offset already consumed (for resuming without duplicates). */
+  initialOffset?: number;
+  /** Called whenever the absolute read offset advances. */
+  onOffsetChange?: (offset: number) => void;
 }
 
 export function normalizeTaskStatus(raw: string): TaskStatus {
-  const value = raw.toLowerCase();
-  if (value === 'executing' || value === 'running') {
-    return 'running';
+  const value = raw.trim().toLowerCase();
+  if (value === 'success' || value === 'succeeded') {
+    return 'success';
   }
-  return value === 'success' ? 'success' : 'failed';
+  if (value === 'failed' || value === 'fail' || value === 'error') {
+    return 'failed';
+  }
+  return 'running';
+}
+
+export function isRetryableTaskReadError(error: unknown): boolean {
+  if (error instanceof PanelRequestError) {
+    return error.panelError.retryable;
+  }
+  return true;
 }
 
 export function createTaskStream(read: TaskReader, options: TaskStreamOptions = {}): TaskStream {
-  const intervalMs = options.intervalMs ?? 3000;
+  const intervalMs = options.intervalMs ?? DEFAULT_TASK_POLL_MS;
+  const maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_TASK_MAX_RETRIES);
+  const initialOffset = Math.max(0, options.initialOffset ?? 0);
 
   return {
     subscribe(taskId, onEvent) {
       let stopped = false;
       let timer: ReturnType<typeof setTimeout> | null = null;
-      let seenLines = 0;
-      let first = true;
+      let seenLines = initialOffset;
+      let hasRead = initialOffset > 0;
+      let consecutiveErrors = 0;
+
+      const scheduleNext = () => {
+        if (!stopped) {
+          timer = setTimeout(() => {
+            void pump();
+          }, intervalMs);
+        }
+      };
 
       const pump = async () => {
         if (stopped) {
@@ -53,15 +87,22 @@ export function createTaskStream(read: TaskReader, options: TaskStreamOptions = 
             return;
           }
 
+          consecutiveErrors = 0;
+
+          const totalLines = Math.max(result.totalLines, result.lines.length);
           let fresh: string[] = [];
-          if (first) {
+          if (!hasRead) {
             fresh = result.lines;
-            first = false;
-          } else if (result.totalLines > seenLines) {
-            const newCount = result.totalLines - seenLines;
+            hasRead = true;
+          } else if (totalLines > seenLines) {
+            const newCount = totalLines - seenLines;
             fresh = result.lines.slice(Math.max(0, result.lines.length - newCount));
           }
-          seenLines = result.totalLines;
+
+          if (totalLines > seenLines) {
+            seenLines = totalLines;
+            options.onOffsetChange?.(seenLines);
+          }
 
           if (fresh.length > 0) {
             onEvent({ kind: 'log', lines: fresh });
@@ -71,16 +112,19 @@ export function createTaskStream(read: TaskReader, options: TaskStreamOptions = 
           if (status !== 'running') {
             return;
           }
-        } catch {
-          // Network hiccups keep the task page alive; the UI shows the error
-          // state only if the task remains unreachable after a retry.
+        } catch (error) {
+          if (stopped) {
+            return;
+          }
+          consecutiveErrors += 1;
+          const retrying = isRetryableTaskReadError(error) && consecutiveErrors <= maxRetries;
+          onEvent({ error, kind: 'error', retrying });
+          if (!retrying) {
+            return;
+          }
         }
 
-        if (!stopped) {
-          timer = setTimeout(() => {
-            void pump();
-          }, intervalMs);
-        }
+        scheduleNext();
       };
 
       void pump();

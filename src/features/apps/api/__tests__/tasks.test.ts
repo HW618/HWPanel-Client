@@ -1,4 +1,6 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
+import { createPanelError } from '@/core/errors/catalogue';
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import { createSessionTaskReader, readTaskLog } from '../tasks';
 
@@ -37,6 +39,14 @@ describe('task log API', () => {
       taskStatus: '',
       totalLines: 0,
     });
+  });
+
+  it('throws PanelRequestError when the transport request fails', async () => {
+    const panelError = createPanelError({ kind: 'network' });
+    const session = sessionMock(() => ({ error: panelError, ok: false }));
+
+    await expect(readTaskLog(session, 'task-err')).rejects.toThrow(PanelRequestError);
+    await expect(readTaskLog(session, 'task-err')).rejects.toMatchObject({ panelError });
   });
 
   it('binds the session into a TaskReader', async () => {
