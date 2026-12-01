@@ -55,10 +55,10 @@ describe('check-scope', () => {
   });
 
   it('rejects pages owned by an unpublished roadmap slice', () => {
-    write('app/toolbox/index.tsx', 'export default function Page() { return null; }\n');
+    write('app/toolbox/ssh.tsx', 'export default function Page() { return null; }\n');
     const result = run(['--root', tmp]);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('route belongs to unpublished slice R6');
+    expect(result.stderr).toContain('route belongs to unpublished slice R7');
   });
 
   it('rejects excluded identifiers', () => {

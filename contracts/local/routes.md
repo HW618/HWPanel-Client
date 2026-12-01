@@ -11,6 +11,7 @@
 - 2026-12-01 / R3 / 追加 `R3`：`/(tabs)/website/[siteId]/domains`、`/(tabs)/website/certificates/[certId]`
 - 2026-12-01 / R4 / 追加 `R4`：`/(tabs)/logs`、`/(tabs)/website/[siteId]/logs`；日志可作为可选 Tab / 快捷卡
 - 2026-12-01 / R5 / 追加 `R5`：任务创建、调度、内容编辑、单次报告；调度/内容/报告均从 08b 进入
+- 2026-12-02 / R6 / 追加 `R6`：工具箱扫描、清理确认、清理结果；入口在 R10 功能目录
 
 ## 1. 表
 
@@ -42,6 +43,9 @@
 | 17 | `/(tabs)/tasks/[taskId]/schedule` | `/tabs/tasks/:taskId/schedule` | 无 | 08a/08b「编辑调度」（R5） |
 | 18 | `/(tabs)/tasks/[taskId]/edit` | `/tabs/tasks/:taskId/edit` | 无 | 08b「编辑内容」（R5；仅 curl/website） |
 | 19 | `/(tabs)/tasks/[taskId]/records/[recordId]` | `/tabs/tasks/:taskId/records/:recordId` | 无 | 08a 失败横幅 / 08b 执行记录 / 概览告警（R5） |
+| 20 | `/toolbox` | `/toolbox` | 无 | 功能目录 `/features` 的工具箱入口（R6；R10 补入口） |
+| 21 | `/toolbox/clean/preview` | — | 无 | 20 底部「预览清理」（R6） |
+| 22 | `/toolbox/clean/result` | — | 无 | 21 确认清理成功后进入（R6） |
 
 ## 2. 导航实现
 
