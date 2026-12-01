@@ -57,19 +57,29 @@ export function statusClassOf(code: number): StatusClass | null {
   }
 }
 
-const STATUS_TOKEN_RE = /\b([1-5]\d{2})\b/;
+const QUOTED_REQUEST_STATUS_RE = /"\s+([1-5]\d{2})\s/;
+const STATUS_TOKEN_RE = /\b([1-5]\d{2})\b/g;
 
 /**
- * First HTTP status token on an access-log line. Access logs are the only
- * source that uses the status filter; error logs call the filter without it.
+ * HTTP status on an access-log line. Prefer the status that follows the
+ * quoted request line: an access log starts with an IP such as `192.168.1.1`,
+ * whose first three digits would otherwise be mistaken for a status code.
  */
 export function statusCodeOf(line: string): number | null {
-  const match = STATUS_TOKEN_RE.exec(line);
-  if (!match) {
-    return null;
+  const quoted = QUOTED_REQUEST_STATUS_RE.exec(line);
+  if (quoted != null) {
+    return Number(quoted[1]);
   }
-  const code = Number(match[1]);
-  return statusClassOf(code) == null ? null : code;
+  STATUS_TOKEN_RE.lastIndex = 0;
+  let match = STATUS_TOKEN_RE.exec(line);
+  while (match != null) {
+    const code = Number(match[1]);
+    if (statusClassOf(code) != null) {
+      return code;
+    }
+    match = STATUS_TOKEN_RE.exec(line);
+  }
+  return null;
 }
 
 /**

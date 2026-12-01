@@ -420,6 +420,19 @@ export function WebsiteDetailScreen() {
               />
             </View>
 
+            <Button
+              fullWidth
+              label={t('logs.entry')}
+              onPress={() =>
+                router.push({
+                  params: { serverId, siteId: String(siteId) },
+                  pathname: '/(tabs)/website/[siteId]/logs',
+                })
+              }
+              testID="website-site-logs"
+              variant="secondary"
+            />
+
             {type === 'proxy' ? (
               <Card testID="website-proxy-rules">
                 <View style={{ gap: theme.spacing['2'] }}>

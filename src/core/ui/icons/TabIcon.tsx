@@ -6,6 +6,7 @@ export const TAB_ICON_NAMES = [
   'apps',
   'tasks',
   'website',
+  'logs',
   'settings',
 ] as const;
 
@@ -71,6 +72,13 @@ export function TabIcon({ name, size, color }: TabIconProps) {
             d="M3.6 12h16.8M12 3.6c2.3 2.4 3.5 5.2 3.5 8.4s-1.2 6-3.5 8.4c-2.3-2.4-3.5-5.2-3.5-8.4s1.2-6 3.5-8.4Z"
             {...strokeProps}
           />
+        </>
+      ) : null}
+
+      {name === 'logs' ? (
+        <>
+          <Rect x={4} y={4} width={16} height={16} rx={2.4} {...strokeProps} />
+          <Path d="M7.4 9h9.2M7.4 12h9.2M7.4 15h5.6" {...strokeProps} />
         </>
       ) : null}
 

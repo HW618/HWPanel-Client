@@ -1,7 +1,7 @@
 import type { TabIconName } from '@/core/ui/icons/TabIcon';
 
 export type FixedFeaturePageId = 'overview' | 'settings';
-export type OptionalFeaturePageId = 'containers' | 'apps' | 'tasks' | 'website';
+export type OptionalFeaturePageId = 'containers' | 'apps' | 'tasks' | 'website' | 'logs';
 export type FeaturePageId = FixedFeaturePageId | OptionalFeaturePageId;
 
 export interface FeaturePageDefinition {
@@ -14,6 +14,7 @@ export interface FeaturePageDefinition {
     | 'tabs.apps'
     | 'tabs.tasks'
     | 'tabs.website'
+    | 'tabs.logs'
     | 'tabs.settings';
   descriptionKey:
     | 'settings.navigation.pages.overview'
@@ -21,6 +22,7 @@ export interface FeaturePageDefinition {
     | 'settings.navigation.pages.apps'
     | 'settings.navigation.pages.tasks'
     | 'settings.navigation.pages.website'
+    | 'settings.navigation.pages.logs'
     | 'settings.navigation.pages.settings';
   icon: TabIconName;
   fixed: boolean;
@@ -72,6 +74,15 @@ export const FEATURE_PAGES: readonly FeaturePageDefinition[] = [
     labelKey: 'tabs.website',
     rootPath: '/(tabs)/website',
     routeName: 'website',
+  },
+  {
+    descriptionKey: 'settings.navigation.pages.logs',
+    fixed: false,
+    icon: 'logs',
+    id: 'logs',
+    labelKey: 'tabs.logs',
+    rootPath: '/(tabs)/logs',
+    routeName: 'logs',
   },
   {
     descriptionKey: 'settings.navigation.pages.settings',

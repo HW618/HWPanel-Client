@@ -9,6 +9,7 @@
 - 2026-12-01 / R1 / 增加二期切片灰度：`sliceRoutes` + `publishedSlices`，未发布切片路由仍视为表外
 - 2026-12-01 / R2 / `publishedSlices: ["R2"]`，放行 `/(tabs)/website/new` 与 `/(tabs)/website/[siteId]/rules/[ruleIndex]`
 - 2026-12-01 / R3 / 追加 `R3`：`/(tabs)/website/[siteId]/domains`、`/(tabs)/website/certificates/[certId]`
+- 2026-12-01 / R4 / 追加 `R4`：`/(tabs)/logs`、`/(tabs)/website/[siteId]/logs`；日志可作为可选 Tab / 快捷卡
 
 ## 1. 表
 
@@ -34,11 +35,13 @@
 | 11 | `/(tabs)/settings/nav` | `/tabs/settings/nav` | 无 | 10 的「底部导航」 |
 | 12 | `/(tabs)/settings/overview` | `/tabs/settings/overview` | 无 | 10 的概览默认视图 / 展示内容 |
 | 13 | `/(tabs)/settings/quick-entries` | `/tabs/settings/quick-entries` | 无 | 10 的「快速入口」 |
+| 14 | `/(tabs)/logs` | `/tabs/logs` | 可配置 | 功能页 / 概览快捷入口 / 站点日志返回（R4） |
+| 15 | `/(tabs)/website/[siteId]/logs` | `/tabs/website/:siteId/logs` | 无 | 09b 站点详情的「站点日志」（R4） |
 
 ## 2. 导航实现
 
 - 每个 Tab 是独立 `Stack`（`app/(tabs)/<tab>/_layout.tsx`），Tab 内页面 push 到自己的栈，返回不会跨 Tab。
-- 底栏用自定义 `TabBar`：`概览` 与 `设置` 固定显示，容器/应用/任务/网站可选，功能页最多 3 个；当前路由不在可见 Tab 根页时隐藏。
+- 底栏用自定义 `TabBar`：`概览` 与 `设置` 固定显示，容器/应用/任务/网站/日志可选，功能页最多 3 个；当前路由不在可见 Tab 根页时隐藏。
 - 参数类型用 `expo-router` 的 typed routes；`[tab]` 只允许 `cpu|memory|disk|network|processes`，`[kind]` 只允许 `container|compose`。
 
 ## 3. 弹层（不算路由）

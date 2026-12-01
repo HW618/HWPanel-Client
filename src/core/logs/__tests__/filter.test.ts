@@ -45,6 +45,17 @@ describe('statusCodeOf', () => {
     expect(statusCodeOf('timeout after 30s')).toBeNull();
   });
 
+  it('does not read the leading client IP as the status', () => {
+    const line =
+      '192.168.139.3 - - [01/Dec/2026:23:02:08 +0800] "GET / HTTP/1.1" 502 707 "-" "curl/8.7.1"';
+    expect(statusCodeOf(line)).toBe(502);
+    expect(
+      statusCodeOf(
+        '10.0.0.1 - - [01/Dec/2026:23:02:08 +0800] "GET / HTTP/1.1" 200 707 "-" "curl/8.7.1"',
+      ),
+    ).toBe(200);
+  });
+
   it('maps classes at the boundaries', () => {
     expect(statusClassOf(200)).toBe('2xx');
     expect(statusClassOf(399)).toBe('3xx');
