@@ -38,6 +38,11 @@
 | `Toast`（`HwToast`） | `Toast` | `bg.surface`、`border.hairline`、`text.primary`、`status.*`、`radius.md`、`zIndex.toast` | 顶部浮层，`visible=false` 不渲染 |
 | `BottomSheet`（`HwBottomSheet`） | `BottomSheet` | `bg.surface`、`bg.overlay`、`border.control`、`radius.xl`、`zIndex.sheet` | 点遮罩关闭；底部安全区 |
 | `DangerConfirmDialog`（`HwConfirmDialog`） | `DangerConfirmDialog`、`WarningConfirmDialog`、`CenterDialog` | `bg.surface`、`bg.overlay`、`status.danger/warning`、`radius.xl`、`zIndex.dialog`、`elevation.floating` | 复选框默认不勾选；点遮罩不关闭；确认中 Loading 且取消禁用 |
+| `Banner`（`HwBanner`） | `InlineResultBanner`、`InfoNoticeBanner`、`ReadOnlyNoticeStrip`、`SecurityFootnote` | `brand.soft/onSoft`、`status.success/warning/dangerBg` 与对应 `*Text`、`radius.sm`、`typography.caption/bodyMedium` | `tone = info/success/warning/danger`；标题、正文、可选动作；`info` 使用品牌 soft 通知对 |
+| `Timeline` | 证书签发状态机、任务执行时间线 | `status.success/danger`、`brand.primary/soft`、`border.hairline/control`、`bg.surface`、`radius.pill` | 状态 `done/active/error/pending`；pending 文案降级为 muted |
+| `FormField` | 表单字段容器、内联错误 | `text.secondary/muted`、`status.dangerText`、`spacing['2']` | label + required 标记 + hint/error；error 优先于 hint |
+| `SelectField` | 表单下拉、协议/证书/周期选择 | 与 `TextField` 相同的 surface/hairline/danger 绑定 + `BottomSheet` | 受控组件；禁用项不可选；选项由调用方传入 |
+| `FeatureRow` / `FeatureTile` | 全部功能目录、快捷卡 | `bg.surfaceSoft`、`brand.soft`、`text.primary/secondary/muted`、`radius.sm`、`StatusChip` | 只接收展示数据与 `onPress`，不读 store、不路由 |
 
 ## 共享工具
 
@@ -46,6 +51,11 @@
 | `tone.ts` | `Tone`/`LoadTone` → 语义色；RingGauge/MiniProgressBar 阈值（70/90） |
 | `style.ts` | `shadowStyle()` 把令牌阴影转成 RN 属性；`textStyle()` 展开字阶 |
 | `icons/SearchIcon`、`icons/AlertIcon` | 基于 `react-native-svg`，颜色/线宽来自令牌 |
+| `src/core/logs/filter.ts` | 日志分行、Tail 窗口、关键词/状态码过滤、向上加载合并（纯函数） |
+| `src/core/format/bytes.ts` | 清理大小 GB/MB 展示、预计/实际释放对照（纯函数） |
+| `src/core/cron/next-runs.ts` | `/cronjobs/next` 时间展示与截取，不计算 cron（纯函数） |
+| `src/core/errors/permission.ts` | 「无权限 / 不支持」分类与文案键，供传输层接包络 |
+| `src/features/ai/components/ChatBubble.tsx` | AI 问答气泡：工具调用、来源脚注、截断标记、时间 |
 
 ## 约束
 

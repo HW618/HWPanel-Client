@@ -60,6 +60,14 @@ const zhCN = {
       apiDisabled: '面板未启用 API 接口',
       apiKeyInvalid: 'API-Key 无效',
     },
+    permission: {
+      title: '没有读取该资源的权限',
+      message: '当前凭据缺少该操作所需权限，请前往 1Panel Web 端确认账号角色。',
+    },
+    unsupported: {
+      title: '当前面板版本不支持该功能',
+      message: '请升级面板或查看支持版本后再试。',
+    },
   },
   servers: {
     title: '全部面板',
