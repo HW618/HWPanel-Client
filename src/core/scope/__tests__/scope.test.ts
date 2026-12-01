@@ -88,7 +88,7 @@ describe('scope policy', () => {
   });
 
   it('keeps unpublished slice routes out of the whitelist', () => {
-    // R2–R7 are published; every later roadmap route must stay blocked.
+    // R2–R8 are published; every later roadmap route must stay blocked.
     expect(isAllowedRoute('/(tabs)/website/new')).toBe(true);
     expect(isAllowedRoute('/(tabs)/website/[siteId]/domains')).toBe(true);
     expect(isAllowedRoute('/(tabs)/website/certificates/[certId]')).toBe(true);
@@ -102,7 +102,10 @@ describe('scope policy', () => {
     expect(isAllowedRoute('/toolbox/clean/preview')).toBe(true);
     expect(isAllowedRoute('/toolbox/clean/result')).toBe(true);
     expect(isAllowedRoute('/toolbox/ssh')).toBe(true);
-    expect(isAllowedRoute('/ai')).toBe(false);
+    expect(isAllowedRoute('/ai')).toBe(true);
+    expect(isAllowedRoute('/ai/settings')).toBe(true);
+    expect(isAllowedRoute('/ai/audit')).toBe(true);
+    expect(isAllowedRoute('/ai/write/[actionId]')).toBe(false);
     expect(isAllowedRoute('/features')).toBe(false);
     expect(isPublishedSlice('R2')).toBe(true);
     expect(isPublishedSlice('R3')).toBe(true);
@@ -110,7 +113,8 @@ describe('scope policy', () => {
     expect(isPublishedSlice('R5')).toBe(true);
     expect(isPublishedSlice('R6')).toBe(true);
     expect(isPublishedSlice('R7')).toBe(true);
-    expect(isPublishedSlice('R8')).toBe(false);
+    expect(isPublishedSlice('R8')).toBe(true);
+    expect(isPublishedSlice('R9')).toBe(false);
   });
 
   it('merges only published slice routes', () => {
