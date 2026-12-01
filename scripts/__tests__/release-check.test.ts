@@ -29,6 +29,22 @@ function run(root: string) {
   });
 }
 
+function git(root: string, args: string[]) {
+  const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  }
+  return result;
+}
+
+function initGitFixture(root: string) {
+  git(root, ['init', '-q']);
+  write('.gitignore', '/ios\n/android\n*.keystore\n*.jks\n*.mobileprovision\n*.p12\n*.p8\n');
+  write('app/index.tsx', 'export default function Page() { return null; }\n');
+  write('src/core/i18n/locales/zh-CN.ts', "export default { app: { name: 'HWPanel' } };\n");
+  git(root, ['add', '.gitignore', 'app/index.tsx', 'src/core/i18n/locales/zh-CN.ts']);
+}
+
 describe('release-check static scan', () => {
   it('passes on the repository', () => {
     const result = spawnSync(process.execPath, [script, '--static-only'], { encoding: 'utf8' });
@@ -50,6 +66,54 @@ describe('release-check static scan', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('upload.keystore');
     expect(result.stderr).toContain('release.p12');
+  });
+
+  it('does not false-positive on untracked local native prebuild artifacts', () => {
+    initGitFixture(tmp);
+    write('android/app/debug.keystore', 'debug-keystore');
+    write('android/app/build/outputs/apk/debug/app-debug.apk', 'apk');
+    write('ios/Pods/Target Support Files/Pods.xcconfig', 'CONFIG=1\n');
+    write('ios/HWPanel/Info.plist', '<plist />\n');
+
+    const result = run(tmp);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('rejects tracked native iOS and Android signing artifacts', () => {
+    initGitFixture(tmp);
+    write('android/app/release.keystore', 'binary');
+    write('android/app/upload.jks', 'binary');
+    write('ios/HWPanel/release.mobileprovision', 'binary');
+    write('ios/certs/distribution.p12', 'binary');
+    write('ios/certs/AuthKey.p8', 'binary');
+    git(tmp, [
+      'add',
+      '-f',
+      'android/app/release.keystore',
+      'android/app/upload.jks',
+      'ios/HWPanel/release.mobileprovision',
+      'ios/certs/distribution.p12',
+      'ios/certs/AuthKey.p8',
+    ]);
+
+    const result = run(tmp);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('android/app/release.keystore');
+    expect(result.stderr).toContain('android/app/upload.jks');
+    expect(result.stderr).toContain('ios/HWPanel/release.mobileprovision');
+    expect(result.stderr).toContain('ios/certs/distribution.p12');
+    expect(result.stderr).toContain('ios/certs/AuthKey.p8');
+  });
+
+  it('rejects signing artifacts placed inside local Expo native modules', () => {
+    write('modules/hwp-transport/ios/leaked.p12', 'binary');
+    write('modules/hwp-transport/android/upload.keystore', 'binary');
+
+    const result = run(tmp);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('modules/hwp-transport/ios/leaked.p12');
+    expect(result.stderr).toContain('modules/hwp-transport/android/upload.keystore');
   });
 
   it('rejects hard-coded credential literals', () => {
