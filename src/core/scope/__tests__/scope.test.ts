@@ -4,14 +4,19 @@ import { join } from 'node:path';
 
 import {
   ALLOWED_ROUTES,
+  allowedRoutesFor,
   collectRouteLiterals,
   findCopyViolations,
   findIdentifierViolations,
   findRouteViolations,
+  isAllowedRoute,
   isForbiddenRoute,
+  isPublishedSlice,
   isRouteFile,
   routeFromFile,
+  sliceOfRoute,
   type SourceFile,
+  type SlicedRoutePolicy,
 } from '../policy';
 
 const ROOT = process.cwd();
@@ -80,6 +85,33 @@ describe('scope policy', () => {
       .sort();
 
     expect(routes).toEqual([...ALLOWED_ROUTES].sort());
+  });
+
+  it('keeps unpublished slice routes out of the whitelist', () => {
+    // R1 publishes no page: every roadmap-only route must stay blocked.
+    expect(isAllowedRoute('/(tabs)/website/new')).toBe(false);
+    expect(isAllowedRoute('/(tabs)/logs')).toBe(false);
+    expect(isAllowedRoute('/ai')).toBe(false);
+    expect(isPublishedSlice('R2')).toBe(false);
+  });
+
+  it('merges only published slice routes', () => {
+    const policy: SlicedRoutePolicy = {
+      allowedRoutes: ['/base'],
+      forbiddenIdentifiers: [],
+      forbiddenRoutePatterns: [],
+      forbiddenUiCopy: [],
+      publishedSlices: ['R2'],
+      sliceRoutes: {
+        R2: ['/r2-page'],
+        R3: ['/r3-page'],
+      },
+    };
+
+    expect(allowedRoutesFor(policy)).toEqual(['/base', '/r2-page']);
+    expect(sliceOfRoute('/r2-page', policy)).toBe('R2');
+    expect(isPublishedSlice('R2', policy)).toBe(true);
+    expect(isPublishedSlice('R3', policy)).toBe(false);
   });
 
   it('navigates only to whitelisted routes', () => {

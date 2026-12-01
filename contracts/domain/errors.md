@@ -3,12 +3,14 @@
 ## 变更
 
 - 2026-11-27 / T05 起 / 初版
+- 2026-12-01 / R1 / 增加 `permission` 与 `unsupported` 分类；403 不再误报为会话过期
 
 ## 1. 形状
 
 ```ts
 export type PanelErrorKind =
   | 'network' | 'timeout' | 'tls' | 'entrance' | 'auth'
+  | 'permission' | 'unsupported'
   | 'captcha' | 'mfa' | 'forbidden-ip' | 'clock-skew'
   | 'version' | 'business' | 'unknown';
 
@@ -38,13 +40,14 @@ export interface PanelError {
 | 需要图形验证码 | `captcha` | —（弹窗） | 输入验证码 |
 | 需要 MFA | `mfa` | —（弹窗） | 输入 6 位动态码 |
 | 会话 401 | `auth` | 登录会话已过期，请重新验证 | 重新登录 |
+| 权限不足（包络 `code: 403` 或权限文案） | `permission` | 没有读取/操作该资源的权限 | 查看授权说明；**不**引导重新登录 |
+| 端点/版本不支持 | `unsupported` | 当前面板版本不支持该功能 | 查看支持版本 |
 | 5xx | `business` | 面板服务异常（附带上游 message） | 重试 |
 | 版本不兼容 | `version` | 当前面板版本未经验证，部分功能可能不可用 | 继续 / 帮助 |
 
 上游 `message` 一律**追加**在我们自己的中文文案之后，不直接顶替。
 
 ## 3. 展示规则
-
 1. `captcha` / `mfa` 不走错误页，走弹窗。
 2. 其余 kind 按 design-spec §4 的 Error 态渲染（图标 + 原因 + 动作按钮）。
 3. 列表页的单条失败（例如某容器已被外部删除）不得整页报错，用行内提示。

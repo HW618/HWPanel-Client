@@ -5,6 +5,8 @@ export type PanelErrorKind =
   | 'tls'
   | 'entrance'
   | 'auth'
+  | 'permission'
+  | 'unsupported'
   | 'captcha'
   | 'mfa'
   | 'forbidden-ip'

@@ -21,6 +21,26 @@
     "/(tabs)/settings/overview",
     "/(tabs)/settings/quick-entries"
   ],
+  "sliceRoutes": {
+    "R2": ["/(tabs)/website/new", "/(tabs)/website/[siteId]/rules/[ruleIndex]"],
+    "R3": [
+      "/(tabs)/website/[siteId]/domains",
+      "/(tabs)/website/certificates/[certId]"
+    ],
+    "R4": ["/(tabs)/logs", "/(tabs)/website/[siteId]/logs"],
+    "R5": [
+      "/(tabs)/tasks/new",
+      "/(tabs)/tasks/[taskId]/edit",
+      "/(tabs)/tasks/[taskId]/schedule",
+      "/(tabs)/tasks/[taskId]/records/[recordId]"
+    ],
+    "R6": ["/toolbox", "/toolbox/clean/preview", "/toolbox/clean/result"],
+    "R7": ["/toolbox/ssh"],
+    "R8": ["/ai", "/ai/settings", "/ai/audit"],
+    "R9": ["/ai/write/[actionId]"],
+    "R10": ["/features"]
+  },
+  "publishedSlices": [],
   "forbiddenRoutePatterns": [
     "^/terminal(?:$|/)",
     "^/files(?:$|/)",

@@ -6,6 +6,7 @@
 
 - 2026-11-27 / T01 / 初版；修正 07 子页缺导航边、08/09 别名不一致
 - 2026-12-01 / T12 / “更多”拆为“设置”和独立“网站”，新增导航、概览与快捷入口设置
+- 2026-12-01 / R1 / 增加二期切片灰度：`sliceRoutes` + `publishedSlices`，未发布切片路由仍视为表外
 
 ## 1. 表
 
@@ -60,3 +61,25 @@
 - 无 `/terminal`、`/files`、`/ai`、`/websites/new`、`/websites/:id/edit`、`/containers/new`、`/compose/new`、`/tasks/new`。
 - 路由白名单由 `src/core/scope` 与 `scripts/check-scope.mjs` 守护：扫描 `app/**` 实际路由文件与
   `router.push/replace` / `pathname:` 的静态字符串，出现表外路径即失败。
+
+## 5. 二期切片灰度（R1 起）
+
+二期路由在实现对应切片前**不进入白名单**。`src/core/scope/policy.json` 用两张表表达：
+
+```json
+{
+  "allowedRoutes": ["…一期基线…"],
+  "sliceRoutes": {
+    "R2": ["/(tabs)/website/new", "…"],
+    "R3": ["…"]
+  },
+  "publishedSlices": []
+}
+```
+
+- `sliceRoutes` 只是候选：只有切片 id 出现在 `publishedSlices` 时，其路由才合并进有效白名单。
+- 有效白名单 = `allowedRoutes` + 已发布切片的 `sliceRoutes`。
+- 未发布切片的路由、路由文件或 `router.push` 目标都会让 `scope:check` 失败，提示
+  `route belongs to unpublished slice Rxx`，确保一个 PR 不会顺带放开其他里程碑。
+- 切片 PR 必须同时：更新 `contracts/**`、把切片加入 `publishedSlices`、补路由与范围回归测试；
+  PR 描述写明「本切片允许、其他里程碑仍禁止」。

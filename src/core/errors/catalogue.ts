@@ -2,6 +2,8 @@ import type { PanelEnvelope } from '@/contracts/envelope';
 import type { PanelError, PanelErrorKind } from '@/contracts/errors';
 import { i18n } from '@/core/i18n';
 
+import { accessKindOf } from './permission';
+
 /**
  * Single place where transport/native failures become user-facing copy.
  * `contracts/domain/errors.md` requires our own Chinese copy first and the
@@ -16,6 +18,8 @@ type ErrorCopyKey =
   | 'entrance'
   | 'auth'
   | 'authSessionExpired'
+  | 'permission'
+  | 'unsupported'
   | 'captcha'
   | 'mfa'
   | 'forbiddenIp'
@@ -32,6 +36,8 @@ const DEFAULT_COPY: Record<PanelErrorKind, ErrorCopyKey> = {
   tls: 'tls',
   entrance: 'entrance',
   auth: 'auth',
+  permission: 'permission',
+  unsupported: 'unsupported',
   captcha: 'captcha',
   mfa: 'mfa',
   'forbidden-ip': 'forbiddenIp',
@@ -41,12 +47,34 @@ const DEFAULT_COPY: Record<PanelErrorKind, ErrorCopyKey> = {
   unknown: 'unknown',
 };
 
+const COPY_KEY = {
+  network: 'errors.network',
+  timeout: 'errors.timeout',
+  tls: 'errors.tls',
+  entrance: 'errors.entrance',
+  auth: 'errors.auth',
+  authSessionExpired: 'errors.authSessionExpired',
+  permission: 'errors.permission.message',
+  unsupported: 'errors.unsupported.message',
+  captcha: 'errors.captcha',
+  mfa: 'errors.mfa',
+  forbiddenIp: 'errors.forbiddenIp',
+  clockSkew: 'errors.clockSkew',
+  version: 'errors.version',
+  business: 'errors.business',
+  unknown: 'errors.unknown',
+  'panel.apiDisabled': 'errors.panel.apiDisabled',
+  'panel.apiKeyInvalid': 'errors.panel.apiKeyInvalid',
+} as const;
+
 const RETRYABLE: Record<PanelErrorKind, boolean> = {
   network: true,
   timeout: true,
   tls: true,
   entrance: false,
   auth: false,
+  permission: false,
+  unsupported: false,
   captcha: true,
   mfa: true,
   'forbidden-ip': false,
@@ -110,6 +138,10 @@ interface AuthClassification {
 }
 
 function classifyAuthDetail(message: string): AuthClassification {
+  const access = accessKindOf({ message });
+  if (access != null) {
+    return { kind: access };
+  }
   if (/api access disabled/i.test(message)) {
     return { copyKey: 'panel.apiDisabled', kind: 'auth' };
   }
@@ -152,6 +184,21 @@ export function errorFromEnvelope(envelope: PanelEnvelope<unknown>, status: numb
     });
   }
 
+  // Permission / unsupported must not be reported as an expired session
+  // (contracts/domain/errors.md §2, roadmap R1).
+  const access = accessKindOf({
+    code: envelope.code,
+    message: envelope.message,
+    status,
+  });
+  if (access != null) {
+    return createPanelError({
+      kind: access,
+      status,
+      upstreamMessage: envelope.message,
+    });
+  }
+
   if (envelope.code === 401 || envelope.code === 403) {
     const detail = classifyAuthDetail(envelope.message);
     return createPanelError({
@@ -176,7 +223,7 @@ export function nativeFailure(code: string | undefined, upstreamMessage?: string
 }
 
 function copy(key: ErrorCopyKey): string {
-  return i18n.t(`errors.${key}`);
+  return i18n.t(COPY_KEY[key]);
 }
 
 function copyKeyForPanelCode(panelCode: string): ErrorCopyKey {

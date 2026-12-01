@@ -21,10 +21,33 @@ const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, '..');
 
 const POLICY_PATH = path.join(SCRIPT_DIR, '..', 'src', 'core', 'scope', 'policy.json');
 const policy = JSON.parse(fs.readFileSync(POLICY_PATH, 'utf8'));
-const allowedRoutes = new Set(policy.allowedRoutes);
+const publishedSlices = new Set(policy.publishedSlices ?? []);
+const sliceRoutes = Object.entries(policy.sliceRoutes ?? {}).filter(([slice]) =>
+  publishedSlices.has(slice),
+);
+const allowedRoutes = new Set([
+  ...policy.allowedRoutes,
+  ...sliceRoutes.flatMap(([, routes]) => routes),
+]);
 const forbiddenRoutePatterns = policy.forbiddenRoutePatterns.map((pattern) => new RegExp(pattern));
 const forbiddenCopy = policy.forbiddenUiCopy;
 const forbiddenIdentifiers = policy.forbiddenIdentifiers;
+
+function sliceOfRoute(route) {
+  for (const [slice, routes] of Object.entries(policy.sliceRoutes ?? {})) {
+    if (routes.includes(route)) {
+      return slice;
+    }
+  }
+  return null;
+}
+
+function outsideWhitelist(route) {
+  const slice = sliceOfRoute(route);
+  return slice == null
+    ? `route outside whitelist ${route}`
+    : `route belongs to unpublished slice ${slice}: ${route}`;
+}
 
 const PATHNAME_RE = /pathname:\s*['"]([^'"]+)['"]/g;
 const ROUTER_CALL_RE = /router\.(?:push|replace|navigate)\(\s*['"]([^'"]+)['"]/g;
@@ -75,7 +98,7 @@ export function checkScope(root = DEFAULT_ROOT) {
   for (const file of routeFiles) {
     const route = routeFromFile(file, appDir);
     if (!allowedRoutes.has(route)) {
-      violations.push(`${path.relative(root, file)}: route outside whitelist ${route}`);
+      violations.push(`${path.relative(root, file)}: ${outsideWhitelist(route)}`);
     }
   }
 
@@ -94,10 +117,13 @@ export function checkScope(root = DEFAULT_ROOT) {
     const relative = path.relative(root, file);
     const content = read(file);
     for (const route of routeLiterals(content)) {
+      if (allowedRoutes.has(route)) {
+        continue;
+      }
       if (forbiddenRoutePatterns.some((pattern) => pattern.test(route))) {
         violations.push(`${relative}: forbidden route ${route}`);
-      } else if (!allowedRoutes.has(route)) {
-        violations.push(`${relative}: route outside whitelist ${route}`);
+      } else {
+        violations.push(`${relative}: ${outsideWhitelist(route)}`);
       }
     }
     for (const identifier of forbiddenIdentifiers) {
