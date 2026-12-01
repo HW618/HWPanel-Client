@@ -1,83 +1,213 @@
 package expo.modules.hwptransport
 
+import java.net.Socket
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 import okhttp3.OkHttpClient
 
 /**
  * One strict client for normal endpoints, plus lazily built relaxed clients
- * cached per opted-in `host:port`.
+ * scoped strictly to a single `host:port`.
  *
- * A relaxed client's `HostnameVerifier` re-checks `HwpTrustStore` on every
- * handshake, so turning `allowSelfSigned` off immediately revokes trust even
- * for an already-cached client.
+ * Explicit per-connection callers (`clientFor(host, port, allowSelfSigned)`)
+ * NEVER consult or mutate `HwpTrustStore`, so concurrent connections targeting
+ * the same `host:port` with different TLS settings cannot cross-talk.
+ *
+ * The 2-arg `clientFor(host, port)` overload exists only for legacy HTTP
+ * callers that omit `allowSelfSigned` and rely on `setAllowSelfSigned()`.
  */
 object HwpClientFactory {
   private const val CONNECT_TIMEOUT_MS = 15_000L
 
   private val strictClient: OkHttpClient by lazy {
     OkHttpClient.Builder()
-      .connectTimeout(CONNECT_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+      .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
       .build()
   }
 
-  private val relaxedClients = ConcurrentHashMap<String, OkHttpClient>()
+  /** Clients bound to an explicit per-connection `allowSelfSigned = true` for one `host:port`. */
+  private val scopedRelaxedClients = ConcurrentHashMap<String, OkHttpClient>()
 
+  /** Legacy clients whose relaxation is gated dynamically by `HwpTrustStore`. */
+  private val storeRelaxedClients = ConcurrentHashMap<String, OkHttpClient>()
+
+  /**
+   * Returns a client strictly bound to this connection's `allowSelfSigned` flag.
+   * Never reads `HwpTrustStore`.
+   */
+  fun clientFor(host: String, port: Int, allowSelfSigned: Boolean): OkHttpClient {
+    if (!allowSelfSigned) {
+      return strictClient
+    }
+    val normalizedHost = HwpTrustStore.normalize(host)
+    val key = HwpTrustStore.key(normalizedHost, port)
+    return scopedRelaxedClients.getOrPut(key) {
+      buildRelaxedClient(normalizedHost, port) { true }
+    }
+  }
+
+  /** Legacy overload for callers that omit per-request `allowSelfSigned`. */
   fun clientFor(host: String, port: Int): OkHttpClient {
     if (!HwpTrustStore.isAllowed(host, port)) {
       return strictClient
     }
-    val key = HwpTrustStore.key(host, port)
-    return relaxedClients.getOrPut(key) { buildRelaxedClient(host, port) }
+    val normalizedHost = HwpTrustStore.normalize(host)
+    val key = HwpTrustStore.key(normalizedHost, port)
+    return storeRelaxedClients.getOrPut(key) {
+      buildRelaxedClient(normalizedHost, port) {
+        HwpTrustStore.isAllowed(normalizedHost, port)
+      }
+    }
   }
 
-  private fun buildRelaxedClient(host: String, port: Int): OkHttpClient {
-    val trustManager = RelaxedTrustManager()
+  private fun buildRelaxedClient(
+    normalizedHost: String,
+    expectedPort: Int,
+    isRelaxationEnabled: () -> Boolean,
+  ): OkHttpClient {
+    val trustManager = ScopedRelaxedTrustManager(normalizedHost, expectedPort, isRelaxationEnabled)
     val sslContext = SSLContext.getInstance("TLS").apply {
       init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
     }
-    val verifier = HostnameVerifier { hostname, _ ->
-      HwpTrustStore.isAllowed(host, port) && hostname.equals(host, ignoreCase = true)
-    }
+    val verifier = buildScopedHostnameVerifier(normalizedHost, expectedPort, isRelaxationEnabled)
 
     return strictClient.newBuilder()
       .sslSocketFactory(sslContext.socketFactory, trustManager)
       .hostnameVerifier(verifier)
       .build()
   }
+
+  internal fun buildScopedHostnameVerifier(
+    normalizedHost: String,
+    expectedPort: Int,
+    isRelaxationEnabled: () -> Boolean,
+    defaultVerifier: HostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier(),
+  ): HostnameVerifier = HostnameVerifier { hostname, session ->
+    val hostMatches = HwpTrustStore.normalize(hostname) == normalizedHost
+    val portMatches = session.peerPort == expectedPort
+    if (hostMatches && portMatches && isRelaxationEnabled()) {
+      true
+    } else {
+      defaultVerifier.verify(hostname, session)
+    }
+  }
 }
 
 /**
- * Falls back to the platform trust anchors first; only when that fails does it
- * accept the chain. This instance is only ever installed on a client that is
- * cached for one opted-in `host:port`.
+ * Evaluates against the platform trust anchors first; only when that fails AND
+ * the peer matches the exact opted-in `host:port` does it accept the chain.
  */
-private class RelaxedTrustManager : X509TrustManager {
-  private val defaultTrustManager: X509TrustManager = run {
-    val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-    factory.init(null as KeyStore?)
-    factory.trustManagers.filterIsInstance<X509TrustManager>().first()
-  }
+internal class ScopedRelaxedTrustManager(
+  private val normalizedHost: String,
+  private val expectedPort: Int,
+  private val isRelaxationEnabled: () -> Boolean,
+  private val defaultTrustManager: X509TrustManager = loadDefaultTrustManager(),
+) : X509ExtendedTrustManager() {
 
   override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
     defaultTrustManager.checkClientTrusted(chain, authType)
   }
 
+  override fun checkClientTrusted(
+    chain: Array<out X509Certificate>?,
+    authType: String?,
+    socket: Socket?,
+  ) {
+    if (defaultTrustManager is X509ExtendedTrustManager) {
+      defaultTrustManager.checkClientTrusted(chain, authType, socket)
+    } else {
+      defaultTrustManager.checkClientTrusted(chain, authType)
+    }
+  }
+
+  override fun checkClientTrusted(
+    chain: Array<out X509Certificate>?,
+    authType: String?,
+    engine: SSLEngine?,
+  ) {
+    if (defaultTrustManager is X509ExtendedTrustManager) {
+      defaultTrustManager.checkClientTrusted(chain, authType, engine)
+    } else {
+      defaultTrustManager.checkClientTrusted(chain, authType)
+    }
+  }
+
   override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+    defaultTrustManager.checkServerTrusted(chain, authType)
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<out X509Certificate>?,
+    authType: String?,
+    socket: Socket?,
+  ) {
     try {
-      defaultTrustManager.checkServerTrusted(chain, authType)
-    } catch (_: CertificateException) {
-      // Per-instance opt-in handled by HwpClientFactory/HwpTrustStore.
+      if (defaultTrustManager is X509ExtendedTrustManager) {
+        defaultTrustManager.checkServerTrusted(chain, authType, socket)
+      } else {
+        defaultTrustManager.checkServerTrusted(chain, authType)
+      }
+    } catch (error: CertificateException) {
+      val sslSocket = socket as? SSLSocket
+      val session = sslSocket?.handshakeSession
+      val peerHost = session?.peerHost ?: socket?.inetAddress?.hostAddress
+      val peerPort = session?.peerPort?.takeIf { it > 0 } ?: (socket?.port ?: -1)
+      if (!matchesTarget(peerHost, peerPort)) {
+        throw error
+      }
+    }
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<out X509Certificate>?,
+    authType: String?,
+    engine: SSLEngine?,
+  ) {
+    try {
+      if (defaultTrustManager is X509ExtendedTrustManager) {
+        defaultTrustManager.checkServerTrusted(chain, authType, engine)
+      } else {
+        defaultTrustManager.checkServerTrusted(chain, authType)
+      }
+    } catch (error: CertificateException) {
+      val session = engine?.handshakeSession
+      val peerHost = session?.peerHost ?: engine?.peerHost
+      val peerPort = session?.peerPort?.takeIf { it > 0 } ?: (engine?.peerPort ?: -1)
+      if (!matchesTarget(peerHost, peerPort)) {
+        throw error
+      }
     }
   }
 
   override fun getAcceptedIssuers(): Array<X509Certificate> = defaultTrustManager.acceptedIssuers
+
+  internal fun matchesTarget(peerHost: String?, peerPort: Int): Boolean {
+    if (peerHost == null || peerPort <= 0) {
+      return false
+    }
+    return isRelaxationEnabled() &&
+      HwpTrustStore.normalize(peerHost) == normalizedHost &&
+      peerPort == expectedPort
+  }
+
+  companion object {
+    private fun loadDefaultTrustManager(): X509TrustManager {
+      val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+      factory.init(null as KeyStore?)
+      return factory.trustManagers.filterIsInstance<X509TrustManager>().first()
+    }
+  }
 }

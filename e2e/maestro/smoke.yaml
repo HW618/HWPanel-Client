@@ -1,0 +1,11 @@
+# Launch smoke: server list renders and the add-panel flow opens.
+# Run: maestro test e2e/maestro/smoke.yaml
+appId: com.hw618.hwpanel
+---
+- launchApp
+- openLink: hwpanel://servers
+- assertVisible: '全部面板'
+- tapOn:
+    id: 'add-server'
+- assertVisible: '测试连接'
+- back

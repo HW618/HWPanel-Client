@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
 /**
- * TODO(T05): replace with a per-server QueryClient partition once
- * `PanelClient` exists. Every queryKey must start with `serverId`
+ * TODO(T06): add the per-server query partition when the first authenticated
+ * feature lands. Every queryKey must start with `serverId`
  * (docs/architecture.md §3).
  */
 export function createAppQueryClient(): QueryClient {

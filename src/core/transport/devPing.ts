@@ -1,3 +1,4 @@
+import { redact, redactMessage } from '@/core/logging';
 import { nativeTransport } from './nativeTransport';
 import { trustKey } from './trustKey';
 
@@ -16,9 +17,9 @@ export async function logNativePingOnce(): Promise<void> {
   }
   try {
     const identity = await nativeTransport.ping();
-    console.info(`[hwp-transport] ping -> ${identity}`);
+    console.info(`[hwp-transport] ping -> ${redact(identity)}`);
   } catch (error) {
-    console.warn(`[hwp-transport] ping failed: ${describe(error)}`);
+    console.warn(`[hwp-transport] ping failed: ${redactMessage(error)}`);
     return;
   }
 
@@ -32,10 +33,6 @@ export async function logNativePingOnce(): Promise<void> {
       `[hwp-transport] trust policy add=${allowed.includes(probeKey)} revoke=${!revoked.includes(probeKey)}`,
     );
   } catch (error) {
-    console.warn(`[hwp-transport] trust policy probe failed: ${describe(error)}`);
+    console.warn(`[hwp-transport] trust policy probe failed: ${redactMessage(error)}`);
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

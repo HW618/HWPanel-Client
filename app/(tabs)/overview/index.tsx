@@ -1,8 +1,3 @@
-import { useTranslation } from '@/core/i18n';
-import { TabPlaceholder } from '@/core/ui';
+import { OverviewScreen } from '@/features/overview/screens/OverviewScreen';
 
-export default function OverviewScreen() {
-  const { t } = useTranslation();
-
-  return <TabPlaceholder title={t('screens.overview.title')} body={t('screens.overview.body')} />;
-}
+export default OverviewScreen;

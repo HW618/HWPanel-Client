@@ -1,10 +1,3 @@
-import { useTranslation } from '@/core/i18n';
-import { TabPlaceholder } from '@/core/ui';
+import { ContainersScreen } from '@/features/containers/screens/ContainersScreen';
 
-export default function ContainersScreen() {
-  const { t } = useTranslation();
-
-  return (
-    <TabPlaceholder title={t('screens.containers.title')} body={t('screens.containers.body')} />
-  );
-}
+export default ContainersScreen;
