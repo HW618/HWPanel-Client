@@ -525,6 +525,27 @@ const zhCN = {
       actions: '操作',
     },
   },
+  features: {
+    title: '全部功能',
+    subtitle: '已发布能力；入口不占底部导航。',
+    base: '基础功能',
+    phase2: '二期能力',
+    back: '返回',
+    backToOverview: '返回概览',
+    items: {
+      websiteDesc: '站点状态、反代规则、域名与证书',
+      tasksDesc: '计划任务、调度与单次报告',
+      logsDesc: '面板、主机与站点日志',
+      containersDesc: '容器与编排列表',
+      appsDesc: '应用商店与已安装应用',
+      toolbox: '工具箱',
+      toolboxDesc: '扫描与清理面板临时文件',
+      ssh: 'SSH 设置',
+      sshDesc: '只读查看 sshd 状态与最近登录',
+      ai: 'AI 问答',
+      aiDesc: '基于只读工具的问答与调用记录',
+    },
+  },
   ai: {
     title: 'AI 问答',
     back: '返回',
@@ -1004,6 +1025,8 @@ const zhCN = {
       preview: '预览',
       save: '保存导航设置',
       reset: '恢复默认',
+      preset: '只保留概览/设置',
+      presetHelp: '隐藏全部可选 Tab，用于验收「全部功能」入口。',
       pages: {
         overview: '面板资源与运行状态',
         containers: '容器与编排列表',
@@ -1453,6 +1476,9 @@ const zhCN = {
     },
   },
   overview: {
+    allFeatures: '全部功能',
+    allFeaturesDesc: '查看所有已发布能力',
+    acceptanceHint: '当前只保留概览与设置；其他能力可从「全部功能」进入。',
     live: {
       interval: '{{seconds}}s 实时',
       manual: '仅手动刷新',

@@ -10,7 +10,17 @@ import { configuredQuickEntries, type OptionalFeaturePageId } from '@/core/navig
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import { useOverviewPollMs } from '@/core/preferences/preferences';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import { Button, Card, ErrorState, IconButton, Skeleton, textStyle } from '@/core/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  ErrorState,
+  FeatureRow,
+  IconButton,
+  Skeleton,
+  TabIcon,
+  textStyle,
+} from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { StatusDot } from '@/core/ui/StatusDot';
@@ -63,6 +73,7 @@ export function OverviewScreen() {
   const overviewMode = useLayoutPreferencesStore((state) => state.overviewMode);
   const overviewModules = useLayoutPreferencesStore((state) => state.overviewModules);
   const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
+  const navTabs = useLayoutPreferencesStore((state) => state.navTabs);
   const websites = useWebsites(serverId, focused && overviewModules.alerts);
   const containers = useContainers(serverId, focused && overviewModules.alerts);
   const cron = useCronFailure(serverId, focused && overviewModules.alerts);
@@ -238,6 +249,34 @@ export function OverviewScreen() {
             }}
           />
         </View>
+
+        <Card padded={false} testID="overview-all-features">
+          <View style={{ paddingHorizontal: theme.spacing.cardPadding }}>
+            <FeatureRow
+              description={t('overview.allFeaturesDesc')}
+              icon={
+                <TabIcon
+                  color={theme.color['brand.primary']}
+                  name="apps"
+                  size={theme.iconSize.lg}
+                />
+              }
+              onPress={() =>
+                router.push({ pathname: '/features', params: { serverId } })
+              }
+              testID="overview-all-features-row"
+              title={t('overview.allFeatures')}
+            />
+          </View>
+        </Card>
+
+        {navTabs.length === 0 ? (
+          <Banner
+            message={t('overview.acceptanceHint')}
+            testID="overview-acceptance-hint"
+            tone="info"
+          />
+        ) : null}
 
         {overviewModules.host && host != null ? (
           <HostGreetingStrip

@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
+import { DEFAULT_NAV_TABS } from '@/core/navigation/featurePages';
+import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { METRICS } from '@/core/ui/__tests__/helpers';
@@ -103,6 +105,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useLayoutPreferencesStore.setState({ navTabs: [...DEFAULT_NAV_TABS] });
   mockGetServer.mockResolvedValue(record());
   mockListServers.mockResolvedValue([]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });
@@ -206,6 +209,30 @@ describe('OverviewScreen', () => {
       pathname: '/(tabs)/overview/metrics/[tab]',
       params: { serverId: 'srv-1', tab: 'processes' },
     });
+  });
+
+  it('keeps the all-features entry on the overview and opens it', async () => {
+    renderScreen();
+    await screen.findByText('agent');
+
+    expect(screen.queryByTestId('overview-acceptance-hint')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('overview-all-features-row'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/features',
+      params: { serverId: 'srv-1' },
+    });
+  });
+
+  it('shows the acceptance hint when only overview and settings stay in the tab bar', async () => {
+    useLayoutPreferencesStore.setState({ navTabs: [] });
+
+    renderScreen();
+
+    expect(await screen.findByTestId('overview-acceptance-hint')).toHaveTextContent(
+      new RegExp(t('overview.acceptanceHint')),
+    );
+    expect(screen.getByTestId('overview-all-features-row')).toBeOnTheScreen();
   });
 
   it('handles a deleted server', async () => {

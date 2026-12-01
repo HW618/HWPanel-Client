@@ -70,6 +70,28 @@ export function NavigationSettingsScreen() {
           </Text>
         </Card>
 
+        <Card testID="navigation-settings-preset">
+          <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
+            {t('settings.navigation.preset')}
+          </Text>
+          <Text
+            style={{
+              ...textStyle(theme, 'caption'),
+              color: theme.color['text.muted'],
+              marginBottom: theme.spacing['3'],
+            }}
+          >
+            {t('settings.navigation.presetHelp')}
+          </Text>
+          <Button
+            fullWidth
+            label={t('settings.navigation.preset')}
+            onPress={() => setDraft([])}
+            testID="navigation-preset-minimal"
+            variant="secondary"
+          />
+        </Card>
+
         <SurfaceCard padded={false} testID="navigation-fixed-pages">
           <Text
             style={{

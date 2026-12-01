@@ -93,7 +93,7 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(whitelist).toContain('/(tabs)/overview');
     expect(whitelist).toContain('/(tabs)/settings');
     expect(whitelist).toContain('/(tabs)/website');
-    expect(whitelist).toHaveLength(33);
+    expect(whitelist).toHaveLength(34);
   });
 
   it('rejects every Phase-2 path listed in the contract', () => {
@@ -112,7 +112,7 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     }
   });
 
-  it('admits only the published slice routes (R2–R8), not later milestones', () => {
+  it('admits only the published slice routes (R2–R8, R10), not later milestones', () => {
     expect(isWhitelisted('/(tabs)/website/new')).toBe(true);
     expect(isWhitelisted('/(tabs)/website/4/rules/1')).toBe(true);
     expect(isWhitelisted('/(tabs)/website/4/domains')).toBe(true);
@@ -131,7 +131,7 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(isWhitelisted('/ai/settings')).toBe(true);
     expect(isWhitelisted('/ai/audit')).toBe(true);
     expect(isWhitelisted('/ai/write/1')).toBe(false);
-    expect(isWhitelisted('/features')).toBe(false);
+    expect(isWhitelisted('/features')).toBe(true);
   });
 
   it('registers no route file outside the whitelist', () => {
