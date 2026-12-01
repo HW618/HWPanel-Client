@@ -42,10 +42,32 @@ runs lifecycle actions and embeds the compose log stream.
 Errors (empty, parser syntax error, missing top-level `services`) disable both save
 buttons and mark the offending line. Tab indentation is surfaced as a warning; in
 practice the YAML parser also reports it as a syntax error, which blocks submission.
-Leaving with unsaved edits or switching files prompts a discard confirmation.
+Leaving with unsaved edits (header button, system back gesture or Android back key,
+via `usePreventRemove`) or switching files prompts a discard confirmation. The
+editor is read-only while a save is in flight.
+
+The YAML query stays active across the tabs so re-enabling it cannot trigger an
+eager re-read: the panel rewrites the file during save + rebuild, so the detail
+screen re-reads only on mount and from the header refresh button (the list row
+alone is not enough). Background refetches never overwrite a dirty draft — the
+screen compares the draft against the server baseline and only adopts new server
+content when there is no draft or it is untouched. Discarding and refreshing
+explicitly resets the draft from the refetch result, because unchanged file content
+keeps the query data identity.
+
+`compose/update` writes the file inside an async panel task and runs `compose up`
+itself, so a single request covers both save actions: `forcePull=false` for 仅保存,
+`forcePull=true` for 保存并重建. Do not follow it with `operate(rebuild)` — the two
+compose runs race and a failed update rolls the YAML back. Because the write is
+async, the screen seeds its cache with the submitted content instead of reading the
+file back immediately, and always sends the project's `env` from `compose/search`
+(`compose/update` truncates `.env` with whatever it receives). For multi-file
+projects `detailPath` is the edited file and `path` is every project file joined
+with commas, otherwise `compose up` drops the project's other files. Save and
+operation failures are shown verbatim in a persistent inline error bar, not a toast.
 
 ## Scope guard
 
 No create/exec/terminal/file actions. The list exposes only start/stop, restart,
-logs and delete (with strong confirm); compose exposes start/stop/restart/rebuild/
-delete plus YAML save.
+edit YAML, logs and delete (with strong confirm); compose exposes start/stop/restart/
+rebuild/delete plus YAML save.

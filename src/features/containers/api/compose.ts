@@ -6,6 +6,7 @@ import type { ComposeSummary } from './types';
 export const composeKeys = {
   list: (serverId: string) => [serverId, 'compose', 'list'] as const,
   detail: (serverId: string, name: string) => [serverId, 'compose', 'detail', name] as const,
+  yaml: (serverId: string, path: string) => [serverId, 'compose', 'yaml', path] as const,
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -45,6 +46,7 @@ export function parseComposeItems(payload: unknown): ComposeSummary[] {
     return {
       configFile: textOf(item.configFile) || (paths[0] ?? ''),
       containers,
+      env: textOf(item.env),
       name: textOf(item.name),
       path: paths[0] ?? '',
       paths,
@@ -84,7 +86,10 @@ export async function fetchComposeYaml(session: PanelSession, path: string): Pro
 
 export interface SaveComposeInput {
   name: string;
+  /** Every compose file of the project; the panel runs `compose up` on this list. */
   paths: readonly string[];
+  /** The file being edited; the panel writes `content` here. */
+  detailPath: string;
   content: string;
   env: string;
   forcePull?: boolean;
@@ -95,11 +100,13 @@ export async function saveComposeYaml(
   session: PanelSession,
   input: SaveComposeInput,
 ): Promise<void> {
-  const path = input.paths[0] ?? '';
+  // v2.5.1 源码核实：`detailPath` 是要写入的单个文件，`path` 传给 `compose up`，
+  // 多文件项目必须是逗号分隔的全部文件，否则 `up` 会丢掉其它文件。
+  const path = input.paths.join(',');
   const outcome = await session.request<unknown>({
     body: {
       content: input.content,
-      detailPath: path,
+      detailPath: input.detailPath,
       env: input.env,
       forcePull: input.forcePull === true,
       name: input.name,

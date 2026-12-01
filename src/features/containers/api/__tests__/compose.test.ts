@@ -43,7 +43,7 @@ describe('parseComposeItems', () => {
             },
           ],
           createdAt: '2026-11-30 19:43:15',
-          env: '',
+          env: 'FOO=bar',
           isPinned: false,
           name: 'demo',
           path: '/opt/1panel/docker/compose/demo/docker-compose.yml',
@@ -66,6 +66,7 @@ describe('parseComposeItems', () => {
         running: 1,
         total: 2,
         updatedAt: '2026-11-30 19:43:15',
+        env: 'FOO=bar',
         workdir: '/opt/1panel/docker/compose/demo',
       },
     ]);
@@ -110,6 +111,7 @@ describe('saveComposeYaml', () => {
 
     await saveComposeYaml(session, {
       content: 'services: {}\n',
+      detailPath: '/opt/demo/docker-compose.yml',
       env: '',
       name: 'demo',
       paths: ['/opt/demo/docker-compose.yml'],
@@ -128,6 +130,54 @@ describe('saveComposeYaml', () => {
       path: '/containers/compose/update',
       timeoutMs: 600_000,
     });
+  });
+
+  it('forwards the project env and the rebuild pull flag', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await saveComposeYaml(session, {
+      content: 'services: {}\n',
+      detailPath: '/opt/demo/docker-compose.yml',
+      env: 'FOO=bar',
+      forcePull: true,
+      name: 'demo',
+      paths: ['/opt/demo/docker-compose.yml'],
+    });
+
+    expect(session.request).toHaveBeenCalledWith({
+      body: {
+        content: 'services: {}\n',
+        detailPath: '/opt/demo/docker-compose.yml',
+        env: 'FOO=bar',
+        forcePull: true,
+        name: 'demo',
+        path: '/opt/demo/docker-compose.yml',
+      },
+      method: 'POST',
+      path: '/containers/compose/update',
+      timeoutMs: 600_000,
+    });
+  });
+
+  it('sends every project file as path and the edited file as detailPath', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await saveComposeYaml(session, {
+      content: 'services: {}\n',
+      detailPath: '/opt/demo/docker-compose.override.yml',
+      env: '',
+      name: 'demo',
+      paths: ['/opt/demo/docker-compose.yml', '/opt/demo/docker-compose.override.yml'],
+    });
+
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          detailPath: '/opt/demo/docker-compose.override.yml',
+          path: '/opt/demo/docker-compose.yml,/opt/demo/docker-compose.override.yml',
+        }),
+      }),
+    );
   });
 });
 

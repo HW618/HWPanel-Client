@@ -57,5 +57,7 @@ export interface ComposeSummary {
   total: number;
   running: number;
   updatedAt: string;
+  /** Contents of the compose project's `.env`; echoed back on save so it is not truncated. */
+  env: string;
   containers: { name: string; state: string }[];
 }

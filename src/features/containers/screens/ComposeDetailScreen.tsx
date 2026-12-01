@@ -1,6 +1,7 @@
+import { usePreventRemove } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +32,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import {
   type ComposeOperation,
+  composeKeys,
   fetchComposeYaml,
   operateCompose,
   saveComposeYaml,
@@ -80,10 +82,12 @@ export function ComposeDetailScreen() {
     tab?: string | string[];
   }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
+  const queryClient = useQueryClient();
 
   const serverId = paramOf(params.serverId) ?? '';
   const name = paramOf(params.id) ?? '';
@@ -94,7 +98,10 @@ export function ComposeDetailScreen() {
   );
   const [selectedPath, setSelectedPath] = useState('');
   const [draft, setDraft] = useState<string | null>(null);
+  /** Server copy the current draft is based on; `dirty` compares against it. */
+  const [baseline, setBaseline] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [errorBar, setErrorBar] = useState<string | null>(null);
   const [tail, setTail] = useState(200);
   const [follow, setFollow] = useState(false);
   const [search, setSearch] = useState('');
@@ -124,18 +131,31 @@ export function ComposeDetailScreen() {
   }, [project, selectedPath]);
 
   const yamlQuery = useQuery({
-    queryKey: [serverId, 'compose', 'yaml', selectedPath],
+    queryKey: composeKeys.yaml(serverId, selectedPath),
     queryFn: () => fetchComposeYaml(session!, selectedPath),
-    enabled: session != null && tab === 'yaml' && selectedPath.length > 0,
+    // Do not gate this on the active tab: disabling the query on a tab switch
+    // re-enables it with stale data, which triggers an eager re-read that can
+    // race the panel's async save write or clobber an unsaved draft.
+    enabled: session != null && selectedPath.length > 0,
     retry: false,
-    staleTime: Infinity,
+    // Re-read the file on mount and after refresh: the panel rewrites YAML
+    // outside this screen (save + rebuild), so a cached copy must not survive.
+    staleTime: 0,
   });
 
   useEffect(() => {
-    if (yamlQuery.data != null) {
-      setDraft(yamlQuery.data);
+    const next = yamlQuery.data;
+    if (next == null) {
+      return;
     }
-  }, [yamlQuery.data, selectedPath]);
+    // Adopt the server copy only when there is no draft yet (first load / file
+    // switch) or the draft is untouched. A background refetch must never
+    // silently overwrite edits.
+    if (draft == null || draft === baseline) {
+      setDraft(next);
+    }
+    setBaseline(next);
+  }, [baseline, draft, selectedPath, yamlQuery.data]);
 
   const logs = useComposeLogs(session, selectedPath, {
     enabled: focused && tab === 'logs',
@@ -147,7 +167,7 @@ export function ComposeDetailScreen() {
     () => (draft == null ? { errors: [], warnings: [] } : validateComposeYaml(draft)),
     [draft],
   );
-  const dirty = draft != null && yamlQuery.data != null && draft !== yamlQuery.data;
+  const dirty = draft != null && baseline != null && draft !== baseline;
   const blocked = validation.errors.length > 0;
 
   const showToast = (message: string, tone: Tone) => setToast({ message, tone });
@@ -161,9 +181,9 @@ export function ComposeDetailScreen() {
   );
 
   const runOperation = useCallback(
-    async (operation: ComposeOperation): Promise<boolean> => {
+    async (operation: ComposeOperation): Promise<void> => {
       if (session == null || project == null || selectedPath.length === 0) {
-        return false;
+        return;
       }
       setPending(operation);
       try {
@@ -173,16 +193,15 @@ export function ComposeDetailScreen() {
           path: selectedPath,
           withFile: true,
         });
+        setErrorBar(null);
         if (operation === 'delete') {
           router.back();
         } else {
           await listQuery.refetch();
           showToast(t(TOAST_KEYS[operation as keyof typeof TOAST_KEYS]), 'success');
         }
-        return true;
       } catch (error) {
-        showToast(failureMessage(error), 'danger');
-        return false;
+        setErrorBar(failureMessage(error));
       } finally {
         setPending(null);
       }
@@ -235,9 +254,9 @@ export function ComposeDetailScreen() {
       confirmLabel: copy.confirmLabel,
       description: copy.body,
       onConfirm: async () => {
-        if (!(await runOperation(operation))) {
-          throw new Error('compose operation failed');
-        }
+        // Errors are surfaced in the inline error bar; throwing here would keep
+        // the modal open on top of it.
+        await runOperation(operation);
       },
       title: copy.title,
       tone: copy.tone,
@@ -246,32 +265,40 @@ export function ComposeDetailScreen() {
 
   const save = useCallback(
     async (rebuild: boolean) => {
-      if (session == null || project == null || draft == null || validation.errors.length > 0) {
+      if (
+        session == null ||
+        project == null ||
+        draft == null ||
+        selectedPath.length === 0 ||
+        validation.errors.length > 0
+      ) {
         return;
       }
       setPending(rebuild ? 'saveRebuild' : 'save');
       try {
         await saveComposeYaml(session, {
           content: draft,
-          env: '',
+          detailPath: selectedPath,
+          env: project.env,
+          forcePull: rebuild,
           name: project.name,
-          paths: [selectedPath],
+          paths: project.paths,
         });
-        if (rebuild) {
-          await operateCompose(session, {
-            name: project.name,
-            operation: 'rebuild',
-            path: selectedPath,
-            withFile: true,
-          });
-        }
-        await Promise.all([listQuery.refetch(), yamlQuery.refetch()]);
+        // `compose/update` writes the file inside an async panel task and runs
+        // `compose up` itself (with a fresh pull when rebuilding). Re-reading
+        // now would race that write and show the pre-save file, so seed the
+        // cache with what we just saved; the next mount/refresh re-reads disk.
+        queryClient.setQueryData(composeKeys.yaml(serverId, selectedPath), draft);
+        await listQuery.refetch();
+        setErrorBar(null);
         showToast(
           rebuild ? t('containers.compose.toast.rebuilt') : t('containers.compose.toast.saved'),
           'success',
         );
       } catch (error) {
-        showToast(failureMessage(error), 'danger');
+        // The panel's validation message is shown verbatim in the error bar;
+        // a 2.5s toast would hide it (contract §3).
+        setErrorBar(failureMessage(error));
       } finally {
         setPending(null);
       }
@@ -281,19 +308,23 @@ export function ComposeDetailScreen() {
       failureMessage,
       listQuery,
       project,
+      queryClient,
       selectedPath,
+      serverId,
       session,
       t,
       validation.errors.length,
-      yamlQuery,
     ],
   );
 
   const confirmSaveAndRebuild = () => {
+    if (project == null) {
+      return;
+    }
     void confirm({
       cancelLabel: t('containers.compose.confirm.cancel'),
       confirmLabel: t('containers.compose.confirm.rebuild'),
-      description: t('containers.compose.confirm.rebuildBody', { name }),
+      description: t('containers.compose.confirm.rebuildBody', { name: project.name }),
       onConfirm: async () => {
         await save(true);
       },
@@ -315,21 +346,54 @@ export function ComposeDetailScreen() {
     });
   };
 
+  // Intercepts the system back gesture / Android back button too, not just the
+  // header button, so unsaved YAML is never dropped silently (contract §4.1).
+  usePreventRemove(dirty, ({ data }) => {
+    confirmDiscard(() => {
+      navigation.dispatch(data.action);
+    });
+  });
+
   const requestBack = () => {
-    if (tab === 'yaml' && dirty) {
-      confirmDiscard(() => router.back());
-      return;
-    }
     router.back();
   };
 
+  /** Header refresh: the YAML tab must re-read the file, not just the list. */
+  const refresh = () => {
+    if (pending != null) {
+      return;
+    }
+    void listQuery.refetch();
+    if (tab !== 'yaml') {
+      return;
+    }
+    // Reload and reset the draft from the result: when the file on disk is
+    // unchanged the query data keeps its identity, so the sync effect alone
+    // would never clear a discarded draft.
+    const reloadYaml = async () => {
+      const result = await yamlQuery.refetch();
+      const next = result.data ?? yamlQuery.data ?? null;
+      setDraft(next);
+      setBaseline(next);
+    };
+    if (dirty) {
+      confirmDiscard(() => {
+        void reloadYaml();
+      });
+      return;
+    }
+    void reloadYaml();
+  };
+
   const requestPath = (next: string) => {
-    if (next === selectedPath) {
+    if (next === selectedPath || pending != null) {
       return;
     }
     const switchPath = () => {
       setSelectedPath(next);
       setDraft(null);
+      setBaseline(null);
+      setErrorBar(null);
     };
     if (dirty) {
       confirmDiscard(switchPath);
@@ -397,9 +461,7 @@ export function ComposeDetailScreen() {
                 strokeWidth={theme.borderWidth.iconStroke}
               />
             }
-            onPress={() => {
-              void listQuery.refetch();
-            }}
+            onPress={refresh}
             testID="compose-detail-refresh"
           />
         </View>
@@ -456,6 +518,27 @@ export function ComposeDetailScreen() {
               testID="compose-detail-tabs"
               value={tab}
             />
+
+            {errorBar != null ? (
+              <View
+                accessibilityRole="alert"
+                style={{
+                  backgroundColor: theme.color['status.dangerBg'],
+                  borderRadius: theme.radius.sm,
+                  padding: theme.spacing['2'],
+                }}
+                testID="compose-error-bar"
+              >
+                <Text
+                  style={{
+                    ...textStyle(theme, 'caption'),
+                    color: theme.color['status.dangerText'],
+                  }}
+                >
+                  {errorBar}
+                </Text>
+              </View>
+            ) : null}
 
             {tab === 'services' ? (
               <>
@@ -615,7 +698,18 @@ export function ComposeDetailScreen() {
                   />
                 ) : null}
 
-                {yamlQuery.isPending ? <Skeleton height={300} radius={theme.radius.md} /> : null}
+                {project.paths.length === 0 ? (
+                  <Text
+                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    testID="compose-yaml-empty"
+                  >
+                    {t('containers.compose.yaml.empty')}
+                  </Text>
+                ) : null}
+
+                {/* `isPending` stays true forever while the query is disabled
+                    (`enabled: false`); only show the skeleton while fetching. */}
+                {yamlQuery.isLoading ? <Skeleton height={300} radius={theme.radius.md} /> : null}
 
                 {yamlQuery.error != null ? (
                   <Card>
@@ -637,6 +731,7 @@ export function ComposeDetailScreen() {
                 {draft != null && yamlQuery.error == null ? (
                   <>
                     <MonospaceCodeEditor
+                      editable={pending == null}
                       errorLine={validation.errors[0]?.line}
                       minHeight={360}
                       onChangeText={setDraft}

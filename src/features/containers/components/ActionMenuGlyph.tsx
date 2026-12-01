@@ -1,6 +1,7 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 
-export type ActionMenuGlyphType = 'start' | 'stop' | 'restart' | 'logs' | 'remove' | 'rebuild';
+export type ActionMenuGlyphType =
+  'start' | 'stop' | 'restart' | 'logs' | 'remove' | 'rebuild' | 'edit';
 
 interface ActionMenuGlyphProps {
   type: ActionMenuGlyphType;
@@ -38,6 +39,12 @@ export function ActionMenuGlyph({ color, size, strokeWidth, type }: ActionMenuGl
         <>
           <Path d="M4 20h16M6 20v-5h12v5M8 11V6h8v5" {...stroke} />
           <Path d="M10 6V3h4v3" {...stroke} />
+        </>
+      ) : null}
+      {type === 'edit' ? (
+        <>
+          <Path d="M4 20h4l10-10-4-4L4 16z" {...stroke} />
+          <Path d="M13.5 6.5l4 4" {...stroke} />
         </>
       ) : null}
     </Svg>

@@ -20,6 +20,7 @@ interface ComposeActionSheetProps {
   project: ComposeSummary | null;
   onAction: (action: ComposeMenuAction) => void;
   onClose: () => void;
+  onEditYaml: () => void;
   onLogs: () => void;
 }
 
@@ -27,6 +28,7 @@ export function ComposeActionSheet({
   project,
   onAction,
   onClose,
+  onEditYaml,
   onLogs,
 }: ComposeActionSheetProps) {
   const theme = useAppTheme();
@@ -53,6 +55,13 @@ export function ComposeActionSheet({
       type: 'rebuild',
     },
     {
+      key: 'edit',
+      label: t('containers.compose.actions.editYaml'),
+      subtitle: t('containers.compose.menu.editSubtitle'),
+      testID: 'compose-action-edit-yaml',
+      type: 'edit',
+    },
+    {
       key: 'logs',
       label: t('containers.compose.tabs.logs'),
       subtitle: t('containers.compose.menu.logsSubtitle'),
@@ -77,6 +86,10 @@ export function ComposeActionSheet({
       onClose={onClose}
       onSelect={(key) => {
         onClose();
+        if (key === 'edit') {
+          onEditYaml();
+          return;
+        }
         if (key === 'logs') {
           onLogs();
           return;
