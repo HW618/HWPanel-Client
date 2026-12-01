@@ -18,6 +18,7 @@ ios/Pods/
 android/.gradle/
 android/app/build/
 modules/*/android/build/
+modules/*/android/build/
 
 # Signing / provisioning / secrets
 *.jks
