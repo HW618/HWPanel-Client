@@ -1,8 +1,8 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
-import { parseCronRecords, parseCronTasks } from './parse';
-import type { CronRecord, CronTask } from './types';
+import { parseCronRecords, parseCronTaskDetail, parseCronTasks } from './parse';
+import type { CronRecord, CronTask, CronTaskDetail } from './types';
 
 export const cronKeys = {
   list: (serverId: string) => [serverId, 'cron', 'list'] as const,
@@ -10,6 +10,8 @@ export const cronKeys = {
   next: (serverId: string, spec: string) => [serverId, 'cron', 'next', spec] as const,
   records: (serverId: string, cronjobId: number) =>
     [serverId, 'cron', 'records', cronjobId] as const,
+  detail: (serverId: string, cronjobId: number) =>
+    [serverId, 'cron', 'detail', cronjobId] as const,
 };
 
 async function requestOrThrow<T>(
@@ -127,4 +129,30 @@ export async function fetchNextRuns(session: PanelSession, spec: string): Promis
     path: '/cronjobs/next',
   });
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
+}
+
+
+/** Full task object; its `raw` is replayed on update so unknown fields survive. */
+export async function fetchCronTaskDetail(
+  session: PanelSession,
+  id: number,
+): Promise<CronTaskDetail | null> {
+  return parseCronTaskDetail(
+    await requestOrThrow(session, { body: { id }, method: 'POST', path: '/cronjobs/load/info' }),
+  );
+}
+
+/** The panel has no schedule-only endpoint: always send the full object. */
+export async function updateCronTask(
+  session: PanelSession,
+  body: Record<string, unknown>,
+): Promise<void> {
+  await requestOrThrow(session, { body, method: 'POST', path: '/cronjobs/update' });
+}
+
+export async function createCronTask(
+  session: PanelSession,
+  body: Record<string, unknown>,
+): Promise<void> {
+  await requestOrThrow(session, { body, method: 'POST', path: '/cronjobs' });
 }

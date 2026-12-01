@@ -85,6 +85,7 @@ function task(overrides: Partial<CronTask> = {}): CronTask {
     running: true,
     spec: '0 3 * * *',
     status: 'Enable',
+    target: '',
     type: 'shell',
     ...overrides,
   };
@@ -95,8 +96,10 @@ function record(overrides: Partial<CronRecord> = {}): CronRecord {
     id: 9,
     intervalMs: 2500,
     message: '',
+    result: '',
     startTime: '2026-11-30 03:00:00',
     status: 'Waiting',
+    targetPath: '',
     taskId: 'task-9',
     ...overrides,
   };

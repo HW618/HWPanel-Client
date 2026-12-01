@@ -1,0 +1,375 @@
+/**
+ * Schedule-only and content editing for cron tasks (contracts/api/cron.md §3).
+ *
+ * The panel only exposes a full-object update. These helpers build the body
+ * from the exact `load/info` snapshot and verify that nothing else moved.
+ */
+
+import type { CronTaskDetail } from './api/types';
+
+export type ScheduleMode = 'hourly' | 'daily' | 'weekly' | 'custom';
+
+export interface ScheduleDraft {
+  mode: ScheduleMode;
+  /** 0–59, kept as text for the form. */
+  minute: string;
+  /** 0–23, daily/weekly only. */
+  hour: string;
+  /** 0–6 (Sunday = 0), weekly only. */
+  weekday: string;
+  /** Five-field cron, custom only. */
+  custom: string;
+}
+
+export type ScheduleError =
+  | 'invalidMinute'
+  | 'invalidHour'
+  | 'invalidWeekday'
+  | 'invalidSpec'
+  | 'emptyName'
+  | 'invalidUrl'
+  | 'invalidTimeout'
+  | 'invalidRetry'
+  | 'invalidRetain'
+  | 'missingField'
+  | 'unsupportedType'
+  | 'multipleTargets';
+
+export type BuildResult<T> = { ok: true; value: T } | { ok: false; error: ScheduleError };
+
+const FIELD_RE = /^\d+$/;
+
+function intIn(value: string, min: number, max: number): number | null {
+  if (!FIELD_RE.test(value.trim())) {
+    return null;
+  }
+  const parsed = Number(value);
+  return parsed >= min && parsed <= max ? parsed : null;
+}
+
+export function defaultScheduleDraft(): ScheduleDraft {
+  return { custom: '', hour: '3', minute: '0', mode: 'daily', weekday: '1' };
+}
+
+/** Recognise the shapes the editor can round-trip; everything else is custom. */
+export function parseSchedule(spec: string): ScheduleDraft {
+  const trimmed = spec.trim();
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 5) {
+    const [minuteField, hourField, dayField, monthField, weekdayField] = parts as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    if (monthField === '*' && FIELD_RE.test(minuteField ?? '')) {
+      if (hourField === '*' && dayField === '*' && weekdayField === '*') {
+        return { ...defaultScheduleDraft(), minute: minuteField!, mode: 'hourly' };
+      }
+      if (FIELD_RE.test(hourField ?? '') && dayField === '*' && weekdayField === '*') {
+        return {
+          ...defaultScheduleDraft(),
+          hour: hourField!,
+          minute: minuteField!,
+          mode: 'daily',
+        };
+      }
+      if (FIELD_RE.test(hourField ?? '') && dayField === '*' && FIELD_RE.test(weekdayField ?? '')) {
+        return {
+          ...defaultScheduleDraft(),
+          hour: hourField!,
+          minute: minuteField!,
+          mode: 'weekly',
+          weekday: weekdayField!,
+        };
+      }
+    }
+  }
+  return { ...defaultScheduleDraft(), custom: trimmed, mode: 'custom' };
+}
+
+/** Basic five-field / @every validation; the panel remains the final authority. */
+export function isValidSpec(spec: string): boolean {
+  const trimmed = spec.trim();
+  if (/^@every \d+[ms]$/.test(trimmed)) {
+    return true;
+  }
+  const parts = trimmed.split(/\s+/);
+  if (parts.length !== 5) {
+    return false;
+  }
+  return parts.every((part) => /^[\d*/,\-]+$/.test(part));
+}
+
+export function buildScheduleSpec(draft: ScheduleDraft): BuildResult<string> {
+  if (draft.mode === 'custom') {
+    const spec = draft.custom.trim();
+    return spec.length > 0 && isValidSpec(spec)
+      ? { ok: true, value: spec }
+      : { ok: false, error: 'invalidSpec' };
+  }
+
+  const minute = intIn(draft.minute, 0, 59);
+  if (minute == null) {
+    return { ok: false, error: 'invalidMinute' };
+  }
+  if (draft.mode === 'hourly') {
+    return { ok: true, value: `${minute} * * * *` };
+  }
+
+  const hour = intIn(draft.hour, 0, 23);
+  if (hour == null) {
+    return { ok: false, error: 'invalidHour' };
+  }
+  if (draft.mode === 'daily') {
+    return { ok: true, value: `${minute} ${hour} * * *` };
+  }
+
+  const weekday = intIn(draft.weekday, 0, 6);
+  if (weekday == null) {
+    return { ok: false, error: 'invalidWeekday' };
+  }
+  return { ok: true, value: `${minute} ${hour} * * ${weekday}` };
+}
+
+/**
+ * Types whose content we know how to preserve. Unknown types are still
+ * schedule-editable because the whole snapshot is replayed.
+ */
+function hasRequiredContent(detail: CronTaskDetail): boolean {
+  const raw = detail.raw;
+  if (typeof raw.name !== 'string' || raw.name.trim().length === 0) {
+    return false;
+  }
+  if (typeof raw.type !== 'string' || raw.type.trim().length === 0) {
+    return false;
+  }
+  switch (detail.type) {
+    case 'shell':
+      return detail.script.trim().length > 0 || Number(raw.scriptID ?? 0) > 0;
+    case 'website':
+    case 'database':
+      return detail.downloadAccountID > 0;
+    case 'directory':
+      return detail.sourceDir.trim().length > 0 && detail.downloadAccountID > 0;
+    case 'curl':
+      return detail.url.trim().length > 0 && detail.urlItems.length > 0;
+    default:
+      return true;
+  }
+}
+
+export function buildScheduleOnlyUpdate(
+  detail: CronTaskDetail,
+  spec: string,
+): BuildResult<Record<string, unknown>> {
+  if (!hasRequiredContent(detail)) {
+    return { ok: false, error: 'missingField' };
+  }
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
+  return { ok: true, value: { ...detail.raw, spec } };
+}
+
+function stable(value: unknown): string {
+  return JSON.stringify(value ?? null);
+}
+
+/** Field names whose value differs (shallow, JSON-level). */
+export function changedFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  ignore: readonly string[] = [],
+): string[] {
+  const ignored = new Set(ignore);
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys]
+    .filter((key) => !ignored.has(key) && stable(before[key]) !== stable(after[key]))
+    .sort();
+}
+
+export function validateUrl(value: string): boolean {
+  return /^https?:\/\/\S+$/i.test(value.trim());
+}
+
+export interface UrlContentInput {
+  name: string;
+  url: string;
+  timeout: string;
+  retryTimes: string;
+}
+
+function urlPatch(
+  detail: CronTaskDetail,
+  input: UrlContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (input.name.trim().length === 0) {
+    return { ok: false, error: 'emptyName' };
+  }
+  if (!validateUrl(input.url)) {
+    return { ok: false, error: 'invalidUrl' };
+  }
+  const timeout = intIn(input.timeout, 1, 86_400);
+  if (timeout == null) {
+    return { ok: false, error: 'invalidTimeout' };
+  }
+  const retryTimes = intIn(input.retryTimes, 0, 100);
+  if (retryTimes == null) {
+    return { ok: false, error: 'invalidRetry' };
+  }
+  if (detail.urlItems.length > 1) {
+    return { ok: false, error: 'multipleTargets' };
+  }
+  const first = detail.urlItems[0] ?? { header: '', url: '' };
+  const url = input.url.trim();
+  return {
+    ok: true,
+    value: {
+      name: input.name.trim(),
+      retryTimes,
+      timeout,
+      url,
+      urlItems: [{ ...first, url }],
+    },
+  };
+}
+
+export function buildUrlContentUpdate(
+  detail: CronTaskDetail,
+  input: UrlContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (detail.type !== 'curl') {
+    return { ok: false, error: 'unsupportedType' };
+  }
+  const patch = urlPatch(detail, input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return { ok: true, value: { ...detail.raw, ...patch.value } };
+}
+
+export function buildUrlCreateBody(
+  input: UrlContentInput,
+  spec: string,
+): BuildResult<Record<string, unknown>> {
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
+  const detail: CronTaskDetail = {
+    dbName: '',
+    dbType: '',
+    downloadAccountID: 0,
+    id: 0,
+    name: '',
+    raw: {},
+    retainCopies: 1,
+    retryTimes: 0,
+    script: '',
+    sourceAccountIDs: '',
+    sourceDir: '',
+    spec,
+    timeout: 0,
+    type: 'curl',
+    url: '',
+    urlItems: [{ header: '', url: '' }],
+    website: '',
+  };
+  const patch = urlPatch(detail, input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return {
+    ok: true,
+    value: {
+      executor: 'local',
+      ignoreErr: false,
+      type: 'curl',
+      retainCopies: 1,
+      spec,
+      ...patch.value,
+    },
+  };
+}
+
+export interface WebsiteContentInput {
+  name: string;
+  website: string;
+  accountId: string;
+  retainCopies: string;
+}
+
+function websitePatch(
+  input: WebsiteContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (input.name.trim().length === 0) {
+    return { ok: false, error: 'emptyName' };
+  }
+  if (input.website.trim().length === 0) {
+    return { ok: false, error: 'missingField' };
+  }
+  const accountId = intIn(input.accountId, 1, Number.MAX_SAFE_INTEGER);
+  if (accountId == null) {
+    return { ok: false, error: 'missingField' };
+  }
+  const retainCopies = intIn(input.retainCopies, 1, 1000);
+  if (retainCopies == null) {
+    return { ok: false, error: 'invalidRetain' };
+  }
+  return {
+    ok: true,
+    value: {
+      downloadAccountID: accountId,
+      name: input.name.trim(),
+      retainCopies,
+      sourceAccountIDs: String(accountId),
+      website: input.website.trim(),
+    },
+  };
+}
+
+export function buildWebsiteContentUpdate(
+  detail: CronTaskDetail,
+  input: WebsiteContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (detail.type !== 'website') {
+    return { ok: false, error: 'unsupportedType' };
+  }
+  if (detail.sourceAccountIDs.includes(',')) {
+    return { ok: false, error: 'multipleTargets' };
+  }
+  const patch = websitePatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return { ok: true, value: { ...detail.raw, ...patch.value } };
+}
+
+export function buildWebsiteCreateBody(
+  input: WebsiteContentInput,
+  spec: string,
+): BuildResult<Record<string, unknown>> {
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
+  const patch = websitePatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return {
+    ok: true,
+    value: {
+      executor: 'local',
+      ignoreErr: false,
+      spec,
+      timeout: 3600,
+      type: 'website',
+      ...patch.value,
+    },
+  };
+}
+
+export function canEditContent(type: string): boolean {
+  return type === 'curl' || type === 'website';
+}

@@ -7,6 +7,9 @@
 - 2026-11-27 / T11 / 初版，端点已核实，响应字段待回填
 - 2026-11-30 / T11 / 实机与上游源码回填：列表/启停/执行/停止/删除/记录请求体，
   记录状态与「运行中」判定，`/records/log` 返回纯文本
+- 2026-12-01 / R5 / 实机取证：无专用周期端点，`/cronjobs/update` 为整单更新；
+  Shell/网站/目录/数据库逐类型验证只改 `spec` 其余字段不变；URL 与网站备份创建/内容更新；
+  记录字段 `records`/`targetPath`/`file` 与时间窗强制；备份目标只读列表
 
 ## 1. 端点
 
@@ -22,8 +25,12 @@
 | ✅ | POST | `/cronjobs/search/records` | 执行历史（需时间窗） |
 | ✅ | POST | `/cronjobs/records/log` | 单次执行日志 |
 | ✅ | POST | `/cronjobs/next` | 下次执行时间 |
+| ✅ | POST | `/cronjobs` | 创建 URL 访问 / 网站备份任务（R5） |
+| ✅ | POST | `/cronjobs/update` | **整单**更新（R5 只改周期/内容） |
+| ✅ | POST | `/backups/search` | 已存在的备份目标（R5 表单只读） |
 
-未列入的（新建、更新、导入导出、分组、清理记录）**一期禁止调用**：一期不支持新建/编辑任务。
+未列入的（导入导出、分组、清理记录）**一期禁止调用**。没有「只改周期」的端点；
+`/cronjobs/update` 必须原样回传 `load/info` 的完整对象。
 
 ## 2. 客户端类型
 
@@ -44,8 +51,20 @@ export interface CronTask {
 export interface CronRecord {
   id: number; taskId: string;
   startTime: string; status: string;   // Waiting | Success | Failed | Unexecuted
-  message: string;
+  message: string;            // 失败摘要 / 结果摘要，可能为空
   intervalMs: number;         // 面板 interval（毫秒）
+  result: string;             // 面板 records，可能为空
+  targetPath: string;         // 备份产物路径，可能为空
+}
+
+/** load/info 的完整任务对象；raw 必须原样回传。 */
+export interface CronTaskDetail {
+  id: number; name: string; type: string; spec: string;
+  website: string; dbType: string; dbName: string; sourceDir: string;
+  url: string; urlItems: { url: string; header: string }[]; script: string;
+  downloadAccountID: number; sourceAccountIDs: string; retainCopies: number;
+  timeout: number; retryTimes: number;
+  raw: Record<string, unknown>;  // 含客户端不认识字段，整单更新时不得丢弃
 }
 ```
 
@@ -60,11 +79,39 @@ export interface CronRecord {
   时间窗必填（客户端取最近 7 天，ISO 字符串）
 - `POST /cronjobs/records/log`：`{id: recordId}` → **纯文本字符串**（整份日志，非增量）
 - `POST /cronjobs/next`：`{spec}` → `string[]`（最多 5 个时间）
+- `POST /cronjobs/load/info`：`{id}` → 完整 `dto.CronjobOperate`
+- `POST /cronjobs/update`：`load/info` 的完整对象（`name`/`spec`/`type` 必填，`timeout` ≥ 1）
+- `POST /cronjobs`：完整对象；URL 访问需 `url` + `urlItems`，网站备份需
+  `website` + `downloadAccountID` + `sourceAccountIDs`（字符串）+ `retainCopies`
+- `POST /backups/search`：`{page:1,pageSize:50}` → `{total,items:[{id,name,type,backupPath}]}`
 
 「运行中」只能由 `lastRecordStatus` 推导，任务自身的 `status` 不会变成 `Running`。
 运行记录的日志整份返回，按 3 秒轮询刷新（状态离开 `Waiting`/`Running` 即停）。
 
-## 3. 人类可读周期（`humanSchedule`）
+## 3. 只改周期与内容（R5）
+
+**没有专用周期端点。** `POST /cronjobs/update` 是整单更新，客户端必须：
+
+1. 进入编辑页时 `load/info` 保存完整快照（含未知字段的 `raw`）；
+2. 只改 `spec`（调度页）或该类型允许的内容字段（内容页）；
+3. 提交前再次 `load/info`，除 `spec`/允许修改的字段外与快照不一致 →
+   视为他人已修改，禁止提交，提示前往 Web 端；
+4. 提交后再次 `load/info`，除允许修改的字段外任何变化 → 回读失败，不报成功。
+
+允许修改的字段：
+
+| 类型 | 调度页 | 内容页（创建/编辑） |
+| --- | --- | --- |
+| Shell / 网站备份 / 数据库备份 / 目录备份 | `spec` | 只读 |
+| URL 访问（`curl`） | `spec` | `name`、`url`、`urlItems`、`timeout`、`retryTimes` |
+| 网站备份（`website`） | `spec` | `name`、`website`、`downloadAccountID`、`sourceAccountIDs`、`retainCopies` |
+
+- URL 访问面板没有 method 字段，**只发 GET**；客户端不展示 GET/POST/HEAD。
+- 网站备份内容编辑只能选择已存在的备份目标，不新建存储、不改远程凭据。
+- 数据库备份不开放新建和内容编辑，只有已有任务可改周期。
+- 创建接口无 id 返回，创建后必须重新搜索列表回读定位。
+
+## 4. 人类可读周期（`humanSchedule`）
 
 上游只给 cron 表达式，**中文描述由客户端生成**（`src/core/cron/humanize.ts`）：
 
@@ -72,7 +119,7 @@ export interface CronRecord {
 - 无法解析时**回退为表达式本身**，不要显示"未知"；
 - 与 `cronjobs/next` 的"下次执行时间"组合展示，二者不一致时以面板时间为准。
 
-## 4. 规则
+## 5. 规则
 
 1. 启停开关即时生效：乐观切换 + 失败回滚 + Toast；任务运行中时开关置灰并展示「停止」。
 2. 立即执行后：跳转或滑出执行历史，并开始对**该次记录**轮询日志，直到状态离开 `running`。
@@ -81,3 +128,9 @@ export interface CronRecord {
 4. 日志区复用 `LogStreamBox`，默认 200 行，支持复制；运行中自动追加。
 5. 历史列表按开始时间倒序，点击某条展开其日志；切换记录要取消上一条的轮询。
 6. 停止按钮使用所选/最新运行记录的 `id` 调 `/cronjobs/stop`；列表页停止前先查最近 7 天记录。
+7. 记录列表必须带 7 天时间窗；不带时间窗的空结果不能当作「没有执行记录」。
+8. 失败横幅/概览告警按 `lastRecordTime` 定位那一条记录；记录取不到时进入任务详情，
+   不显示「无失败」。
+9. 单次报告展示开始时间、耗时、状态、`message` 摘要、`targetPath`、原始日志；
+   空日志显示「没有输出」，与加载失败区分。面板记录没有独立的触发方式/退出码字段
+   （退出码可能出现在 `message` 文本里），客户端不展示推测值。

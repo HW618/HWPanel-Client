@@ -9,6 +9,7 @@ import type { CronTranslate } from '@/core/cron/humanize';
 
 import type { CronTask } from '../api/types';
 import { cronTypeLabel, scheduleText } from '../labels';
+import { canEditContent } from '../schedule';
 
 export type CronPendingAction = 'delete' | 'run' | 'stop' | 'toggle';
 
@@ -16,8 +17,10 @@ export interface CronTaskCardProps {
   task: CronTask;
   pending: CronPendingAction | null;
   onDelete: () => void;
+  onEdit: () => void;
   onHistory: () => void;
   onRun: () => void;
+  onSchedule: () => void;
   onStop: () => void;
   onToggle: (enabled: boolean) => void;
 }
@@ -26,8 +29,10 @@ export function CronTaskCard({
   task,
   pending,
   onDelete,
+  onEdit,
   onHistory,
   onRun,
+  onSchedule,
   onStop,
   onToggle,
 }: CronTaskCardProps) {
@@ -64,6 +69,16 @@ export function CronTaskCard({
         <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
           {cronTypeLabel(task.type, tr)} · {scheduleText(task.spec, tr)}
         </Text>
+
+        {task.target.length > 0 ? (
+          <Text
+            numberOfLines={1}
+            style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+            testID={`cron-target-${task.id}`}
+          >
+            {task.target}
+          </Text>
+        ) : null}
 
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}>
           <Text
@@ -120,6 +135,29 @@ export function CronTaskCard({
             testID={`cron-delete-${task.id}`}
             variant="danger"
           />
+        </View>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing['2'] }}>
+          <Button
+            label={t('cron.schedule.title')}
+            onPress={onSchedule}
+            testID={`cron-schedule-${task.id}`}
+            variant="secondary"
+          />
+          {canEditContent(task.type) ? (
+            <Button
+              label={t('cron.form.editTitle')}
+              onPress={onEdit}
+              testID={`cron-edit-${task.id}`}
+              variant="ghost"
+            />
+          ) : (
+            <Text
+              style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+            >
+              {t('cron.schedule.readonly')}
+            </Text>
+          )}
         </View>
       </View>
     </Card>

@@ -7,8 +7,16 @@ import { Card, StatusChip, StatusDot, textStyle, type Tone } from '@/core/ui';
 import type { ContainerSummary } from '@/features/containers/api/types';
 import type { WebsiteSummary } from '@/features/websites/api/types';
 
+export interface CronAlert {
+  taskName: string;
+  time: string;
+  message: string;
+  onPress: () => void;
+}
+
 interface RecentAlertsCardProps {
   containers: readonly ContainerSummary[];
+  cronAlert?: CronAlert | null;
   onOpenContainers: () => void;
   onOpenWebsites: () => void;
   websites: readonly WebsiteSummary[];
@@ -16,6 +24,7 @@ interface RecentAlertsCardProps {
 
 export function RecentAlertsCard({
   containers,
+  cronAlert = null,
   onOpenContainers,
   onOpenWebsites,
   websites,
@@ -28,7 +37,7 @@ export function RecentAlertsCard({
   const containerAlerts = containers
     .filter((container) => containerFilterOf(container.state) === 'abnormal')
     .slice(0, 3);
-  const total = sslAlerts.length + containerAlerts.length;
+  const total = sslAlerts.length + containerAlerts.length + (cronAlert == null ? 0 : 1);
 
   return (
     <Card testID="overview-alerts">
@@ -71,6 +80,18 @@ export function RecentAlertsCard({
           tone="warning"
         />
       ))}
+
+      {cronAlert != null ? (
+        <AlertRow
+          description={`${cronAlert.time} · ${
+            cronAlert.message.length > 0 ? cronAlert.message : t('cron.failure.unknown')
+          }`}
+          onPress={cronAlert.onPress}
+          source={t('overview.alerts.taskSource')}
+          title={t('overview.alerts.taskFailed', { name: cronAlert.taskName })}
+          tone="danger"
+        />
+      ) : null}
 
       {containerAlerts.map((container) => (
         <AlertRow

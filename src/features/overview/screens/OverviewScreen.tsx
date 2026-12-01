@@ -15,6 +15,7 @@ import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { StatusDot } from '@/core/ui/StatusDot';
 import { useContainers } from '@/features/containers/hooks/useContainers';
+import { useCronFailure } from '@/features/cron/hooks/useCronFailure';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useWebsites } from '@/features/websites/hooks/useWebsites';
@@ -64,6 +65,8 @@ export function OverviewScreen() {
   const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
   const websites = useWebsites(serverId, focused && overviewModules.alerts);
   const containers = useContainers(serverId, focused && overviewModules.alerts);
+  const cron = useCronFailure(serverId, focused && overviewModules.alerts);
+  const cronFailure = cron.failure;
 
   const snapshot = overview.snapshotQuery.data;
   const rates = useTransferRates(serverId, snapshot);
@@ -344,6 +347,32 @@ export function OverviewScreen() {
         {overviewModules.alerts ? (
           <RecentAlertsCard
             containers={containerList}
+            cronAlert={
+              cronFailure == null
+                ? null
+                : {
+                    message: cronFailure.message,
+                    onPress: () => {
+                      if (cronFailure.record != null) {
+                        router.push({
+                          pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+                          params: {
+                            serverId,
+                            taskId: String(cronFailure.task.id),
+                            recordId: String(cronFailure.record.id),
+                          },
+                        });
+                      } else {
+                        router.push({
+                          pathname: '/(tabs)/tasks/[taskId]',
+                          params: { serverId, taskId: String(cronFailure.task.id) },
+                        });
+                      }
+                    },
+                    taskName: cronFailure.task.name,
+                    time: cronFailure.task.lastRecordTime,
+                  }
+            }
             onOpenContainers={() =>
               router.push({ pathname: '/(tabs)/containers', params: { serverId } })
             }

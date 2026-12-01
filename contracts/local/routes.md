@@ -10,6 +10,7 @@
 - 2026-12-01 / R2 / `publishedSlices: ["R2"]`，放行 `/(tabs)/website/new` 与 `/(tabs)/website/[siteId]/rules/[ruleIndex]`
 - 2026-12-01 / R3 / 追加 `R3`：`/(tabs)/website/[siteId]/domains`、`/(tabs)/website/certificates/[certId]`
 - 2026-12-01 / R4 / 追加 `R4`：`/(tabs)/logs`、`/(tabs)/website/[siteId]/logs`；日志可作为可选 Tab / 快捷卡
+- 2026-12-01 / R5 / 追加 `R5`：任务创建、调度、内容编辑、单次报告；调度/内容/报告均从 08b 进入
 
 ## 1. 表
 
@@ -37,6 +38,10 @@
 | 13 | `/(tabs)/settings/quick-entries` | `/tabs/settings/quick-entries` | 无 | 10 的「快速入口」 |
 | 14 | `/(tabs)/logs` | `/tabs/logs` | 可配置 | 功能页 / 概览快捷入口 / 站点日志返回（R4） |
 | 15 | `/(tabs)/website/[siteId]/logs` | `/tabs/website/:siteId/logs` | 无 | 09b 站点详情的「站点日志」（R4） |
+| 16 | `/(tabs)/tasks/new` | `/tabs/tasks/new` | 无 | 08a 顶栏 `+`（R5；仅 URL 访问 / 网站备份） |
+| 17 | `/(tabs)/tasks/[taskId]/schedule` | `/tabs/tasks/:taskId/schedule` | 无 | 08a/08b「编辑调度」（R5） |
+| 18 | `/(tabs)/tasks/[taskId]/edit` | `/tabs/tasks/:taskId/edit` | 无 | 08b「编辑内容」（R5；仅 curl/website） |
+| 19 | `/(tabs)/tasks/[taskId]/records/[recordId]` | `/tabs/tasks/:taskId/records/:recordId` | 无 | 08a 失败横幅 / 08b 执行记录 / 概览告警（R5） |
 
 ## 2. 导航实现
 

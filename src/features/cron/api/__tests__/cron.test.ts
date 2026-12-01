@@ -2,15 +2,18 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 
 import {
   CRON_RECORD_WINDOW_MS,
+  createCronTask,
   createRecentRecordWindow,
   deleteCronTask,
   fetchCronRecordLog,
   fetchCronRecords,
+  fetchCronTaskDetail,
   fetchCronTasks,
   fetchNextRuns,
   runCronTask,
   setCronEnabled,
   stopCronRecord,
+  updateCronTask,
 } from '../cron';
 
 function sessionMock(responder: (path: string) => unknown) {
@@ -143,6 +146,34 @@ describe('cron API', () => {
     const session = sessionMock(() => ok(null));
 
     await expect(fetchCronRecordLog(session, 9)).resolves.toBe('');
+  });
+
+  it('loads the full detail and replays it on update', async () => {
+    const session = sessionMock(() =>
+      ok({ id: 7, name: 'health', spec: '*/15 * * * *', type: 'curl', url: 'http://127.0.0.1' }),
+    );
+
+    const detail = await fetchCronTaskDetail(session, 7);
+    expect(detail).toMatchObject({ id: 7, spec: '*/15 * * * *', type: 'curl' });
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { id: 7 }, path: '/cronjobs/load/info' }),
+    );
+
+    await updateCronTask(session, { ...detail!.raw, spec: '0 4 * * *' });
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ id: 7, name: 'health', spec: '0 4 * * *' }),
+        path: '/cronjobs/update',
+      }),
+    );
+
+    await createCronTask(session, { name: 'new task', spec: '0 3 * * *', type: 'curl' });
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { name: 'new task', spec: '0 3 * * *', type: 'curl' },
+        path: '/cronjobs',
+      }),
+    );
   });
 
   it('loads the next runs for a spec', async () => {
