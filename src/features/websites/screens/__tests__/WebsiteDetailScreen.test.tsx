@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { i18n } from '@/core/i18n';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { DangerConfirmProvider } from '@/core/ui';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as websiteApi from '../../api/websites';
@@ -37,11 +38,16 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  bindWebsiteCertificate: jest.fn(),
+  disableWebsiteHttps: jest.fn(),
+  fetchCertificates: jest.fn(),
+  fetchHttpsConfig: jest.fn(),
   fetchProxyRules: jest.fn(),
   fetchWebsiteDetail: jest.fn(),
   fetchWebsiteDomains: jest.fn(),
   fetchWebsiteSsl: jest.fn(),
   fetchWebsites: jest.fn(),
+  operateWebsite: jest.fn(),
 }));
 
 const mockListServers = registryApi.listServers as jest.Mock;
@@ -52,6 +58,11 @@ const mockFetchDetail = websiteApi.fetchWebsiteDetail as jest.Mock;
 const mockFetchDomains = websiteApi.fetchWebsiteDomains as jest.Mock;
 const mockFetchSsl = websiteApi.fetchWebsiteSsl as jest.Mock;
 const mockFetchProxyRules = websiteApi.fetchProxyRules as jest.Mock;
+const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
+const mockFetchCertificates = websiteApi.fetchCertificates as jest.Mock;
+const mockBindCertificate = websiteApi.bindWebsiteCertificate as jest.Mock;
+const mockDisableHttps = websiteApi.disableWebsiteHttps as jest.Mock;
+const mockOperate = websiteApi.operateWebsite as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -114,7 +125,9 @@ function renderScreen() {
     <SafeAreaProvider initialMetrics={METRICS}>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <WebsiteDetailScreen />
+          <DangerConfirmProvider>
+            <WebsiteDetailScreen />
+          </DangerConfirmProvider>
         </QueryClientProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
@@ -139,6 +152,45 @@ beforeEach(() => {
     startDate: '2026-09-12T00:00:00.000Z',
     status: 'ready',
   });
+  mockFetchHttps.mockResolvedValue({
+    certificate: {
+      autoRenew: true,
+      daysLeft: 12,
+      description: '',
+      domains: ['blog.example.com'],
+      expireDate: '2026-12-12T00:00:00.000Z',
+      id: 2,
+      organization: 'LE',
+      primaryDomain: 'blog.example.com',
+      provider: "Let's Encrypt",
+      startDate: '2026-09-12T00:00:00.000Z',
+      status: 'ready',
+      type: 'dv',
+    },
+    certificateId: 2,
+    enable: true,
+    httpConfig: 'HTTPToHTTPS',
+    httpsPort: '443',
+  });
+  mockFetchCertificates.mockResolvedValue([
+    {
+      autoRenew: true,
+      daysLeft: 12,
+      description: '',
+      domains: ['blog.example.com'],
+      expireDate: '2026-12-12T00:00:00.000Z',
+      id: 2,
+      organization: 'LE',
+      primaryDomain: 'blog.example.com',
+      provider: "Let's Encrypt",
+      startDate: '2026-09-12T00:00:00.000Z',
+      status: 'ready',
+      type: 'dv',
+    },
+  ]);
+  mockBindCertificate.mockResolvedValue(undefined);
+  mockDisableHttps.mockResolvedValue(undefined);
+  mockOperate.mockResolvedValue(undefined);
   mockFetchProxyRules.mockResolvedValue([
     {
       cache: false,
@@ -231,14 +283,72 @@ describe('WebsiteDetailScreen', () => {
     });
   });
 
-  it('offers no write affordances', async () => {
+  it('offers R3 actions but no delete or certificate application', async () => {
     renderScreen();
     await screen.findByText("Let's Encrypt");
 
-    expect(screen.queryByText('编辑')).toBeNull();
+    expect(screen.getByTestId('website-toggle-status')).toBeOnTheScreen();
+    expect(screen.getByTestId('website-manage-domains')).toBeOnTheScreen();
+    expect(screen.getByTestId('website-renew-certificate')).toBeOnTheScreen();
     expect(screen.queryByText('删除网站')).toBeNull();
-    expect(screen.queryByText('续签证书')).toBeNull();
-    expect(screen.queryByText('停止网站')).toBeNull();
+    expect(screen.queryByText('申请证书')).toBeNull();
+  });
+
+  it('stops the site after confirmation and reads back', async () => {
+    let reads = 0;
+    mockFetchDetail.mockImplementation(() =>
+      Promise.resolve(detail({ status: reads++ === 0 ? 'Running' : 'Stopped' })),
+    );
+    renderScreen();
+    await screen.findByText("Let's Encrypt");
+
+    fireEvent.press(screen.getByTestId('website-toggle-status'));
+    expect(
+      await screen.findByText(
+        t('websites.actions.stopTitle', { domain: 'blog.example.com' }),
+      ),
+    ).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+
+    await waitFor(() =>
+      expect(websiteApi.operateWebsite).toHaveBeenCalledWith(
+        expect.anything(),
+        4,
+        'stop',
+      ),
+    );
+    expect(await screen.findByText(t('websites.actions.stoppedToast'))).toBeOnTheScreen();
+  });
+
+  it('binds a matching certificate from the sheet', async () => {
+    mockFetchWebsites.mockResolvedValue([summary({ sslDaysLeft: null, sslExpireDate: '' })]);
+    mockFetchHttps
+      .mockResolvedValueOnce({
+        certificate: null,
+        certificateId: 0,
+        enable: false,
+        httpConfig: '',
+        httpsPort: '443',
+      })
+      .mockResolvedValue({
+        certificate: null,
+        certificateId: 2,
+        enable: true,
+        httpConfig: 'HTTPToHTTPS',
+        httpsPort: '443',
+      });
+    renderScreen();
+    await screen.findByText(t('websites.detail.noSsl'));
+
+    fireEvent.press(screen.getByTestId('website-bind-certificate'));
+    expect(await screen.findByTestId('website-bind-sheet')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('cert-option-2'));
+    fireEvent.press(screen.getByTestId('website-bind-confirm'));
+
+    await waitFor(() =>
+      expect(mockBindCertificate).toHaveBeenCalledWith(expect.anything(), 4, 2),
+    );
+    expect(await screen.findByText(t('websites.https.enabledToast'))).toBeOnTheScreen();
   });
 
   it('goes back from the header', async () => {

@@ -1,7 +1,10 @@
 import type {
+  CertificateSummary,
+  HttpsConfig,
   ProxyRule,
   WebsiteDetail,
   WebsiteDomain,
+  WebsiteDomainEntry,
   WebsiteSsl,
   WebsiteSummary,
 } from './types';
@@ -108,6 +111,68 @@ export function parseWebsiteSsl(payload: unknown, now = Date.now()): WebsiteSsl 
     provider: textOf(item.provider),
     startDate: textOf(item.startDate),
     status: textOf(item.status),
+  };
+}
+
+export function parseWebsiteDomainEntries(payload: unknown): WebsiteDomainEntry[] {
+  return Array.isArray(payload)
+    ? payload.map((raw) => {
+        const item = recordOf(raw);
+        return {
+          domain: textOf(item.domain),
+          id: numOf(item.id),
+          port: numOf(item.port),
+          ssl: item.ssl === true,
+        };
+      })
+    : [];
+}
+
+function domainsOf(value: unknown): string[] {
+  return textOf(value)
+    .split(/[\s,]+/)
+    .map((domain) => domain.trim().toLowerCase())
+    .filter((domain) => domain.length > 0);
+}
+
+/**
+ * Certificate rows from `/websites/ssl/search` and `/websites/ssl/:id`.
+ * The panel also returns `pem`/`privateKey`; this whitelist deliberately drops
+ * them so key material never reaches the UI, logs or query cache.
+ */
+export function parseCertificate(payload: unknown, now = Date.now()): CertificateSummary {
+  const item = recordOf(payload);
+  const expireDate = textOf(item.expireDate);
+  return {
+    autoRenew: item.autoRenew === true,
+    daysLeft: daysUntil(expireDate, now),
+    description: textOf(item.description),
+    domains: domainsOf(item.domains),
+    expireDate,
+    id: numOf(item.id),
+    organization: textOf(item.organization),
+    primaryDomain: textOf(item.primaryDomain),
+    provider: textOf(item.provider),
+    startDate: textOf(item.startDate),
+    status: textOf(item.status),
+    type: textOf(item.type),
+  };
+}
+
+export function parseCertificates(payload: unknown, now = Date.now()): CertificateSummary[] {
+  return itemsOf(payload).map((item) => parseCertificate(item, now));
+}
+
+export function parseHttpsConfig(payload: unknown, now = Date.now()): HttpsConfig {
+  const item = recordOf(payload);
+  const ssl = recordOf(item.SSL);
+  const certificateId = numOf(ssl.id);
+  return {
+    certificate: certificateId > 0 ? parseCertificate(ssl, now) : null,
+    certificateId,
+    enable: item.enable === true,
+    httpConfig: textOf(item.httpConfig),
+    httpsPort: textOf(item.httpsPort),
   };
 }
 

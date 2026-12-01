@@ -40,7 +40,7 @@
     "R9": ["/ai/write/[actionId]"],
     "R10": ["/features"]
   },
-  "publishedSlices": ["R2"],
+  "publishedSlices": ["R2", "R3"],
   "forbiddenRoutePatterns": [
     "^/terminal(?:$|/)",
     "^/files(?:$|/)",

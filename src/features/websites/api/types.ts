@@ -39,6 +39,11 @@ export interface WebsiteDomain {
   ssl: boolean;
 }
 
+/** R3: domain row with the panel id needed for deletion. */
+export interface WebsiteDomainEntry extends WebsiteDomain {
+  id: number;
+}
+
 export interface WebsiteSsl {
   provider: string;
   startDate: string;
@@ -46,6 +51,34 @@ export interface WebsiteSsl {
   daysLeft: number | null;
   status: string;
 }
+
+/** R3: one row of `POST /websites/ssl/search`. Never carries key material. */
+export interface CertificateSummary {
+  id: number;
+  primaryDomain: string;
+  /** Comma-separated `domains` split into labels. */
+  domains: string[];
+  provider: string;
+  organization: string;
+  status: string;
+  startDate: string;
+  expireDate: string;
+  daysLeft: number | null;
+  autoRenew: boolean;
+  type: string;
+  description: string;
+}
+
+/** R3: `GET /websites/:id/https`; `certificateId == 0` means HTTPS off. */
+export interface HttpsConfig {
+  enable: boolean;
+  httpConfig: string;
+  httpsPort: string;
+  certificateId: number;
+  certificate: CertificateSummary | null;
+}
+
+export type WebsiteStatusOperation = 'start' | 'stop';
 
 /**
  * One Nginx proxy location (`/websites/proxies`, contracts/api/website.md §1).

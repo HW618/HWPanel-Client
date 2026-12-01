@@ -1,4 +1,9 @@
-import type { ProxyRule, WebsiteCreateInput, WebsiteSummary } from './api/types';
+import type {
+  ProxyRule,
+  WebsiteCreateInput,
+  WebsiteDomainEntry,
+  WebsiteSummary,
+} from './api/types';
 
 /**
  * Pure form validation and request-body builders for roadmap R2
@@ -175,6 +180,41 @@ export function issueOf(
   field: WebsiteFormField,
 ): WebsiteFormIssue | undefined {
   return issues.find((issue) => issue.field === field);
+}
+
+export type DomainAddIssue = 'required' | 'domainFormat' | 'duplicateDomain';
+
+/** R3: append-domain validation (format + global uniqueness). */
+export function validateDomainAddition(
+  raw: string,
+  existingDomains: ReadonlySet<string>,
+): DomainAddIssue | null {
+  const domain = normalizeDomain(raw);
+  if (domain.length === 0) {
+    return 'required';
+  }
+  if (!isValidDomain(domain)) {
+    return 'domainFormat';
+  }
+  if (existingDomains.has(domain)) {
+    return 'duplicateDomain';
+  }
+  return null;
+}
+
+/**
+ * R3: the primary domain and the last remaining domain are protected; both
+ * rules live here so the screen and its tests share one definition.
+ */
+export function canDeleteDomain(
+  entry: WebsiteDomainEntry,
+  entries: readonly WebsiteDomainEntry[],
+  primaryDomain: string,
+): boolean {
+  if (normalizeDomain(entry.domain) === normalizeDomain(primaryDomain)) {
+    return false;
+  }
+  return entries.length > 1;
 }
 
 /** `POST /websites` body; fields verified on 1Panel v2.5.1 (R2 evidence). */

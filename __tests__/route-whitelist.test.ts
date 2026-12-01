@@ -113,10 +113,11 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     }
   });
 
-  it('admits only the published slice routes (R2), not later milestones', () => {
+  it('admits only the published slice routes (R2/R3), not later milestones', () => {
     expect(isWhitelisted('/(tabs)/website/new')).toBe(true);
     expect(isWhitelisted('/(tabs)/website/4/rules/1')).toBe(true);
-    expect(isWhitelisted('/(tabs)/website/4/domains')).toBe(false);
+    expect(isWhitelisted('/(tabs)/website/4/domains')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/certificates/2')).toBe(true);
     expect(isWhitelisted('/(tabs)/logs')).toBe(false);
     expect(isWhitelisted('/(tabs)/tasks/1/schedule')).toBe(false);
   });

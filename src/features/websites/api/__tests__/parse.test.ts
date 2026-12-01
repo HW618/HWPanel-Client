@@ -1,7 +1,11 @@
 // i18n-allow-cjk-file -- fixtures keep the panel's Chinese remarks/aliases.
 import {
   daysUntil,
+  parseCertificates,
+  parseCertificate,
+  parseHttpsConfig,
   parseWebsiteDetail,
+  parseWebsiteDomainEntries,
   parseWebsiteDomains,
   parseWebsiteSsl,
   parseWebsites,
@@ -106,5 +110,62 @@ describe('website parsers', () => {
     expect(parseWebsites(null)).toEqual([]);
     expect(parseWebsiteDomains({})).toEqual([]);
     expect(parseWebsiteSsl(null).daysLeft).toBeNull();
+  });
+
+  it('keeps domain ids for deletion', () => {
+    expect(
+      parseWebsiteDomainEntries([
+        { domain: 'blog.example.com', id: 4, port: 80, ssl: false, websiteId: 4 },
+      ]),
+    ).toEqual([{ domain: 'blog.example.com', id: 4, port: 80, ssl: false }]);
+  });
+
+  it('drops key material from certificate payloads', () => {
+    const raw = {
+      autoRenew: true,
+      description: '',
+      domains: 'blog.example.com, www.example.com',
+      expireDate: '2026-12-10T00:00:00.000Z',
+      id: 2,
+      organization: 'LE',
+      pem: '-----BEGIN CERTIFICATE-----secret',
+      primaryDomain: 'blog.example.com',
+      privateKey: '-----BEGIN PRIVATE KEY-----secret',
+      provider: "Let's Encrypt",
+      startDate: '2026-09-10T00:00:00.000Z',
+      status: 'ready',
+      type: 'dv',
+    };
+
+    const parsed = parseCertificate(raw, NOW);
+    expect(parsed.domains).toEqual(['blog.example.com', 'www.example.com']);
+    expect(parsed).not.toHaveProperty('pem');
+    expect(parsed).not.toHaveProperty('privateKey');
+    expect(JSON.stringify(parseCertificates({ items: [raw] }, NOW))).not.toContain('secret');
+  });
+
+  it('maps HTTPS config and ignores a zero certificate id', () => {
+    expect(
+      parseHttpsConfig(
+        {
+          SSL: {
+            domains: 'blog.example.com',
+            expireDate: '2026-12-10T00:00:00.000Z',
+            id: 2,
+            primaryDomain: 'blog.example.com',
+            provider: "Let's Encrypt",
+            status: 'ready',
+          },
+          enable: true,
+          httpConfig: 'HTTPToHTTPS',
+          httpsPort: '443',
+        },
+        NOW,
+      ),
+    ).toMatchObject({ certificateId: 2, enable: true, httpConfig: 'HTTPToHTTPS' });
+
+    expect(
+      parseHttpsConfig({ SSL: { id: 0 }, enable: false, httpConfig: '', httpsPort: '443' }),
+    ).toMatchObject({ certificate: null, certificateId: 0, enable: false });
   });
 });

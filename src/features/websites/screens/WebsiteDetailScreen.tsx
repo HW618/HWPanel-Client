@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,9 @@ import { useTranslation } from '@/core/i18n';
 import { sslStatus, websiteStatus } from '@/core/status';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
+  Banner,
+  BottomSheet,
+  Button,
   Card,
   ErrorState,
   IconButton,
@@ -15,16 +18,23 @@ import {
   MiniProgressBar,
   Skeleton,
   StatusChip,
+  Toast,
   textStyle,
   toneColors,
+  useDangerConfirm,
+  type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 
-import { isProxyRuleEditable, sortProxyRules } from '../formValidation';
+import type { CertificateSummary } from '../api/types';
+import { isProxyRuleEditable, normalizeDomain, sortProxyRules } from '../formValidation';
 import { formatSslDate, websiteTypeLabel, type WebsiteTranslate } from '../labels';
+import { useCertificates } from '../hooks/useCertificates';
+import { useHttpsConfig } from '../hooks/useHttpsConfig';
 import { useProxyRules } from '../hooks/useProxyRules';
 import { useWebsiteDetail } from '../hooks/useWebsiteDetail';
+import { useWebsiteWrites } from '../hooks/useWebsiteWrites';
 
 const SSL_BAR_DAYS = 90;
 
@@ -32,7 +42,7 @@ function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** 09c — read-only website detail (no edit, start/stop, delete or renewal). */
+/** Website detail with R3 actions: domains, start/stop and HTTPS binding. */
 export function WebsiteDetailScreen() {
   const params = useLocalSearchParams<{
     serverId?: string | string[];
@@ -60,6 +70,126 @@ export function WebsiteDetailScreen() {
   const type = detail?.type || summary?.type || '';
   const proxy = useProxyRules(serverId, siteId, focused && type === 'proxy');
   const sortedRules = useMemo(() => sortProxyRules(proxy.rules), [proxy.rules]);
+
+  const { https, query: httpsQuery } = useHttpsConfig(serverId, siteId, focused);
+  const certificates = useCertificates(serverId, focused);
+  const writes = useWebsiteWrites(serverId, siteId);
+  const confirm = useDangerConfirm();
+  const [bindOpen, setBindOpen] = useState(false);
+  const [selectedCert, setSelectedCert] = useState<CertificateSummary | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
+
+  useEffect(() => {
+    if (toast == null) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const domainForCert = normalizeDomain(
+    detail?.primaryDomain || summary?.primaryDomain || '',
+  );
+  const matchingCertificates = useMemo(
+    () =>
+      certificates.certificates.filter((cert) =>
+        cert.domains.some((item) => item === domainForCert),
+      ),
+    [certificates.certificates, domainForCert],
+  );
+
+  const runOperation = async () => {
+    const starting = (detail?.status ?? summary?.status ?? '').toLowerCase() !== 'running';
+    const targetDomain = detail?.primaryDomain || summary?.primaryDomain || '';
+    const result = await confirm({
+      cancelLabel: t('websites.create.cancel'),
+      confirmLabel: starting ? t('websites.actions.startConfirm') : t('websites.actions.stopConfirm'),
+      description: starting
+        ? t('websites.actions.startBody')
+        : t('websites.actions.stopBody'),
+      title: starting
+        ? t('websites.actions.startTitle', { domain: targetDomain })
+        : t('websites.actions.stopTitle', { domain: targetDomain }),
+      tone: starting ? 'warning' : 'danger',
+    });
+    if (result == null) {
+      return;
+    }
+    setActionError(null);
+    const written = await writes.operate(siteId, starting ? 'start' : 'stop');
+    if (written.ok) {
+      setToast({
+        message: written.stale
+          ? t('websites.actions.staleToast')
+          : t(starting ? 'websites.actions.startedToast' : 'websites.actions.stoppedToast'),
+        tone: written.stale ? 'warning' : 'success',
+      });
+      await refresh();
+      return;
+    }
+    setActionError(
+      written.error instanceof PanelRequestError
+        ? written.error.panelError.message
+        : t('websites.create.errors.unknown'),
+    );
+  };
+
+  const bind = async () => {
+    if (selectedCert == null) {
+      return;
+    }
+    setActionError(null);
+    const result = await writes.bindCertificate(siteId, selectedCert.id);
+    setBindOpen(false);
+    if (result.ok) {
+      setSelectedCert(null);
+      setToast({
+        message: result.stale ? t('websites.https.staleToast') : t('websites.https.enabledToast'),
+        tone: result.stale ? 'warning' : 'success',
+      });
+      await Promise.all([refresh(), httpsQuery.refetch(), certificates.query.refetch()]);
+      return;
+    }
+    setActionError(
+      result.error instanceof PanelRequestError
+        ? result.error.panelError.message
+        : t('websites.create.errors.unknown'),
+    );
+  };
+
+  const disableHttps = async () => {
+    const targetDomain = detail?.primaryDomain || summary?.primaryDomain || '';
+    const result = await confirm({
+      cancelLabel: t('websites.create.cancel'),
+      confirmLabel: t('websites.https.disableConfirm'),
+      description: t('websites.https.disableBody'),
+      title: t('websites.https.disableTitle', { domain: targetDomain }),
+      tone: 'danger',
+    });
+    if (result == null) {
+      return;
+    }
+    setActionError(null);
+    const written = await writes.disableHttps(siteId);
+    if (written.ok) {
+      setToast({
+        message: written.stale
+          ? t('websites.https.staleToast')
+          : t('websites.https.disabledToast'),
+        tone: written.stale ? 'warning' : 'success',
+      });
+      await Promise.all([refresh(), httpsQuery.refetch()]);
+      return;
+    }
+    setActionError(
+      written.error instanceof PanelRequestError
+        ? written.error.panelError.message
+        : t('websites.create.errors.unknown'),
+    );
+  };
+
+  const running = (detail?.status ?? summary?.status ?? '').toLowerCase() === 'running';
 
   const back = () => router.back();
 
@@ -259,6 +389,37 @@ export function WebsiteDetailScreen() {
               testID="website-info-card"
             />
 
+            {actionError != null ? (
+              <Banner message={actionError} testID="website-action-error" tone="danger" />
+            ) : null}
+
+            <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
+              <Button
+                label={t('websites.domains.title')}
+                onPress={() =>
+                  router.push({
+                    params: { serverId, siteId: String(siteId) },
+                    pathname: '/(tabs)/website/[siteId]/domains',
+                  })
+                }
+                style={{ flex: 1 }}
+                testID="website-manage-domains"
+                variant="secondary"
+              />
+              <Button
+                label={
+                  running ? t('websites.actions.stop') : t('websites.actions.start')
+                }
+                loading={writes.pending}
+                onPress={() => {
+                  void runOperation();
+                }}
+                style={{ flex: 1 }}
+                testID="website-toggle-status"
+                variant="secondary"
+              />
+            </View>
+
             {type === 'proxy' ? (
               <Card testID="website-proxy-rules">
                 <View style={{ gap: theme.spacing['2'] }}>
@@ -436,6 +597,50 @@ export function WebsiteDetailScreen() {
                     {t('websites.detail.noSsl')}
                   </Text>
                 )}
+
+                <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
+                  {hasSsl ? (
+                    <>
+                      <Button
+                        disabled={(https?.certificateId ?? 0) <= 0}
+                        label={t('websites.certs.renew')}
+                        onPress={() => {
+                          const certId = https?.certificateId ?? 0;
+                          if (certId > 0) {
+                            router.push({
+                              params: { certId: String(certId), serverId },
+                              pathname: '/(tabs)/website/certificates/[certId]',
+                            });
+                          }
+                        }}
+                        style={{ flex: 1 }}
+                        testID="website-renew-certificate"
+                        variant="secondary"
+                      />
+                      <Button
+                        label={t('websites.https.disable')}
+                        loading={writes.pending}
+                        onPress={() => {
+                          void disableHttps();
+                        }}
+                        style={{ flex: 1 }}
+                        testID="website-disable-https"
+                        variant="secondary"
+                      />
+                    </>
+                  ) : (
+                    <Button
+                      fullWidth
+                      label={t('websites.https.bind')}
+                      onPress={() => {
+                        setSelectedCert(null);
+                        setBindOpen(true);
+                      }}
+                      testID="website-bind-certificate"
+                      variant="secondary"
+                    />
+                  )}
+                </View>
               </View>
             </Card>
 
@@ -452,6 +657,95 @@ export function WebsiteDetailScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <BottomSheet
+        onClose={() => {
+          if (!writes.pending) {
+            setBindOpen(false);
+          }
+        }}
+        testID="website-bind-sheet"
+        title={t('websites.https.pickerTitle')}
+        visible={bindOpen}
+      >
+        <View style={{ gap: theme.spacing['3'] }}>
+          {matchingCertificates.length === 0 ? (
+            <Card>
+              <View style={{ gap: theme.spacing['2'] }}>
+                <Text style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}>
+                  {t('websites.https.noCertTitle')}
+                </Text>
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                  {t('websites.https.noCertBody')}
+                </Text>
+              </View>
+            </Card>
+          ) : (
+            matchingCertificates.map((cert) => {
+              const selected = selectedCert?.id === cert.id;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  key={cert.id}
+                  onPress={() => setSelectedCert(cert)}
+                  style={({ pressed }) => ({ opacity: pressed ? theme.opacity : 1 })}
+                  testID={`cert-option-${cert.id}`}
+                >
+                  <Card
+                    style={{
+                      borderColor: selected
+                        ? theme.color['brand.primary']
+                        : theme.color['border.hairline'],
+                    }}
+                  >
+                    <View style={{ gap: theme.spacing['1'] }}>
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'bodyMedium'),
+                          color: theme.color['text.primary'],
+                        }}
+                      >
+                        {cert.primaryDomain}
+                      </Text>
+                      <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                        {t('websites.https.covers', { domains: cert.domains.join(', ') })}
+                      </Text>
+                      <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                        {formatSslDate(cert.expireDate)}
+                      </Text>
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            })
+          )}
+          <Banner message={t('websites.https.enableBody', { domain: domainForCert })} tone="info" />
+          <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
+            <Button
+              disabled={writes.pending}
+              label={t('websites.create.cancel')}
+              onPress={() => setBindOpen(false)}
+              style={{ flex: 1 }}
+              testID="website-bind-cancel"
+              variant="secondary"
+            />
+            <Button
+              disabled={selectedCert == null}
+              label={t('websites.https.enableConfirm')}
+              loading={writes.pending}
+              onPress={() => {
+                void bind();
+              }}
+              style={{ flex: 1 }}
+              testID="website-bind-confirm"
+            />
+          </View>
+        </View>
+      </BottomSheet>
+
+      {toast ? (
+        <Toast message={toast.message} tone={toast.tone} visible testID="website-detail-toast" />
+      ) : null}
     </View>
   );
 }

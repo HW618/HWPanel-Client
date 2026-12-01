@@ -7,19 +7,27 @@ import {
   normalizeDomain,
 } from '../formValidation';
 import {
+  parseCertificates,
+  parseCertificate,
+  parseHttpsConfig,
   parseProxyRules,
   parseWebsiteDetail,
+  parseWebsiteDomainEntries,
   parseWebsiteDomains,
   parseWebsiteSsl,
   parseWebsites,
 } from './parse';
 import type {
+  CertificateSummary,
+  HttpsConfig,
   ProxyRule,
   ProxyRuleUpdateInput,
   WebsiteCreateInput,
   WebsiteDetail,
   WebsiteDomain,
+  WebsiteDomainEntry,
   WebsiteSsl,
+  WebsiteStatusOperation,
   WebsiteSummary,
 } from './types';
 
@@ -29,8 +37,14 @@ import type {
  * Every other write endpoint is absent from this module by design.
  */
 export const websiteKeys = {
+  certificates: (serverId: string) => [serverId, 'websites', 'certificates', 'list'] as const,
+  certificate: (serverId: string, id: number) =>
+    [serverId, 'websites', 'certificates', id] as const,
   detail: (serverId: string, id: number) => [serverId, 'websites', 'detail', id] as const,
   domains: (serverId: string, id: number) => [serverId, 'websites', 'domains', id] as const,
+  domainEntries: (serverId: string, id: number) =>
+    [serverId, 'websites', 'domain-entries', id] as const,
+  https: (serverId: string, id: number) => [serverId, 'websites', 'https', id] as const,
   list: (serverId: string) => [serverId, 'websites', 'list'] as const,
   proxyRules: (serverId: string, id: number) => [serverId, 'websites', 'proxies', id] as const,
   ssl: (serverId: string, id: number) => [serverId, 'websites', 'ssl', id] as const,
@@ -166,5 +180,142 @@ export async function updateProxyRule(
     body: buildProxyRuleUpdateBody(input),
     method: 'POST',
     path: '/websites/proxies/update',
+  });
+}
+
+/** R3: domain rows with panel ids so one row can be deleted. */
+export async function fetchWebsiteDomainEntries(
+  session: PanelSession,
+  id: number,
+): Promise<WebsiteDomainEntry[]> {
+  return parseWebsiteDomainEntries(
+    await requestOrThrow(session, { method: 'GET', path: `/websites/domains/${id}` }),
+  );
+}
+
+/** R3: append one HTTP domain (port 80, no certificate binding). */
+export async function addWebsiteDomain(
+  session: PanelSession,
+  websiteId: number,
+  domain: string,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: {
+      domains: [{ allowFirewall: false, domain: domain.trim().toLowerCase(), port: 80, ssl: false }],
+      websiteID: websiteId,
+    },
+    method: 'POST',
+    path: '/websites/domains',
+  });
+}
+
+/** R3: delete one non-primary domain by its panel id. */
+export async function deleteWebsiteDomain(
+  session: PanelSession,
+  domainId: number,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { id: domainId },
+    method: 'POST',
+    path: '/websites/domains/del',
+  });
+}
+
+/** R3: enable/disable exactly one site; never reloads OpenResty globally. */
+export async function operateWebsite(
+  session: PanelSession,
+  id: number,
+  operation: WebsiteStatusOperation,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { id, operate: operation },
+    method: 'POST',
+    path: '/websites/operate',
+  });
+}
+
+export async function fetchHttpsConfig(
+  session: PanelSession,
+  id: number,
+): Promise<HttpsConfig> {
+  return parseHttpsConfig(
+    await requestOrThrow(session, { method: 'GET', path: `/websites/${id}/https` }),
+  );
+}
+
+/** R3: bind an existing certificate and turn HTTPS on (80→443 redirect). */
+export async function bindWebsiteCertificate(
+  session: PanelSession,
+  websiteId: number,
+  certificateId: number,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: {
+      enable: true,
+      httpConfig: 'HTTPToHTTPS',
+      type: 'existed',
+      websiteId,
+      websiteSSLId: certificateId,
+    },
+    method: 'POST',
+    path: `/websites/${websiteId}/https`,
+  });
+}
+
+/** R3: turn HTTPS off for one site; the certificate itself is kept. */
+export async function disableWebsiteHttps(
+  session: PanelSession,
+  websiteId: number,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: {
+      enable: false,
+      httpConfig: 'HTTPToHTTPS',
+      type: 'existed',
+      websiteId,
+    },
+    method: 'POST',
+    path: `/websites/${websiteId}/https`,
+  });
+}
+
+/** R3: certificate center list. Key material is dropped by the parser. */
+export async function fetchCertificates(session: PanelSession): Promise<CertificateSummary[]> {
+  return parseCertificates(
+    await requestOrThrow(session, {
+      body: {
+        domain: '',
+        order: 'ascending',
+        orderBy: 'expire_date',
+        page: 1,
+        pageSize: 100,
+      },
+      method: 'POST',
+      path: '/websites/ssl/search',
+    }),
+  );
+}
+
+export async function fetchCertificate(
+  session: PanelSession,
+  id: number,
+): Promise<CertificateSummary> {
+  return parseCertificate(
+    await requestOrThrow(session, { method: 'GET', path: `/websites/ssl/${id}` }),
+  );
+}
+
+/**
+ * R3: ask the panel to (re)issue a certificate. A 200 only means the request
+ * was accepted; the caller must poll the same certificate for the outcome.
+ */
+export async function renewCertificate(
+  session: PanelSession,
+  certificateId: number,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { ID: certificateId },
+    method: 'POST',
+    path: '/websites/ssl/obtain',
   });
 }

@@ -1,8 +1,9 @@
-import type { ProxyRule, WebsiteSummary } from '../api/types';
+import type { ProxyRule, WebsiteDomainEntry, WebsiteSummary } from '../api/types';
 import {
   buildCreateWebsiteBody,
   buildProxyRuleUpdateBody,
   buildUpstream,
+  canDeleteDomain,
   classifyWebsiteWriteMessage,
   isProxyRuleEditable,
   isValidDomain,
@@ -12,6 +13,7 @@ import {
   parseUpstream,
   sortProxyRules,
   validateCreateWebsite,
+  validateDomainAddition,
   validateProxyRule,
 } from '../formValidation';
 
@@ -229,5 +231,26 @@ describe('classifyWebsiteWriteMessage', () => {
     expect(classifyWebsiteWriteMessage('Invalid domain format: bad domain')).toBe('domainInvalid');
     expect(classifyWebsiteWriteMessage('ErrNameIsExist')).toBe('ruleConflict');
     expect(classifyWebsiteWriteMessage('boom')).toBe('unknown');
+  });
+});
+
+describe('domain management', () => {
+  function entry(id: number, domain: string): WebsiteDomainEntry {
+    return { domain, id, port: 80, ssl: false };
+  }
+
+  it('validates additions against existing primary and alias domains', () => {
+    const existing = new Set(['blog.example.com', 'www.example.com']);
+    expect(validateDomainAddition('', existing)).toBe('required');
+    expect(validateDomainAddition('bad domain', existing)).toBe('domainFormat');
+    expect(validateDomainAddition('WWW.example.com', existing)).toBe('duplicateDomain');
+    expect(validateDomainAddition(' cn.example.com ', existing)).toBeNull();
+  });
+
+  it('protects the primary domain and the last remaining domain', () => {
+    const entries = [entry(4, 'blog.example.com'), entry(5, 'www.example.com')];
+    expect(canDeleteDomain(entries[0]!, entries, 'blog.example.com')).toBe(false);
+    expect(canDeleteDomain(entries[1]!, entries, 'blog.example.com')).toBe(true);
+    expect(canDeleteDomain(entries[0]!, [entries[0]!], 'other.example.com')).toBe(false);
   });
 });

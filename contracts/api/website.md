@@ -9,6 +9,8 @@
 - 2026-12-01 / R2 / 放行最小写子集：`POST /websites`（建反代站）、`POST /websites/proxies/update`（单条规则 edit）、
   `POST /groups/search`（默认站点组）、`POST /websites/proxies`（读规则）。证据见
   `docs/evidence/roadmap/R2/website-create.md`、`proxy-rule.md`。其余写端点仍禁止。
+- 2026-12-01 / R3 / 放行单站启停、域名追加/删除、HTTPS 绑定/解绑、证书列表/详情、续签受理。
+  证据见 `docs/evidence/roadmap/R3/*.md`。证书接口返回私钥/证书链，解析层必须丢弃。
 
 ## 1. 端点
 
@@ -24,15 +26,23 @@
 | 🟢 R2 | POST | `/websites` | 见 §6.1 | `data: null`（不返回 id，必须按域名回读） |
 | 🟢 R2 | POST | `/websites/proxies` | `{ id }` | `ProxyRule[]`；静态站为 `null`/空数组 |
 | 🟢 R2 | POST | `/websites/proxies/update` | 见 §6.2 | `data: null` |
+| 🟢 R3 | POST | `/websites/operate` | `{ id, operate: "start" \| "stop" }` | `data: null`；回读 `status` |
+| 🟢 R3 | POST | `/websites/domains` | `{ websiteID, domains: [{ allowFirewall, domain, port, ssl }] }` | 新域名行（数组） |
+| 🟢 R3 | POST | `/websites/domains/del` | `{ id }` | `data: null` |
+| 🟢 R3 | GET | `/websites/:id/https` | — | `{ enable, httpConfig, httpsPort, SSL }` |
+| 🟢 R3 | POST | `/websites/:id/https` | 见 §7.2 | HTTPS 配置或 `null`（关闭时） |
+| 🟢 R3 | POST | `/websites/ssl/search` | `{ page, pageSize, domain, orderBy?, order? }` | `{ total, items }`（含私钥，解析层丢弃） |
+| 🟢 R3 | GET | `/websites/ssl/:id` | — | 单张证书（同上） |
+| 🟢 R3 | POST | `/websites/ssl/obtain` | `{ ID }` | `data: null`，仅表示**受理** |
 
 `search` 的枚举约束（上游 `request.WebsiteSearch`）：
 `orderBy ∈ {primary_domain, type, status, createdAt, expire_date, created_at, favorite}`，
 `order ∈ {null, ascending, descending}`。客户端固定 `orderBy=primary_domain&order=ascending&pageSize=100`。
 `orderBy`/`order` 均为必填，缺失返回 `code: 400`。
 
-**仍明确禁止调用**：`/operate`、`/update`、`/del`、`/batch/*`、`/config/*`、`/https`（写）、
-`/rewrite/*`（写）、`/dir/*`（写）、`/proxies` 的 `add`/`delete`、`/ssl` 下所有写与申请端点。
-R2 只放行表中标 🟢 的四个端点及 `operate: "edit"`。
+**仍明确禁止调用**：`/update`、`/del`、`/batch/*`、`/config/*`、`/rewrite/*`（写）、
+`/dir/*`（写）、`/proxies` 的 `add`/`delete`、`/ssl` 的创建/上传/导入/推送/删除端点。
+R2/R3 只放行表中标 🟢 的端点及 `operate: "edit"`。
 
 ## 2. 上游字段（v2.5.1，已核对源码 + 实测）
 
@@ -98,6 +108,22 @@ export interface WebsiteCreateInput {
   primaryDomain: string; remark: string;
   protocol: 'http' | 'https'; upstreamHost: string; upstreamPort: number;
 }
+
+/** R3：带面板 id 的域名行。 */
+export interface WebsiteDomainEntry { id: number; domain: string; port: number; ssl: boolean }
+
+/** R3：证书摘要；不含 privateKey / pem。 */
+export interface CertificateSummary {
+  id: number; primaryDomain: string; domains: string[];
+  provider: string; organization: string; type: string;
+  status: string; startDate: string; expireDate: string;
+  daysLeft: number | null; autoRenew: boolean; description: string;
+}
+
+export interface HttpsConfig {
+  enable: boolean; httpConfig: string; httpsPort: string;
+  certificateId: number; certificate: CertificateSummary | null;
+}
 ```
 
 ## 4. 规则
@@ -111,8 +137,8 @@ export interface WebsiteCreateInput {
 ## 5. 验收
 
 AC-07.1（一期）：页面不得出现新建、编辑、删除、启停任何入口；DOM/可访问性树里也不得存在这些按钮。
-R2 起该条按切片放宽：列表只允许「新建反向代理站」；详情只允许进入代理规则编辑；
-删除、启停、证书续签、域名增删仍不得出现入口。
+R2 起该条按切片放宽：列表允许「新建反向代理站」与证书 Tab；详情允许代理规则编辑、域名管理、
+单站启停、绑定/解绑 HTTPS、进入证书详情续签；删除站点、证书申请与域名编辑仍不得出现入口。
 
 ## 6. R2 写子集
 
@@ -151,3 +177,31 @@ R2 起该条按切片放宽：列表只允许「新建反向代理站」；详�
 - 单飞行中的写请求（`useWebsiteWrites` 的 in-flight ref），按钮 Loading 防抖。
 - 失败不关闭表单；按包络分类文案，不显示「保存成功」。
 - 写操作不跨实例复用缓存；切换实例后重新查询。
+
+## 7. R3 写子集
+
+### 7.1 单站启停
+
+- `POST /websites/operate { id, operate: "start" | "stop" }`；只影响当前站点。
+- 写入后 `GET /websites/:id` 回读 `status`（`Running` / `Stopped`），不一致提示回读未更新。
+- 停用/启用为高危操作，必须经 `useDangerConfirm()`。
+
+### 7.2 域名与 HTTPS
+
+- 追加：`POST /websites/domains { websiteID, domains: [{ allowFirewall: false, domain, port: 80, ssl: false }] }`；
+  删除：`POST /websites/domains/del { id }`。删除后回读域名列表。
+- 主域名与最后一个域名由客户端保护；面板不阻止删除。
+- 绑定：`POST /websites/:id/https { websiteId, enable: true, type: "existed", websiteSSLId, httpConfig: "HTTPToHTTPS" }`。
+- 解绑：`POST /websites/:id/https { websiteId, enable: false, type: "existed", httpConfig: "HTTPToHTTPS" }`。
+- 两者写入后回读 `GET /websites/:id/https`；`enable` 与 `SSL.id` 必须与目标一致。
+- 关闭后面板仍保留 `httpConfig`，不能据此判断 HTTPS 开关；以 `enable`/`SSL.id` 为准。
+
+### 7.3 证书
+
+- 列表/详情只保留 `id/primaryDomain/domains/provider/organization/type/status/startDate/expireDate/autoRenew/description`；
+  **`privateKey` 与 `pem` 必须丢弃**（解析白名单 + 单测），不得进入日志/缓存。
+- `GET /websites/ssl/website/:id` 只在站点 `sslDaysLeft != null` 时调用；无证书时上游报错。
+- 续签 `POST /websites/ssl/obtain { ID }` 成功仅表示受理：
+  `idle → accepted → issuing → pending|confirmed|failed`；轮询固定原证书 id，
+  `status = ready` 且 `expireDate` 变化才「已确认」，超时保持「结果待确认」并可手动重查。
+- 本版本不提供证书申请、上传、导入、删除与手工粘贴私钥。

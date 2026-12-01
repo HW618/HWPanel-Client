@@ -36,6 +36,7 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  fetchCertificates: jest.fn(),
   fetchWebsites: jest.fn(),
 }));
 
@@ -43,6 +44,7 @@ const mockListServers = registryApi.listServers as jest.Mock;
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
+const mockFetchCertificates = websiteApi.fetchCertificates as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -107,6 +109,22 @@ beforeEach(() => {
       status: 'Stopped',
     }),
     site({ id: 6, primaryDomain: 'old.example.com', sslDaysLeft: null, type: 'proxy' }),
+  ]);
+  mockFetchCertificates.mockResolvedValue([
+    {
+      autoRenew: true,
+      daysLeft: 12,
+      description: '',
+      domains: ['blog.example.com'],
+      expireDate: '2026-12-12T00:00:00.000Z',
+      id: 2,
+      organization: 'LE',
+      primaryDomain: 'blog.example.com',
+      provider: "Let's Encrypt",
+      startDate: '2026-09-12T00:00:00.000Z',
+      status: 'ready',
+      type: 'dv',
+    },
   ]);
 });
 
@@ -196,6 +214,24 @@ describe('WebsitesScreen', () => {
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/website/new',
       params: { serverId: 'srv-1' },
+    });
+  });
+
+  it('opens the certificate tab and its detail', async () => {
+    renderScreen();
+    await screen.findByText('blog.example.com');
+
+    fireEvent.press(screen.getByTestId('websites-tab-certificates'));
+
+    expect(await screen.findByTestId('cert-card-2')).toBeOnTheScreen();
+    expect(screen.queryByTestId('websites-create-bottom')).toBeNull();
+    expect(screen.getByText(t('websites.certs.emptyBody'))).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId('cert-card-2'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/website/certificates/[certId]',
+      params: { certId: '2', serverId: 'srv-1' },
     });
   });
 

@@ -8,6 +8,7 @@
 - 2026-12-01 / T12 / “更多”拆为“设置”和独立“网站”，新增导航、概览与快捷入口设置
 - 2026-12-01 / R1 / 增加二期切片灰度：`sliceRoutes` + `publishedSlices`，未发布切片路由仍视为表外
 - 2026-12-01 / R2 / `publishedSlices: ["R2"]`，放行 `/(tabs)/website/new` 与 `/(tabs)/website/[siteId]/rules/[ruleIndex]`
+- 2026-12-01 / R3 / 追加 `R3`：`/(tabs)/website/[siteId]/domains`、`/(tabs)/website/certificates/[certId]`
 
 ## 1. 表
 
