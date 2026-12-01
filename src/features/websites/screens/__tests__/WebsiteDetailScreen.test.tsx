@@ -16,12 +16,13 @@ import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 const mockParams = { serverId: 'srv-1', siteId: '4' };
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ back: mockBack, push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: mockPush, replace: jest.fn() }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -36,6 +37,7 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  fetchProxyRules: jest.fn(),
   fetchWebsiteDetail: jest.fn(),
   fetchWebsiteDomains: jest.fn(),
   fetchWebsiteSsl: jest.fn(),
@@ -49,6 +51,7 @@ const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
 const mockFetchDetail = websiteApi.fetchWebsiteDetail as jest.Mock;
 const mockFetchDomains = websiteApi.fetchWebsiteDomains as jest.Mock;
 const mockFetchSsl = websiteApi.fetchWebsiteSsl as jest.Mock;
+const mockFetchProxyRules = websiteApi.fetchProxyRules as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -136,6 +139,42 @@ beforeEach(() => {
     startDate: '2026-09-12T00:00:00.000Z',
     status: 'ready',
   });
+  mockFetchProxyRules.mockResolvedValue([
+    {
+      cache: false,
+      cacheTime: 0,
+      content: 'location ^~ / { proxy_pass http://127.0.0.1:8080; }',
+      cors: false,
+      enable: true,
+      filePath: '/opt/1panel/www/sites/blog/proxy/root.conf',
+      match: '/',
+      modifier: '^~',
+      name: 'root',
+      proxyHost: '$host',
+      proxyPass: 'http://127.0.0.1:8080',
+      proxySSLName: '$proxy_host',
+      replaces: null,
+      sni: false,
+      sslVerify: false,
+    },
+    {
+      cache: false,
+      cacheTime: 0,
+      content: 'location ^~ /api { proxy_pass http://127.0.0.1:9090; }',
+      cors: false,
+      enable: true,
+      filePath: '/opt/1panel/www/sites/blog/proxy/api.conf',
+      match: '/api',
+      modifier: '^~',
+      name: 'api',
+      proxyHost: '$host',
+      proxyPass: 'http://127.0.0.1:9090',
+      proxySSLName: '$proxy_host',
+      replaces: null,
+      sni: false,
+      sslVerify: false,
+    },
+  ]);
 });
 
 describe('WebsiteDetailScreen', () => {
@@ -143,7 +182,7 @@ describe('WebsiteDetailScreen', () => {
     renderScreen();
 
     expect(await screen.findByText(t('websites.detail.proxy'))).toBeOnTheScreen();
-    expect(screen.getByText('http://127.0.0.1:8080')).toBeOnTheScreen();
+    expect(screen.getAllByText('http://127.0.0.1:8080').length).toBeGreaterThan(0);
     expect(screen.getByText('blog.example.com, www.example.com')).toBeOnTheScreen();
     expect(screen.getByText('80, 443')).toBeOnTheScreen();
     expect(screen.getByText(t('status.website.running'))).toBeOnTheScreen();
@@ -175,6 +214,21 @@ describe('WebsiteDetailScreen', () => {
     expect(await screen.findByText(t('websites.detail.site'))).toBeOnTheScreen();
     expect(screen.getByText('/opt/1panel/www/sites/blog/index')).toBeOnTheScreen();
     expect(screen.queryByText(t('websites.detail.proxy'))).toBeNull();
+  });
+
+  it('lists proxy rules and opens the rule editor', async () => {
+    renderScreen();
+    await screen.findByText(t('websites.detail.rulesTitle'));
+
+    expect(screen.getByText(t('websites.detail.ruleDefault'))).toBeOnTheScreen();
+    expect(screen.getByText('/api')).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId('website-proxy-rule-1'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/website/[siteId]/rules/[ruleIndex]',
+      params: { ruleIndex: '1', serverId: 'srv-1', siteId: '4' },
+    });
   });
 
   it('offers no write affordances', async () => {

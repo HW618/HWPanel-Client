@@ -8,6 +8,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -73,6 +74,9 @@ export function WebsitesScreen() {
   );
 
   const { list, listQuery, refresh } = useWebsites(serverId, focused);
+  const openCreate = useCallback(() => {
+    router.push({ params: { serverId }, pathname: '/(tabs)/website/new' });
+  }, [router, serverId]);
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -107,7 +111,11 @@ export function WebsitesScreen() {
       <ScrollView
         contentContainerStyle={{
           gap: theme.spacing.cardGap,
-          paddingBottom: insets.bottom + layoutConfig.tabBarHeight + theme.spacing['4'],
+          paddingBottom:
+            insets.bottom +
+            layoutConfig.tabBarHeight +
+            layoutConfig.touchTargetMin +
+            theme.spacing['6'],
           paddingHorizontal: theme.spacing.pageHorizontal,
           paddingTop: insets.top + theme.spacing['3'],
         }}
@@ -138,6 +146,24 @@ export function WebsitesScreen() {
           >
             {t('websites.title')}
           </Text>
+          <IconButton
+            accessibilityLabel={t('websites.createAction')}
+            icon={
+              <Text
+                style={{
+                  color: theme.color['brand.primary'],
+                  fontFamily: theme.typography.cardTitle.fontFamily,
+                  fontSize: theme.typography.cardTitle.fontSize,
+                  fontWeight: theme.typography.cardTitle.fontWeight,
+                  lineHeight: theme.typography.cardTitle.lineHeight,
+                }}
+              >
+                +
+              </Text>
+            }
+            onPress={openCreate}
+            testID="websites-create"
+          />
           <IconButton
             accessibilityLabel={t('websites.refresh')}
             disabled={refreshing}
@@ -204,7 +230,9 @@ export function WebsitesScreen() {
 
         {!listQuery.isLoading && error == null && list.length === 0 ? (
           <EmptyState
+            actionLabel={t('websites.createAction')}
             description={t('websites.list.emptyBody')}
+            onAction={openCreate}
             testID="websites-empty"
             title={t('websites.list.emptyTitle')}
           />
@@ -231,6 +259,27 @@ export function WebsitesScreen() {
           />
         ))}
       </ScrollView>
+
+      <View
+        style={{
+          backgroundColor: theme.color['bg.canvas'],
+          borderTopColor: theme.color['border.hairline'],
+          borderTopWidth: theme.borderWidth.hairline,
+          bottom: insets.bottom + layoutConfig.tabBarHeight,
+          left: 0,
+          paddingHorizontal: theme.spacing.pageHorizontal,
+          paddingVertical: theme.spacing['3'],
+          position: 'absolute',
+          right: 0,
+        }}
+      >
+        <Button
+          fullWidth
+          label={t('websites.createAction')}
+          onPress={openCreate}
+          testID="websites-create-bottom"
+        />
+      </View>
     </View>
   );
 }

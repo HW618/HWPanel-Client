@@ -1,5 +1,4 @@
 /** Read-only website management (contracts/api/website.md). */
-
 export interface WebsiteSummary {
   id: number;
   primaryDomain: string;
@@ -46,4 +45,44 @@ export interface WebsiteSsl {
   expireDate: string;
   daysLeft: number | null;
   status: string;
+}
+
+/**
+ * One Nginx proxy location (`/websites/proxies`, contracts/api/website.md §1).
+ * `content` is the raw location block; rules with advanced directives are
+ * shown read-only.
+ */
+export interface ProxyRule {
+  name: string;
+  /** `^~`, `=`, or empty. */
+  modifier: string;
+  match: string;
+  proxyPass: string;
+  proxyHost: string;
+  enable: boolean;
+  cache: boolean;
+  cacheTime: number;
+  sni: boolean;
+  proxySSLName: string;
+  sslVerify: boolean;
+  cors: boolean;
+  content: string;
+  filePath: string;
+  replaces: Record<string, string> | null;
+}
+
+export interface WebsiteCreateInput {
+  primaryDomain: string;
+  remark: string;
+  protocol: 'http' | 'https';
+  upstreamHost: string;
+  upstreamPort: number;
+}
+
+export interface ProxyRuleUpdateInput {
+  websiteId: number;
+  rule: ProxyRule;
+  match: string;
+  /** Full `http(s)://host[:port]` upstream. */
+  upstream: string;
 }

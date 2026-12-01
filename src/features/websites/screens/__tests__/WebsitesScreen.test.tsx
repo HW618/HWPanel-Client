@@ -176,14 +176,27 @@ describe('WebsitesScreen', () => {
     });
   });
 
-  it('offers no write affordances', async () => {
+  it('offers the create entry but no delete/renew affordances', async () => {
     renderScreen();
     await screen.findByText('blog.example.com');
 
-    expect(screen.queryByText('新建网站')).toBeNull();
+    expect(screen.getByTestId('websites-create')).toBeOnTheScreen();
+    expect(screen.getByTestId('websites-create-bottom')).toBeOnTheScreen();
     expect(screen.queryByText('删除网站')).toBeNull();
     expect(screen.queryByText('证书续签')).toBeNull();
     expect(screen.queryByText('编辑配置')).toBeNull();
+  });
+
+  it('opens the create form with the active server', async () => {
+    renderScreen();
+    await screen.findByText('blog.example.com');
+
+    fireEvent.press(screen.getByTestId('websites-create'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/website/new',
+      params: { serverId: 'srv-1' },
+    });
   });
 
   it('shows an empty state when the panel has no websites', async () => {

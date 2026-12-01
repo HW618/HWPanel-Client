@@ -1,4 +1,10 @@
-import type { WebsiteDetail, WebsiteDomain, WebsiteSsl, WebsiteSummary } from './types';
+import type {
+  ProxyRule,
+  WebsiteDetail,
+  WebsiteDomain,
+  WebsiteSsl,
+  WebsiteSummary,
+} from './types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -103,4 +109,37 @@ export function parseWebsiteSsl(payload: unknown, now = Date.now()): WebsiteSsl 
     startDate: textOf(item.startDate),
     status: textOf(item.status),
   };
+}
+
+function boolOf(value: unknown): boolean {
+  return value === true;
+}
+
+/** Parses `POST /websites/proxies`; the panel sends `null` for static sites. */
+export function parseProxyRules(payload: unknown): ProxyRule[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
+  return payload.map((raw) => {
+    const item = recordOf(raw);
+    const replaces = recordOf(item.replaces);
+    return {
+      cache: boolOf(item.cache),
+      cacheTime: numOf(item.cacheTime),
+      content: textOf(item.content),
+      cors: boolOf(item.cors),
+      enable: item.enable !== false,
+      filePath: textOf(item.filePath),
+      match: textOf(item.match),
+      modifier: textOf(item.modifier),
+      name: textOf(item.name),
+      proxyHost: textOf(item.proxyHost),
+      proxyPass: textOf(item.proxyPass),
+      proxySSLName: textOf(item.proxySSLName),
+      replaces:
+        Object.keys(replaces).length > 0 ? (replaces as Record<string, string>) : null,
+      sni: boolOf(item.sni),
+      sslVerify: boolOf(item.sslVerify),
+    };
+  });
 }

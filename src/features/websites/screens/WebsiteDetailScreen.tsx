@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
@@ -21,7 +21,9 @@ import {
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 
+import { isProxyRuleEditable, sortProxyRules } from '../formValidation';
 import { formatSslDate, websiteTypeLabel, type WebsiteTranslate } from '../labels';
+import { useProxyRules } from '../hooks/useProxyRules';
 import { useWebsiteDetail } from '../hooks/useWebsiteDetail';
 
 const SSL_BAR_DAYS = 90;
@@ -55,6 +57,9 @@ export function WebsiteDetailScreen() {
 
   const { detail, detailQuery, domains, hasSsl, listQuery, refresh, ssl, sslQuery, summary } =
     useWebsiteDetail(serverId, siteId, focused);
+  const type = detail?.type || summary?.type || '';
+  const proxy = useProxyRules(serverId, siteId, focused && type === 'proxy');
+  const sortedRules = useMemo(() => sortProxyRules(proxy.rules), [proxy.rules]);
 
   const back = () => router.back();
 
@@ -163,7 +168,6 @@ export function WebsiteDetailScreen() {
   const title = detail?.alias || summary?.alias || domain || t('websites.title');
   const status = websiteStatus(detail?.status ?? summary?.status ?? '');
   const runtime = detail?.runtimeName || detail?.appName || summary?.runtimeName || '';
-  const type = detail?.type || summary?.type || '';
   const daysLeft = ssl?.daysLeft ?? summary?.sslDaysLeft ?? null;
   const sslState = sslStatus(daysLeft);
   const sslTone = toneColors(theme, sslState.tone);
@@ -254,6 +258,90 @@ export function WebsiteDetailScreen() {
               ].filter((row) => row.value.length > 0)}
               testID="website-info-card"
             />
+
+            {type === 'proxy' ? (
+              <Card testID="website-proxy-rules">
+                <View style={{ gap: theme.spacing['2'] }}>
+                  <Text
+                    style={{
+                      ...textStyle(theme, 'cardTitle'),
+                      color: theme.color['text.primary'],
+                    }}
+                  >
+                    {t('websites.detail.rulesTitle')}
+                  </Text>
+                  {proxy.query.isLoading && proxy.rules.length === 0 ? (
+                    <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                      {t('websites.detail.rulesLoading')}
+                    </Text>
+                  ) : null}
+                  {!proxy.query.isLoading && proxy.rules.length === 0 ? (
+                    <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                      {t('websites.detail.rulesEmpty')}
+                    </Text>
+                  ) : null}
+                  {sortedRules.map((rule, index) => (
+                    <Pressable
+                      accessibilityLabel={`${rule.match} ${rule.proxyPass}`}
+                      accessibilityRole="button"
+                      key={rule.name}
+                      onPress={() =>
+                        router.push({
+                          params: {
+                            ruleIndex: String(index),
+                            serverId,
+                            siteId: String(siteId),
+                          },
+                          pathname: '/(tabs)/website/[siteId]/rules/[ruleIndex]',
+                        })
+                      }
+                      style={({ pressed }) => ({
+                        alignItems: 'center',
+                        borderTopColor: theme.color['border.hairline'],
+                        borderTopWidth: index === 0 ? 0 : theme.borderWidth.hairline,
+                        flexDirection: 'row',
+                        gap: theme.spacing['2'],
+                        minHeight: layoutConfig.touchTargetMin,
+                        opacity: pressed ? theme.opacity : 1,
+                        paddingVertical: theme.spacing['2'],
+                      })}
+                      testID={`website-proxy-rule-${index}`}
+                    >
+                      <View style={{ flex: 1, gap: theme.spacing['1'] }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            ...textStyle(theme, 'bodyMedium'),
+                            color: theme.color['text.primary'],
+                          }}
+                        >
+                          {rule.match === '/'
+                            ? t('websites.detail.ruleDefault')
+                            : rule.match}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            ...textStyle(theme, 'code'),
+                            color: theme.color['text.muted'],
+                          }}
+                        >
+                          {rule.proxyPass}
+                        </Text>
+                      </View>
+                      <StatusChip
+                        label={
+                          isProxyRuleEditable(rule)
+                            ? t('websites.detail.ruleEdit')
+                            : t('websites.detail.ruleReadonly')
+                        }
+                        tone={isProxyRuleEditable(rule) ? 'brand' : 'neutral'}
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
 
             <Card testID="website-ssl-card">
               <View style={{ gap: theme.spacing['3'] }}>

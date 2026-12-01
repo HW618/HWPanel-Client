@@ -7,6 +7,7 @@
 - 2026-11-27 / T01 / 初版；修正 07 子页缺导航边、08/09 别名不一致
 - 2026-12-01 / T12 / “更多”拆为“设置”和独立“网站”，新增导航、概览与快捷入口设置
 - 2026-12-01 / R1 / 增加二期切片灰度：`sliceRoutes` + `publishedSlices`，未发布切片路由仍视为表外
+- 2026-12-01 / R2 / `publishedSlices: ["R2"]`，放行 `/(tabs)/website/new` 与 `/(tabs)/website/[siteId]/rules/[ruleIndex]`
 
 ## 1. 表
 

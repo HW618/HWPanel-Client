@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-/** Standalone read-only website feature page. */
+/** Website feature page: list, detail, create and proxy-rule editor. */
 export default function WebsiteLayout() {
   return <Stack screenOptions={{ headerShown: false }} />;
 }

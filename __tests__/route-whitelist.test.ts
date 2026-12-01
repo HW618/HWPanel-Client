@@ -25,6 +25,22 @@ function readWhitelist(): string[] {
 
 const whitelist = readWhitelist();
 
+/**
+ * Effective whitelist = contract table + routes of published roadmap slices
+ * (contracts/local/routes.md §5). Unpublished slice routes stay outside.
+ */
+function readPublishedSliceRoutes(): string[] {
+  const policy = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'src/core/scope/policy.json'), 'utf8'),
+  ) as {
+    publishedSlices: string[];
+    sliceRoutes: Record<string, string[]>;
+  };
+  return policy.publishedSlices.flatMap((slice) => policy.sliceRoutes[slice] ?? []);
+}
+
+const effectiveWhitelist = [...whitelist, ...readPublishedSliceRoutes()];
+
 function patternMatches(pattern: string, route: string): boolean {
   const expression = pattern
     .split('/')
@@ -44,8 +60,8 @@ function isWhitelisted(route: string): boolean {
   const normalized = normalizeRoute(route);
   // Group segments such as `/(tabs)` are containers, not leaf routes.
   return (
-    whitelist.some((pattern) => patternMatches(pattern, normalized)) ||
-    whitelist.some((pattern) => pattern.startsWith(`${normalized}/`))
+    effectiveWhitelist.some((pattern) => patternMatches(pattern, normalized)) ||
+    effectiveWhitelist.some((pattern) => pattern.startsWith(`${normalized}/`))
   );
 }
 
@@ -95,6 +111,14 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     for (const route of banned) {
       expect(isWhitelisted(route)).toBe(false);
     }
+  });
+
+  it('admits only the published slice routes (R2), not later milestones', () => {
+    expect(isWhitelisted('/(tabs)/website/new')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/4/rules/1')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/4/domains')).toBe(false);
+    expect(isWhitelisted('/(tabs)/logs')).toBe(false);
+    expect(isWhitelisted('/(tabs)/tasks/1/schedule')).toBe(false);
   });
 
   it('registers no route file outside the whitelist', () => {
