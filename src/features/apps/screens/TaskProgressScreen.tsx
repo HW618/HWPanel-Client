@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -48,7 +49,7 @@ export function TaskProgressScreen() {
   const taskId = paramOf(params.taskId);
   const appName = paramOf(params.appName);
 
-  const { lines, status } = useTaskProgress(serverId, taskId);
+  const { lines, readError, retry, retrying, status } = useTaskProgress(serverId, taskId);
   const [follow, setFollow] = useState(true);
   const [search, setSearch] = useState('');
 
@@ -162,6 +163,37 @@ export function TaskProgressScreen() {
             >
               {t('apps.task.failedHint')}
             </Text>
+          ) : null}
+          {status === 'running' && readError != null ? (
+            <View
+              style={{
+                alignItems: 'center',
+                flexDirection: 'row',
+                gap: theme.spacing['2'],
+                marginTop: theme.spacing['2'],
+              }}
+              testID="task-read-error"
+            >
+              <Text
+                style={{
+                  ...textStyle(theme, 'caption'),
+                  color: retrying ? theme.color['status.warning'] : theme.color['status.danger'],
+                  flex: 1,
+                }}
+              >
+                {readError instanceof PanelRequestError
+                  ? readError.panelError.message
+                  : t('errors.network')}
+              </Text>
+              {!retrying ? (
+                <Button
+                  label={t('apps.retry')}
+                  onPress={retry}
+                  testID="task-retry"
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
           ) : null}
         </Card>
 

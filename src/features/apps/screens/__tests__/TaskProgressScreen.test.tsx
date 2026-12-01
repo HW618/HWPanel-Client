@@ -4,7 +4,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { createPanelError } from '@/core/errors/catalogue';
 import { i18n } from '@/core/i18n';
+import { MAX_LOG_LINES } from '@/core/logging/logBuffer';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { METRICS } from '@/core/ui/__tests__/helpers';
@@ -175,5 +177,119 @@ describe('TaskProgressScreen', () => {
       pathname: '/(tabs)/apps',
       params: { mode: 'installed', serverId: 'srv-1' },
     });
+  });
+
+  it('keeps running status on transient network read errors and recovers on retry', async () => {
+    const networkError = createPanelError({ kind: 'network' });
+    mockRequest
+      .mockResolvedValueOnce({
+        data: { lines: ['Step 1'], taskStatus: 'Executing', totalLines: 1 },
+        ok: true,
+      })
+      .mockResolvedValueOnce({ error: networkError, ok: false })
+      .mockResolvedValueOnce({
+        data: { lines: ['Step 1', 'Step 2'], taskStatus: 'Success', totalLines: 2 },
+        ok: true,
+      });
+
+    renderScreen();
+    await flush();
+    await flush();
+    expect(await screen.findByText('Step 1')).toBeOnTheScreen();
+
+    await flush(3000);
+    expect(screen.getByText(t('apps.task.status.running'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('task-failed-hint')).toBeNull();
+    expect(screen.getByTestId('task-read-error')).toHaveTextContent(networkError.message);
+    expect(screen.queryByTestId('task-retry')).toBeNull();
+    expect(screen.getByText('Step 1')).toBeOnTheScreen();
+
+    await flush(3000);
+    expect(screen.queryByTestId('task-read-error')).toBeNull();
+    expect(screen.getByText('Step 2')).toBeOnTheScreen();
+    expect(screen.getByText(t('apps.task.status.success'))).toBeOnTheScreen();
+  });
+
+  it('offers manual retry after auto-retries are exhausted without duplicating logs', async () => {
+    const networkError = createPanelError({ kind: 'network' });
+    mockRequest
+      .mockResolvedValueOnce({
+        data: { lines: ['Line 1'], taskStatus: 'Executing', totalLines: 1 },
+        ok: true,
+      })
+      .mockResolvedValueOnce({ error: networkError, ok: false })
+      .mockResolvedValueOnce({ error: networkError, ok: false })
+      .mockResolvedValueOnce({ error: networkError, ok: false })
+      .mockResolvedValueOnce({ error: networkError, ok: false })
+      .mockResolvedValueOnce({
+        data: { lines: ['Line 1', 'Line 2'], taskStatus: 'Success', totalLines: 2 },
+        ok: true,
+      });
+
+    renderScreen();
+    await flush();
+    await flush();
+    expect(await screen.findByText('Line 1')).toBeOnTheScreen();
+
+    // 1 initial failure + 3 automatic retries => pauses with manual retry button
+    await flush(3000);
+    await flush(3000);
+    await flush(3000);
+    await flush(3000);
+
+    expect(screen.getByText(t('apps.task.status.running'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('task-failed-hint')).toBeNull();
+    expect(screen.getByTestId('task-retry')).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId('task-retry'));
+    await flush();
+
+    expect(screen.queryByTestId('task-read-error')).toBeNull();
+    expect(screen.getByText(t('apps.task.status.success'))).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByText(t('apps.task.copy')));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Line 1\nLine 2');
+  });
+
+  it('caps buffered task logs at MAX_LOG_LINES while preserving absolute read offset', async () => {
+    const makeLines = (start: number, count: number) =>
+      Array.from({ length: count }, (_, index) => `line-${start + index}`);
+
+    mockRequest
+      .mockResolvedValueOnce({
+        data: { lines: makeLines(1, 500), taskStatus: 'Executing', totalLines: 500 },
+        ok: true,
+      })
+      .mockResolvedValueOnce({
+        data: { lines: makeLines(501, 500), taskStatus: 'Executing', totalLines: 1000 },
+        ok: true,
+      })
+      .mockResolvedValueOnce({
+        data: { lines: makeLines(701, 500), taskStatus: 'Executing', totalLines: 1200 },
+        ok: true,
+      })
+      .mockResolvedValueOnce({
+        data: { lines: makeLines(706, 500), taskStatus: 'Success', totalLines: 1205 },
+        ok: true,
+      });
+
+    renderScreen();
+    await flush();
+    await flush();
+    expect(await screen.findByText('line-1')).toBeOnTheScreen();
+
+    await flush(3000);
+    await flush(3000);
+    await flush(3000);
+    await flush();
+
+    expect(screen.getByText(t('apps.task.status.success'))).toBeOnTheScreen();
+    fireEvent.press(screen.getByText(t('apps.task.copy')));
+
+    const copied = (Clipboard.setStringAsync as jest.Mock).mock.calls[0]?.[0] as string;
+    const copiedLines = copied.split('\n');
+    expect(copiedLines).toHaveLength(MAX_LOG_LINES);
+    expect(copiedLines[0]).toBe('line-206');
+    expect(copiedLines.at(-1)).toBe('line-1205');
   });
 });
