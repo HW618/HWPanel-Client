@@ -1,6 +1,8 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
 
 import {
+  CRON_RECORD_WINDOW_MS,
+  createRecentRecordWindow,
   deleteCronTask,
   fetchCronRecordLog,
   fetchCronRecords,
@@ -86,6 +88,46 @@ describe('cron API', () => {
         path: '/cronjobs/search/records',
       }),
     );
+  });
+
+  it('builds a fresh 7-day window at request time when omitted', async () => {
+    jest.useFakeTimers();
+    try {
+      const t0 = new Date('2026-11-30T12:00:00.000Z');
+      jest.setSystemTime(t0);
+      expect(createRecentRecordWindow()).toEqual({
+        endTime: '2026-11-30T12:00:00.000Z',
+        startTime: new Date(t0.getTime() - CRON_RECORD_WINDOW_MS).toISOString(),
+      });
+
+      const session = sessionMock(() => ok({ items: [], total: 0 }));
+      await fetchCronRecords(session, 3);
+
+      const t1 = new Date('2026-11-30T12:05:00.000Z');
+      jest.setSystemTime(t1);
+      await fetchCronRecords(session, 3);
+
+      expect(session.request).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          body: expect.objectContaining({
+            endTime: '2026-11-30T12:00:00.000Z',
+            startTime: '2026-11-23T12:00:00.000Z',
+          }),
+        }),
+      );
+      expect(session.request).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          body: expect.objectContaining({
+            endTime: '2026-11-30T12:05:00.000Z',
+            startTime: '2026-11-23T12:05:00.000Z',
+          }),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('returns the record log text', async () => {

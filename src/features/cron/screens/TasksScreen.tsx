@@ -22,10 +22,11 @@ import {
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
-import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
+import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 
 import {
+  createRecentRecordWindow,
   cronKeys,
   deleteCronTask,
   fetchCronRecords,
@@ -49,8 +50,6 @@ const FILTER_KEYS = {
 } as const;
 
 type Filter = keyof typeof FILTER_KEYS;
-
-const RECORD_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function TasksScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[] }>();
@@ -123,12 +122,6 @@ export function TasksScreen() {
     }
   }, [refresh]);
 
-  const recordWindow = () => {
-    const end = new Date();
-    const start = new Date(end.getTime() - RECORD_WINDOW_MS);
-    return { endTime: end.toISOString(), startTime: start.toISOString() };
-  };
-
   const runTask = useCallback(
     async (task: CronTask) => {
       if (session == null) {
@@ -159,7 +152,7 @@ export function TasksScreen() {
       }
       setPending({ action: 'stop', id: task.id });
       try {
-        const records = await fetchCronRecords(session, task.id, recordWindow());
+        const records = await fetchCronRecords(session, task.id, createRecentRecordWindow());
         const running = records.find(
           (record) => record.status === 'Waiting' || record.status === 'Running',
         );
@@ -371,6 +364,7 @@ export function TasksScreen() {
         }}
         onClose={() => setSheetOpen(false)}
         onSelect={(nextId) => {
+          setActiveServerId(nextId);
           setSheetOpen(false);
           router.replace({ pathname: '/(tabs)/tasks', params: { serverId: nextId } });
         }}

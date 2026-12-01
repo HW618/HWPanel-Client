@@ -77,15 +77,22 @@ export async function deleteCronTask(session: PanelSession, id: number): Promise
   });
 }
 
+export const CRON_RECORD_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 export interface RecordWindow {
   startTime: string;
   endTime: string;
 }
 
+export function createRecentRecordWindow(now: Date = new Date()): RecordWindow {
+  const start = new Date(now.getTime() - CRON_RECORD_WINDOW_MS);
+  return { endTime: now.toISOString(), startTime: start.toISOString() };
+}
+
 export async function fetchCronRecords(
   session: PanelSession,
   cronjobId: number,
-  window: RecordWindow,
+  window: RecordWindow = createRecentRecordWindow(),
 ): Promise<CronRecord[]> {
   return parseCronRecords(
     await requestOrThrow(session, {

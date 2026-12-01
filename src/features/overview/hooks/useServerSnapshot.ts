@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 
 import { useOverviewPollMs } from '@/core/preferences/preferences';
-import { getServer } from '@/features/servers/api/serverRegistry';
-import { openServerSession } from '@/features/servers/api/session';
+import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { fetchHostSummary, fetchSnapshot, overviewKeys } from '../api/overview';
 
@@ -15,22 +14,7 @@ import { fetchHostSummary, fetchSnapshot, overviewKeys } from '../api/overview';
  */
 export function useServerSnapshot(serverId: string, active: boolean, net = 'all') {
   const pollMs = useOverviewPollMs();
-  const serverQuery = useQuery({
-    queryKey: [serverId, 'record'],
-    queryFn: () => getServer(serverId),
-    enabled: serverId.length > 0,
-    staleTime: 30_000,
-  });
-  const server = serverQuery.data ?? null;
-
-  const sessionQuery = useQuery({
-    queryKey: [serverId, 'session'],
-    queryFn: () => openServerSession(serverId),
-    enabled: server != null,
-    retry: false,
-    staleTime: Infinity,
-  });
-  const session = sessionQuery.data ?? null;
+  const { server, serverQuery, session, sessionQuery } = useServerSession(serverId);
 
   const hostQuery = useQuery({
     queryKey: overviewKeys.host(serverId),

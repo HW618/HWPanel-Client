@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { createPanelError } from '@/core/errors';
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { i18n } from '@/core/i18n';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
@@ -177,6 +179,80 @@ describe('MetricDrilldownScreen', () => {
     renderScreen();
 
     expect(await screen.findByText(t('metrics.history.disabledTitle'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-error')).toBeNull();
+    expect(screen.queryByTestId('history-empty')).toBeNull();
+    expect(screen.queryByTestId('history-loading')).toBeNull();
+  });
+
+  it('shows the empty state when monitoring is enabled but no samples exist', async () => {
+    mockFetchHistory.mockResolvedValue({ points: [], unit: 'percent' });
+
+    renderScreen();
+
+    expect(await screen.findByTestId('history-empty')).toBeOnTheScreen();
+    expect(screen.getByText(t('metrics.history.emptyTitle'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-error')).toBeNull();
+    expect(screen.queryByTestId('history-disabled')).toBeNull();
+  });
+
+  it('shows loading skeletons while the initial history query is pending', async () => {
+    mockFetchHistory.mockImplementation(() => new Promise(() => {}));
+
+    renderScreen();
+
+    expect(await screen.findByText('Neoverse-N1')).toBeOnTheScreen();
+    expect(screen.getByTestId('history-loading')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-error')).toBeNull();
+    expect(screen.queryByTestId('history-empty')).toBeNull();
+    expect(screen.queryByTestId('history-disabled')).toBeNull();
+  });
+
+  it('shows a retryable error on initial history failure while preserving live metrics', async () => {
+    const failure = new PanelRequestError(createPanelError({ kind: 'timeout' }));
+    mockFetchHistory.mockRejectedValueOnce(failure).mockResolvedValueOnce({
+      points: [{ at: Date.parse('2026-11-30T18:15:00+08:00'), value: 42 }],
+      unit: 'percent',
+    });
+
+    renderScreen();
+
+    expect(await screen.findByTestId('history-error')).toBeOnTheScreen();
+    expect(screen.getByText(t('metrics.history.errorTitle'))).toBeOnTheScreen();
+    expect(screen.getByText(failure.panelError.message)).toBeOnTheScreen();
+    // Live metrics card stays visible above the failed history section.
+    expect(screen.getByText('Neoverse-N1')).toBeOnTheScreen();
+    expect(screen.getByText(t('metrics.cpu.cores', { core: 2, logical: 4 }))).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-loading')).toBeNull();
+    expect(screen.queryByTestId('history-empty')).toBeNull();
+    expect(screen.queryByTestId('history-disabled')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText(t('metrics.history.retry')));
+    });
+
+    expect(await screen.findByTestId('trend-chart')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-error')).toBeNull();
+    expect(mockFetchHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a retryable error when monitor setting fails alongside empty history and recovers on retry', async () => {
+    mockFetchSetting
+      .mockRejectedValueOnce(new PanelRequestError(createPanelError({ kind: 'network' })))
+      .mockResolvedValueOnce({ enabled: false });
+    mockFetchHistory.mockResolvedValue({ points: [], unit: 'percent' });
+
+    renderScreen();
+
+    expect(await screen.findByTestId('history-error')).toBeOnTheScreen();
+    expect(screen.getByText('Neoverse-N1')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-empty')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText(t('metrics.history.retry')));
+    });
+
+    expect(await screen.findByTestId('history-disabled')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-error')).toBeNull();
   });
 
   it('lists live processes from the read-only stream', async () => {

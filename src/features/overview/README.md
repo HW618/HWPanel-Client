@@ -18,6 +18,6 @@
 - `components/*`：顶部切换胶囊、主机摘要、三环资源卡、网络/磁盘 I/O 卡、进程 Top5、
   下钻明细卡（CPU 每核 / 内存拆分 / 磁盘挂载 / 网卡选择 / 进程表）、趋势图与 1h/6h/24h。
 - `screens/OverviewScreen.tsx`：概览编排；三环与卡片点击进入 `overview/metrics/[tab]`。
-- `screens/MetricDrilldownScreen.tsx`：五 Tab 下钻；历史两种空态（未开启监控 / 区间无数据）。
+- `screens/MetricDrilldownScreen.tsx`：五 Tab 下钻；历史区分加载 / 未开启监控 / 区间无数据 / 首次加载失败可重试（保留上方实时指标）。
 
 只读：进程卡与进程表不带任何结束进程入口（AC-03.2 / AC-08）。

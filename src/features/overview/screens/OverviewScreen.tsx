@@ -12,6 +12,7 @@ import { Button, Card, ErrorState, IconButton, Skeleton, textStyle } from '@/cor
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { StatusDot } from '@/core/ui/StatusDot';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
+import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { PanelRequestError } from '../api/overview';
 import { rootDisk } from '../api/parse';
@@ -26,7 +27,9 @@ import { useTransferRates } from '../hooks/useTransferRates';
 
 export function OverviewScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[] }>();
-  const serverId = (Array.isArray(params.serverId) ? params.serverId[0] : params.serverId) ?? '';
+  const serverId = useActiveServerId(
+    Array.isArray(params.serverId) ? params.serverId[0] : params.serverId,
+  );
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -267,6 +270,7 @@ export function OverviewScreen() {
         }}
         onClose={() => setSheetOpen(false)}
         onSelect={(nextId) => {
+          setActiveServerId(nextId);
           setSheetOpen(false);
           router.replace({ pathname: '/(tabs)/overview', params: { serverId: nextId } });
         }}

@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { useTranslation } from '@/core/i18n';
 import { usePollingGate } from '@/core/query/polling';
 import { useAppTheme } from '@/core/theme';
@@ -96,20 +97,54 @@ export function MetricDrilldownScreen() {
     staleTime: 60_000,
   });
 
+  const historyPoints = historyQuery.data?.points ?? [];
+  const historyError =
+    historyQuery.data == null
+      ? historyQuery.error
+      : historyPoints.length === 0
+        ? settingQuery.error
+        : null;
+  const historyLoading =
+    (historyQuery.data == null && (historyQuery.error == null || historyQuery.isFetching)) ||
+    (historyQuery.data != null &&
+      historyPoints.length === 0 &&
+      settingQuery.data == null &&
+      (settingQuery.error == null || settingQuery.isFetching));
+
   const historyStatus: HistoryStatus = monitorDisabled
     ? 'disabled'
-    : historyQuery.data == null
+    : historyLoading
       ? 'loading'
-      : 'ready';
+      : historyError != null
+        ? 'error'
+        : 'ready';
+  const historyErrorMessage =
+    historyError instanceof PanelRequestError ? historyError.panelError.message : undefined;
 
   const stream = useProcessStream(session, tab === 'processes');
   const { refetch } = source;
+  const onRetryHistory = useCallback(async () => {
+    if (!historyEnabled || session == null) {
+      return;
+    }
+    if (settingQuery.error != null || settingQuery.data == null) {
+      const setting = await settingQuery.refetch();
+      if (setting.data?.enabled === false) {
+        return;
+      }
+    }
+    await historyQuery.refetch();
+  }, [historyEnabled, historyQuery, session, settingQuery]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       await refetch();
-      if (historyEnabled) {
-        await historyQuery.refetch();
+      if (historyEnabled && session != null) {
+        const setting = await settingQuery.refetch();
+        if (setting.data?.enabled !== false) {
+          await historyQuery.refetch();
+        }
       }
       if (tab === 'processes') {
         stream.reload();
@@ -117,7 +152,7 @@ export function MetricDrilldownScreen() {
     } finally {
       setRefreshing(false);
     }
-  }, [historyEnabled, historyQuery, refetch, stream, tab]);
+  }, [historyEnabled, historyQuery, refetch, session, settingQuery, stream, tab]);
 
   const missing =
     serverId.length === 0 ||
@@ -265,7 +300,11 @@ export function MetricDrilldownScreen() {
             {tab !== 'processes' ? (
               <HistorySection
                 color={historyColor(theme, tab)}
+                errorMessage={historyErrorMessage}
                 onChangeRange={setRange}
+                onRetry={() => {
+                  void onRetryHistory();
+                }}
                 range={range}
                 series={historyQuery.data}
                 status={historyStatus}

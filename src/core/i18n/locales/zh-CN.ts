@@ -864,6 +864,9 @@ const zhCN = {
         '当前 1Panel 面板尚未开启系统监控历史记录，请前往 1Panel Web 端开启监控配置；上方实时指标不受影响。',
       emptyTitle: '所选时间段暂无数据',
       emptyBody: '监控历史已开启，但该时间段没有采样记录。',
+      errorTitle: '历史趋势加载失败',
+      errorBody: '无法获取监控历史数据，上方实时指标不受影响，请稍后重试。',
+      retry: '重试',
     },
     cpu: {
       model: '处理器',

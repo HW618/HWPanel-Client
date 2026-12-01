@@ -64,7 +64,7 @@ describe('HistorySection', () => {
   });
 
   it('explains an empty but enabled range', () => {
-    const { getByText } = renderWithTheme(
+    const { getByTestId, getByText, queryByTestId } = renderWithTheme(
       <HistorySection
         onChangeRange={jest.fn()}
         range="24h"
@@ -74,6 +74,61 @@ describe('HistorySection', () => {
       />,
     );
 
+    expect(getByTestId('history-empty')).toBeTruthy();
     expect(getByText(t('metrics.history.emptyTitle'))).toBeTruthy();
+    expect(queryByTestId('history-error')).toBeNull();
+    expect(queryByTestId('history-disabled')).toBeNull();
+    expect(queryByTestId('history-loading')).toBeNull();
+  });
+
+  it('shows loading skeletons while the initial history request is in flight', () => {
+    const { getByTestId, queryByTestId } = renderWithTheme(
+      <HistorySection onChangeRange={jest.fn()} range="1h" status="loading" width={300} />,
+    );
+
+    expect(getByTestId('history-loading')).toBeTruthy();
+    expect(queryByTestId('history-error')).toBeNull();
+    expect(queryByTestId('history-empty')).toBeNull();
+    expect(queryByTestId('history-disabled')).toBeNull();
+    expect(queryByTestId('trend-chart')).toBeNull();
+  });
+
+  it('shows a retryable error state distinct from empty, disabled and loading', () => {
+    const onRetry = jest.fn();
+    const { getByTestId, getByText, queryByTestId } = renderWithTheme(
+      <HistorySection
+        errorMessage={t('errors.timeout')}
+        onChangeRange={jest.fn()}
+        onRetry={onRetry}
+        range="1h"
+        status="error"
+        width={300}
+      />,
+    );
+
+    expect(getByTestId('history-error')).toBeTruthy();
+    expect(getByText(t('metrics.history.errorTitle'))).toBeTruthy();
+    expect(getByText(t('errors.timeout'))).toBeTruthy();
+    expect(queryByTestId('history-loading')).toBeNull();
+    expect(queryByTestId('history-empty')).toBeNull();
+    expect(queryByTestId('history-disabled')).toBeNull();
+    expect(queryByTestId('trend-chart')).toBeNull();
+
+    fireEvent.press(getByText(t('metrics.history.retry')));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the default history error body when no error message is supplied', () => {
+    const { getByText } = renderWithTheme(
+      <HistorySection
+        onChangeRange={jest.fn()}
+        onRetry={jest.fn()}
+        range="1h"
+        status="error"
+        width={300}
+      />,
+    );
+
+    expect(getByText(t('metrics.history.errorBody'))).toBeTruthy();
   });
 });

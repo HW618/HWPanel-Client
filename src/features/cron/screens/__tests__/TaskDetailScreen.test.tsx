@@ -214,4 +214,52 @@ describe('TaskDetailScreen', () => {
 
     expect(await screen.findByTestId('task-detail-gone')).toBeOnTheScreen();
   });
+
+  it('generates a fresh 7-day window on every history refresh', async () => {
+    jest.useFakeTimers({
+      doNotFake: [
+        'clearImmediate',
+        'clearInterval',
+        'clearTimeout',
+        'nextTick',
+        'queueMicrotask',
+        'setImmediate',
+        'setInterval',
+        'setTimeout',
+      ],
+    });
+
+    try {
+      jest.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+      mockFetchTasks.mockResolvedValue([
+        task({
+          lastRecordStatus: 'Success',
+          lastRecordTime: '2026-11-30 03:00:00',
+          running: false,
+        }),
+      ]);
+      mockFetchRecords.mockResolvedValue([
+        record({ id: 8, intervalMs: 8000, startTime: '2026-11-30 02:00:00', status: 'Success' }),
+      ]);
+
+      renderScreen();
+      await screen.findByTestId('cron-record-8');
+      expect(mockFetchRecords).toHaveBeenCalledTimes(1);
+      expect(mockFetchRecords).toHaveBeenLastCalledWith(expect.anything(), 1, {
+        endTime: '2026-11-30T10:00:00.000Z',
+        startTime: '2026-11-23T10:00:00.000Z',
+      });
+
+      jest.setSystemTime(new Date('2026-11-30T10:15:00.000Z'));
+      fireEvent.press(screen.getByTestId('task-detail-refresh'));
+
+      await waitFor(() => expect(mockFetchRecords).toHaveBeenCalledTimes(2));
+      expect(mockFetchRecords).toHaveBeenLastCalledWith(expect.anything(), 1, {
+        endTime: '2026-11-30T10:15:00.000Z',
+        startTime: '2026-11-23T10:15:00.000Z',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
