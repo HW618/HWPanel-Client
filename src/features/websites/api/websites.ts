@@ -7,8 +7,10 @@ import {
   normalizeDomain,
 } from '../formValidation';
 import {
+  parseAcmeAccounts,
   parseCertificates,
   parseCertificate,
+  parseCreatedCertificateId,
   parseHttpsConfig,
   parseProxyRules,
   parseWebsiteDetail,
@@ -18,6 +20,8 @@ import {
   parseWebsites,
 } from './parse';
 import type {
+  AcmeAccount,
+  CertificateCreateInput,
   CertificateSummary,
   HttpsConfig,
   ProxyRule,
@@ -37,6 +41,7 @@ import type {
  * Every other write endpoint is absent from this module by design.
  */
 export const websiteKeys = {
+  acmeAccounts: (serverId: string) => [serverId, 'websites', 'acme', 'list'] as const,
   certificates: (serverId: string) => [serverId, 'websites', 'certificates', 'list'] as const,
   certificate: (serverId: string, id: number) =>
     [serverId, 'websites', 'certificates', id] as const,
@@ -303,6 +308,52 @@ export async function fetchCertificate(
   return parseCertificate(
     await requestOrThrow(session, { method: 'GET', path: `/websites/ssl/${id}` }),
   );
+}
+
+/**
+ * R8: ACME accounts available for HTTP-01 issuance. The panel's create
+ * endpoint rejects a certificate without one, so the apply form needs this
+ * list before it can submit.
+ */
+export async function fetchAcmeAccounts(session: PanelSession): Promise<AcmeAccount[]> {
+  return parseAcmeAccounts(
+    await requestOrThrow(session, {
+      body: { page: 1, pageSize: 100 },
+      method: 'POST',
+      path: '/websites/acme/search',
+    }),
+  );
+}
+
+/**
+ * R8: create an HTTP-01 certificate record. The panel validates the ACME
+ * account synchronously and then issues asynchronously in a goroutine; the
+ * returned id is the certificate to poll. A 200 here is never "signed".
+ */
+export async function createCertificate(
+  session: PanelSession,
+  input: CertificateCreateInput,
+): Promise<number> {
+  const payload = await requestOrThrow(session, {
+    body: {
+      acmeAccountId: input.acmeAccountId,
+      autoRenew: input.autoRenew,
+      keyType: input.keyType.length > 0 ? input.keyType : 'RSA2048',
+      primaryDomain: input.primaryDomain.trim().toLowerCase(),
+      provider: 'http',
+    },
+    method: 'POST',
+    path: '/websites/ssl',
+  });
+  const id = parseCreatedCertificateId(payload);
+  if (id <= 0) {
+    throw new PanelRequestError({
+      kind: 'business',
+      message: 'Certificate id missing from panel response',
+      retryable: true,
+    });
+  }
+  return id;
 }
 
 /**

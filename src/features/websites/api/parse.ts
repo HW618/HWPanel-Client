@@ -1,4 +1,5 @@
 import type {
+  AcmeAccount,
   CertificateSummary,
   HttpsConfig,
   ProxyRule,
@@ -150,6 +151,7 @@ export function parseCertificate(payload: unknown, now = Date.now()): Certificat
     domains: domainsOf(item.domains),
     expireDate,
     id: numOf(item.id),
+    message: textOf(item.message),
     organization: textOf(item.organization),
     primaryDomain: textOf(item.primaryDomain),
     provider: textOf(item.provider),
@@ -161,6 +163,28 @@ export function parseCertificate(payload: unknown, now = Date.now()): Certificat
 
 export function parseCertificates(payload: unknown, now = Date.now()): CertificateSummary[] {
   return itemsOf(payload).map((item) => parseCertificate(item, now));
+}
+
+/**
+ * ACME accounts for the HTTP-01 apply form. Only the fields the form needs;
+ * private key / EAB material never leaves the panel response parser.
+ */
+export function parseAcmeAccounts(payload: unknown): AcmeAccount[] {
+  return itemsOf(payload)
+    .map((raw) => {
+      const item = recordOf(raw);
+      return {
+        id: numOf(item.id),
+        keyType: textOf(item.keyType),
+        type: textOf(item.type),
+      };
+    })
+    .filter((account) => account.id > 0);
+}
+
+/** `POST /websites/ssl` echoes the created row; only the id is used. */
+export function parseCreatedCertificateId(payload: unknown): number {
+  return numOf(recordOf(payload).id);
 }
 
 export function parseHttpsConfig(payload: unknown, now = Date.now()): HttpsConfig {

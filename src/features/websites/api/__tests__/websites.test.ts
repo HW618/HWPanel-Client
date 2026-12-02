@@ -5,8 +5,10 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import {
   addWebsiteDomain,
   bindWebsiteCertificate,
+  createCertificate,
   deleteWebsiteDomain,
   disableWebsiteHttps,
+  fetchAcmeAccounts,
   fetchWebsiteDetail,
   fetchWebsiteDomains,
   fetchWebsiteSsl,
@@ -131,5 +133,55 @@ describe('website API', () => {
       method: 'POST',
       path: '/websites/ssl/obtain',
     });
+  });
+
+  it('reads ACME accounts and creates an HTTP-01 certificate', async () => {
+    const session = sessionMock((path) =>
+      path === '/websites/ssl'
+        ? ok({ id: 3, primaryDomain: 'example.com', provider: 'http' })
+        : ok({ items: [{ id: 1, keyType: 'RSA2048', type: 'letsencrypt' }], total: 1 }),
+    );
+
+    expect(await fetchAcmeAccounts(session)).toEqual([
+      { id: 1, keyType: 'RSA2048', type: 'letsencrypt' },
+    ]);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: { page: 1, pageSize: 100 },
+      method: 'POST',
+      path: '/websites/acme/search',
+    });
+
+    await expect(
+      createCertificate(session, {
+        acmeAccountId: 1,
+        autoRenew: true,
+        keyType: 'RSA2048',
+        primaryDomain: ' Example.COM ',
+      }),
+    ).resolves.toBe(3);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: {
+        acmeAccountId: 1,
+        autoRenew: true,
+        keyType: 'RSA2048',
+        primaryDomain: 'example.com',
+        provider: 'http',
+      },
+      method: 'POST',
+      path: '/websites/ssl',
+    });
+  });
+
+  it('rejects a create response without a certificate id', async () => {
+    const session = sessionMock(() => ok({ primaryDomain: 'example.com' }));
+
+    await expect(
+      createCertificate(session, {
+        acmeAccountId: 1,
+        autoRenew: true,
+        keyType: 'RSA2048',
+        primaryDomain: 'example.com',
+      }),
+    ).rejects.toBeInstanceOf(PanelRequestError);
   });
 });

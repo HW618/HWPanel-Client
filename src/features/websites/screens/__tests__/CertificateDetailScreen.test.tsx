@@ -65,6 +65,7 @@ function certificate() {
     domains: ['blog.example.com', 'www.example.com'],
     expireDate: '2026-12-11T00:00:00.000Z',
     id: 2,
+    message: '',
     organization: 'LE',
     primaryDomain: 'blog.example.com',
     provider: 'manual',
@@ -134,6 +135,34 @@ describe('CertificateDetailScreen', () => {
 
     expect(await screen.findByText(t('websites.certs.renewFailed'))).toBeOnTheScreen();
     expect(mockRenew).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an issuance in progress without claiming success', async () => {
+    mockFetchCertificate.mockResolvedValue({
+      ...certificate(),
+      daysLeft: null,
+      expireDate: '2026-12-02T00:00:00.000Z',
+      startDate: '',
+      status: 'applying',
+    });
+    renderScreen();
+
+    expect(await screen.findByTestId('cert-issue-state')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.certs.renewAccepted'))).toBeOnTheScreen();
+    expect(screen.queryByText(t('websites.certs.renewConfirmed'))).toBeNull();
+  });
+
+  it('surfaces the panel issuance failure message', async () => {
+    mockFetchCertificate.mockResolvedValue({
+      ...certificate(),
+      daysLeft: null,
+      message: 'acme: rejectedIdentifier',
+      status: 'applyError',
+    });
+    renderScreen();
+
+    expect(await screen.findByText('acme: rejectedIdentifier')).toBeOnTheScreen();
+    expect(screen.getByTestId('cert-issue-state')).toBeOnTheScreen();
   });
 
   it('goes back from the header', async () => {

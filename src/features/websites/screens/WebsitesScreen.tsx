@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,12 +17,15 @@ import {
   SearchPill,
   Skeleton,
   StatusChip,
+  Toast,
   textStyle,
+  type Tone,
 } from '@/core/ui';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { CertificateSummary, WebsiteSummary } from '../api/types';
+import { CertificateApplySheet } from '../components/CertificateApplySheet';
 import { WebsiteCard } from '../components/WebsiteCard';
 import { formatSslDate } from '../labels';
 import { useCertificates } from '../hooks/useCertificates';
@@ -53,14 +56,30 @@ function CertificateCard({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const days = certificate.daysLeft;
-  const label =
-    days == null
+  const status = certificate.status.toLowerCase();
+  const issued = status === 'ready';
+  const label = issued
+    ? days == null
       ? t('status.ssl.none')
       : days < 0
         ? t('websites.certs.expired')
-        : t('websites.certs.daysLeft', { days });
-  const tone: 'neutral' | 'danger' | 'warning' | 'success' =
-    days == null ? 'neutral' : days < 0 ? 'danger' : days <= 30 ? 'warning' : 'success';
+        : t('websites.certs.daysLeft', { days })
+    : status === 'applying'
+      ? t('websites.certs.status.applying')
+      : /fail|error/.test(status)
+        ? t('websites.certs.status.error')
+        : t('websites.certs.status.unknown');
+  const tone: 'neutral' | 'danger' | 'warning' | 'success' = issued
+    ? days == null
+      ? 'neutral'
+      : days < 0
+        ? 'danger'
+        : days <= 30
+          ? 'warning'
+          : 'success'
+    : /fail|error/.test(status)
+      ? 'danger'
+      : 'warning';
 
   return (
     <Pressable
@@ -125,6 +144,18 @@ export function WebsitesScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [segment, setSegment] = useState<Segment>('sites');
   const [refreshing, setRefreshing] = useState(false);
+  const [certSearchDraft, setCertSearchDraft] = useState('');
+  const [certSearch, setCertSearch] = useState('');
+  const [applyOpen, setApplyOpen] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
+
+  useEffect(() => {
+    if (toast == null) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   useFocusEffect(
     useCallback(() => {
@@ -165,6 +196,36 @@ export function WebsitesScreen() {
       );
     });
   }, [filter, list, search]);
+
+  const shownCertificates = useMemo(() => {
+    const needle = certSearch.trim().toLowerCase();
+    if (needle.length === 0) {
+      return certificates.certificates;
+    }
+    return certificates.certificates.filter((certificate) => {
+      const haystack = [
+        certificate.primaryDomain,
+        certificate.provider,
+        certificate.description,
+        ...certificate.domains,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [certSearch, certificates.certificates]);
+
+  const onCertificateCreated = useCallback(
+    (certificateId: number) => {
+      setApplyOpen(false);
+      setToast({ message: t('websites.certs.applyAccepted'), tone: 'warning' });
+      router.push({
+        pathname: '/(tabs)/website/certificates/[certId]',
+        params: { certId: String(certificateId), created: '1', serverId },
+      });
+    },
+    [router, serverId, t],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -239,7 +300,26 @@ export function WebsitesScreen() {
               onPress={openCreate}
               testID="websites-create"
             />
-          ) : null}
+          ) : (
+            <IconButton
+              accessibilityLabel={t('websites.certs.applyAction')}
+              icon={
+                <Text
+                  style={{
+                    color: theme.color['brand.primary'],
+                    fontFamily: theme.typography.cardTitle.fontFamily,
+                    fontSize: theme.typography.cardTitle.fontSize,
+                    fontWeight: theme.typography.cardTitle.fontWeight,
+                    lineHeight: theme.typography.cardTitle.lineHeight,
+                  }}
+                >
+                  +
+                </Text>
+              }
+              onPress={() => setApplyOpen(true)}
+              testID="certificates-apply-top"
+            />
+          )}
           <IconButton
             accessibilityLabel={t('websites.refresh')}
             disabled={refreshing}
@@ -393,6 +473,14 @@ export function WebsitesScreen() {
               </Text>
             </Card>
 
+            <SearchPill
+              onChangeText={setCertSearchDraft}
+              onSubmitEditing={() => setCertSearch(certSearchDraft)}
+              placeholder={t('websites.certs.searchPlaceholder')}
+              testID="certificates-search"
+              value={certSearchDraft}
+            />
+
             {certificates.query.error != null ? (
               <ErrorState
                 actionLabel={t('websites.retry')}
@@ -425,7 +513,18 @@ export function WebsitesScreen() {
               />
             ) : null}
 
-            {certificates.certificates.map((certificate) => (
+            {!certificates.query.isLoading &&
+            certificates.query.error == null &&
+            certificateCount > 0 &&
+            shownCertificates.length === 0 ? (
+              <EmptyState
+                description={t('websites.certs.emptyFilterBody')}
+                testID="certificates-empty-filter"
+                title={t('websites.certs.emptyFilterTitle')}
+              />
+            ) : null}
+
+            {shownCertificates.map((certificate) => (
               <CertificateCard
                 certificate={certificate}
                 key={certificate.id}
@@ -436,28 +535,47 @@ export function WebsitesScreen() {
         )}
       </ScrollView>
 
-      {segment === 'sites' ? (
-        <View
-          style={{
-            backgroundColor: theme.color['bg.canvas'],
-            borderTopColor: theme.color['border.hairline'],
-            borderTopWidth: theme.borderWidth.hairline,
-            bottom: insets.bottom + layoutConfig.tabBarHeight,
-            left: 0,
-            paddingHorizontal: theme.spacing.pageHorizontal,
-            paddingVertical: theme.spacing['3'],
-            position: 'absolute',
-            right: 0,
-          }}
-        >
+      <View
+        style={{
+          backgroundColor: theme.color['bg.canvas'],
+          borderTopColor: theme.color['border.hairline'],
+          borderTopWidth: theme.borderWidth.hairline,
+          bottom: insets.bottom + layoutConfig.tabBarHeight,
+          left: 0,
+          paddingHorizontal: theme.spacing.pageHorizontal,
+          paddingVertical: theme.spacing['3'],
+          position: 'absolute',
+          right: 0,
+        }}
+      >
+        {segment === 'sites' ? (
           <Button
             fullWidth
             label={t('websites.createAction')}
             onPress={openCreate}
             testID="websites-create-bottom"
           />
-        </View>
+        ) : (
+          <Button
+            fullWidth
+            label={t('websites.certs.applyAction')}
+            onPress={() => setApplyOpen(true)}
+            testID="certificates-apply-bottom"
+            variant="secondary"
+          />
+        )}
+      </View>
+
+      {applyOpen ? (
+        <CertificateApplySheet
+          onClose={() => setApplyOpen(false)}
+          onCreated={onCertificateCreated}
+          serverId={serverId}
+          visible
+        />
       ) : null}
+
+      {toast != null ? <Toast message={toast.message} tone={toast.tone} /> : null}
     </View>
   );
 }

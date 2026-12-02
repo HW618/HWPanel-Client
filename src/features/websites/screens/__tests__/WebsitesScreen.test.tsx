@@ -36,6 +36,8 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  createCertificate: jest.fn(),
+  fetchAcmeAccounts: jest.fn(),
   fetchCertificates: jest.fn(),
   fetchWebsites: jest.fn(),
 }));
@@ -45,6 +47,8 @@ const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
 const mockFetchCertificates = websiteApi.fetchCertificates as jest.Mock;
+const mockFetchAcmeAccounts = websiteApi.fetchAcmeAccounts as jest.Mock;
+const mockCreateCertificate = websiteApi.createCertificate as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -118,6 +122,7 @@ beforeEach(() => {
       domains: ['blog.example.com'],
       expireDate: '2026-12-12T00:00:00.000Z',
       id: 2,
+      message: '',
       organization: 'LE',
       primaryDomain: 'blog.example.com',
       provider: "Let's Encrypt",
@@ -126,6 +131,10 @@ beforeEach(() => {
       type: 'dv',
     },
   ]);
+  mockFetchAcmeAccounts.mockResolvedValue([
+    { id: 1, keyType: 'RSA2048', type: 'letsencrypt' },
+  ]);
+  mockCreateCertificate.mockResolvedValue(7);
 });
 
 describe('WebsitesScreen', () => {
@@ -225,6 +234,7 @@ describe('WebsitesScreen', () => {
 
     expect(await screen.findByTestId('cert-card-2')).toBeOnTheScreen();
     expect(screen.queryByTestId('websites-create-bottom')).toBeNull();
+    expect(screen.getByTestId('certificates-apply-bottom')).toBeOnTheScreen();
     expect(screen.getByText(t('websites.certs.emptyBody'))).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId('cert-card-2'));
@@ -233,6 +243,51 @@ describe('WebsitesScreen', () => {
       pathname: '/(tabs)/website/certificates/[certId]',
       params: { certId: '2', serverId: 'srv-1' },
     });
+  });
+
+  it('applies for an HTTP-01 certificate with the panel ACME account', async () => {
+    renderScreen();
+    await screen.findByText('blog.example.com');
+
+    fireEvent.press(screen.getByTestId('websites-tab-certificates'));
+    await screen.findByTestId('cert-card-2');
+    fireEvent.press(screen.getByTestId('certificates-apply-bottom'));
+
+    expect(await screen.findByTestId('cert-apply-sheet')).toBeOnTheScreen();
+    expect(await screen.findByText(t('websites.certs.applyChip'))).toBeOnTheScreen();
+
+    fireEvent.changeText(
+      await screen.findByTestId('cert-apply-domain-input'),
+      ' New.Example.com ',
+    );
+    fireEvent.press(screen.getByTestId('cert-apply-submit'));
+
+    await waitFor(() =>
+      expect(mockCreateCertificate).toHaveBeenCalledWith(expect.anything(), {
+        acmeAccountId: 1,
+        autoRenew: true,
+        keyType: 'RSA2048',
+        primaryDomain: 'new.example.com',
+      }),
+    );
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/(tabs)/website/certificates/[certId]',
+      params: { certId: '7', created: '1', serverId: 'srv-1' },
+    });
+  });
+
+  it('blocks certificate apply when the panel has no ACME account', async () => {
+    mockFetchAcmeAccounts.mockResolvedValue([]);
+    renderScreen();
+    await screen.findByText('blog.example.com');
+
+    fireEvent.press(screen.getByTestId('websites-tab-certificates'));
+    await screen.findByTestId('cert-card-2');
+    fireEvent.press(screen.getByTestId('certificates-apply-bottom'));
+
+    expect(await screen.findByTestId('cert-apply-no-account')).toBeOnTheScreen();
+    expect(screen.getByTestId('cert-apply-submit')).toBeDisabled();
+    expect(screen.queryByTestId('cert-apply-domain-input')).toBeNull();
   });
 
   it('shows an empty state when the panel has no websites', async () => {

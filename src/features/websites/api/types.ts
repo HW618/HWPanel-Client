@@ -61,12 +61,29 @@ export interface CertificateSummary {
   provider: string;
   organization: string;
   status: string;
+  /** Panel failure text (`applyError`); never contains key material. */
+  message: string;
   startDate: string;
   expireDate: string;
   daysLeft: number | null;
   autoRenew: boolean;
   type: string;
   description: string;
+}
+
+/** R8: one ACME account from `POST /websites/acme/search` (keys dropped). */
+export interface AcmeAccount {
+  id: number;
+  type: string;
+  keyType: string;
+}
+
+/** R8: `POST /websites/ssl` body (HTTP-01, reusing the panel ACME account). */
+export interface CertificateCreateInput {
+  primaryDomain: string;
+  acmeAccountId: number;
+  keyType: string;
+  autoRenew: boolean;
 }
 
 /** R3: `GET /websites/:id/https`; `certificateId == 0` means HTTPS off. */

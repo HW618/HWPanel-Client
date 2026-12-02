@@ -1,8 +1,10 @@
 // i18n-allow-cjk-file -- fixtures keep the panel's Chinese remarks/aliases.
 import {
   daysUntil,
+  parseAcmeAccounts,
   parseCertificates,
   parseCertificate,
+  parseCreatedCertificateId,
   parseHttpsConfig,
   parseWebsiteDetail,
   parseWebsiteDomainEntries,
@@ -120,8 +122,7 @@ describe('website parsers', () => {
     ).toEqual([{ domain: 'blog.example.com', id: 4, port: 80, ssl: false }]);
   });
 
-  it('drops key material from certificate payloads', () => {
-    const raw = {
+  it('drops key material from certificate payloads', () => {    const raw = {
       autoRenew: true,
       description: '',
       domains: 'blog.example.com, www.example.com',
@@ -167,5 +168,32 @@ describe('website parsers', () => {
     expect(
       parseHttpsConfig({ SSL: { id: 0 }, enable: false, httpConfig: '', httpsPort: '443' }),
     ).toMatchObject({ certificate: null, certificateId: 0, enable: false });
+  });
+
+  it('keeps only the ACME fields the apply form needs', () => {
+    const parsed = parseAcmeAccounts({
+      items: [
+        {
+          id: 1,
+          keyType: 'RSA2048',
+          privateKey: '-----BEGIN PRIVATE KEY-----secret',
+          type: 'letsencrypt',
+        },
+        { id: 0, keyType: 'EC256', type: 'zerossl' },
+      ],
+      total: 2,
+    });
+
+    expect(parsed).toEqual([{ id: 1, keyType: 'RSA2048', type: 'letsencrypt' }]);
+    expect(JSON.stringify(parsed)).not.toContain('secret');
+  });
+
+  it('reads the created certificate id and the failure message', () => {
+    expect(parseCreatedCertificateId({ id: 3 })).toBe(3);
+    expect(parseCreatedCertificateId({ id: '3' })).toBe(0);
+
+    expect(
+      parseCertificate({ id: 3, message: 'acme: rejectedIdentifier', status: 'applyError' }, NOW),
+    ).toMatchObject({ id: 3, message: 'acme: rejectedIdentifier', status: 'applyError' });
   });
 });

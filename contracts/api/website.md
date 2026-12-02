@@ -1,4 +1,4 @@
-# 契约 · 网站（只读 + R2 写子集）
+# 契约 · 网站（只读 + R2/R3/R8 写子集）
 
 服务：`/api/v2/websites`（`agent/router/ro_website.go`、`ro_website_ssl.go`）
 
@@ -11,6 +11,9 @@
   `docs/evidence/roadmap/R2/website-create.md`、`proxy-rule.md`。其余写端点仍禁止。
 - 2026-12-01 / R3 / 放行单站启停、域名追加/删除、HTTPS 绑定/解绑、证书列表/详情、续签受理。
   证据见 `docs/evidence/roadmap/R3/*.md`。证书接口返回私钥/证书链，解析层必须丢弃。
+- 2026-12-02 / R8 / 放行证书申请：`POST /websites/acme/search` 读取 ACME 账号、
+  `POST /websites/ssl` 创建 HTTP-01 证书。创建后上游自动异步签发，返回 `id`；
+  客户端轮询原证书，200 仅代表受理。证据见 `docs/evidence/roadmap/R8/cert-apply.md`。
 
 ## 1. 端点
 
@@ -34,6 +37,8 @@
 | 🟢 R3 | POST | `/websites/ssl/search` | `{ page, pageSize, domain, orderBy?, order? }` | `{ total, items }`（含私钥，解析层丢弃） |
 | 🟢 R3 | GET | `/websites/ssl/:id` | — | 单张证书（同上） |
 | 🟢 R3 | POST | `/websites/ssl/obtain` | `{ ID }` | `data: null`，仅表示**受理** |
+| 🟢 R8 | POST | `/websites/acme/search` | `{ page, pageSize }` | `{ total, items }`（含 ACME 私钥，解析层丢弃） |
+| 🟢 R8 | POST | `/websites/ssl` | 见 §7.4 | 创建行（含 `id`）；随后异步签发 |
 
 `search` 的枚举约束（上游 `request.WebsiteSearch`）：
 `orderBy ∈ {primary_domain, type, status, createdAt, expire_date, created_at, favorite}`，
@@ -41,8 +46,8 @@
 `orderBy`/`order` 均为必填，缺失返回 `code: 400`。
 
 **仍明确禁止调用**：`/update`、`/del`、`/batch/*`、`/config/*`、`/rewrite/*`（写）、
-`/dir/*`（写）、`/proxies` 的 `add`/`delete`、`/ssl` 的创建/上传/导入/推送/删除端点。
-R2/R3 只放行表中标 🟢 的端点及 `operate: "edit"`。
+`/dir/*`（写）、`/proxies` 的 `add`/`delete`、`/ssl` 的更新/上传/导入/推送/删除端点。
+R2/R3/R8 只放行表中标 🟢 的端点及 `operate: "edit"`。
 
 ## 2. 上游字段（v2.5.1，已核对源码 + 实测）
 
@@ -204,4 +209,30 @@ R2 起该条按切片放宽：列表允许「新建反向代理站」与证书 T
 - 续签 `POST /websites/ssl/obtain { ID }` 成功仅表示受理：
   `idle → accepted → issuing → pending|confirmed|failed`；轮询固定原证书 id，
   `status = ready` 且 `expireDate` 变化才「已确认」，超时保持「结果待确认」并可手动重查。
-- 本版本不提供证书申请、上传、导入、删除与手工粘贴私钥。
+- 申请见 §7.4；上传、导入、删除与手工粘贴私钥仍不提供。
+
+### 7.4 申请证书
+
+- `POST /websites/acme/search { page: 1, pageSize: 100 }` 返回面板 ACME 账号：
+  只用 `id`、`type`、`keyType`；`privateKey`/EAB 等字段必须丢弃，不进日志/缓存。
+  账号列表为空时不提交申请，引导用户前往 1Panel Web 端创建 ACME 账号。
+- `POST /websites/ssl` 请求体（v2.5.1 `request.WebsiteSSLCreate`）：
+
+```json
+{
+  "primaryDomain": "example.com",
+  "provider": "http",
+  "acmeAccountId": 1,
+  "keyType": "RSA2048",
+  "autoRenew": true
+}
+```
+
+  `apply` 字段在 v2.5.1 的实现中被忽略：`Create` 落库后立即在 goroutine 中调用
+  `ObtainSSL`，除非 `provider = "dnsManual"`。HTTP-01 不支持泛域名。
+- 响应是回显的创建行，含 `id`，`status` 初始为 `init`，随后变为 `applying`，
+  终态为 `ready` 或 `applyError`（失败原因在 `message`）。
+- 客户端拿到 `id` 后跳转证书详情并轮询 `GET /websites/ssl/:id`；提交成功只显示
+  「请求已受理」，不得显示签发成功。超时停止轮询并保留「查询原证书」。
+- 缺少 OpenResty 等签发前置条件时，上游在异步阶段回写 `applyError`；客户端展示
+  `message` 并保留重试入口，不臆测成功。

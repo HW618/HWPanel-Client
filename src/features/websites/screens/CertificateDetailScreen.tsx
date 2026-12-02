@@ -22,7 +22,7 @@ import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { CertificateSummary } from '../api/types';
-import type { RenewPhase } from '../certificateRenewal';
+import { RENEW_MAX_POLLS, RENEW_POLL_MS, type RenewPhase } from '../certificateRenewal';
 import { useCertificate } from '../hooks/useCertificates';
 import { useCertificateRenewal } from '../hooks/useCertificateRenewal';
 
@@ -66,6 +66,7 @@ export function CertificateDetailScreen() {
   const params = useLocalSearchParams<{
     serverId?: string | string[];
     certId?: string | string[];
+    created?: string | string[];
   }>();
   const router = useRouter();
   const theme = useAppTheme();
@@ -75,6 +76,7 @@ export function CertificateDetailScreen() {
 
   const serverId = useActiveServerId(paramOf(params.serverId));
   const certId = Number(paramOf(params.certId) ?? '0');
+  const created = paramOf(params.created) === '1';
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -85,6 +87,45 @@ export function CertificateDetailScreen() {
 
   const { certificate, query } = useCertificate(serverId, certId, focused);
   const renewal = useCertificateRenewal(serverId, certId, certificate?.expireDate ?? '');
+
+  const status = (certificate?.status ?? '').toLowerCase();
+  const issuing = status === 'init' || status === 'applying';
+  const [timedOut, setTimedOut] = useState(false);
+  const refetch = query.refetch;
+
+  useEffect(() => {
+    if (!issuing) {
+      setTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => setTimedOut(true), RENEW_POLL_MS * RENEW_MAX_POLLS);
+    return () => clearTimeout(timer);
+  }, [issuing]);
+
+  useEffect(() => {
+    if (!issuing || timedOut) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void refetch();
+    }, RENEW_POLL_MS);
+    return () => clearInterval(timer);
+  }, [issuing, refetch, timedOut]);
+
+  const issuancePhase: RenewPhase | null =
+    certificate == null
+      ? null
+      : issuing
+        ? timedOut
+          ? 'pending'
+          : status === 'applying'
+            ? 'issuing'
+            : 'accepted'
+        : /fail|error/.test(status)
+          ? 'failed'
+          : created && status === 'ready'
+            ? 'confirmed'
+            : null;
 
   useEffect(() => {
     if (renewal.state.phase === 'confirmed') {
@@ -189,6 +230,49 @@ export function CertificateDetailScreen() {
                 />
               </View>
             </Card>
+
+            {renewal.state.phase === 'idle' && issuancePhase != null ? (
+              <Card testID="cert-issue-state">
+                <View style={{ gap: theme.spacing['3'] }}>
+                  {issuancePhase === 'accepted' || issuancePhase === 'issuing' ? (
+                    <Banner message={t('websites.certs.renewAccepted')} tone="info" />
+                  ) : null}
+                  {issuancePhase === 'pending' ? (
+                    <Banner
+                      message={t('websites.certs.renewPendingBody')}
+                      title={t('websites.certs.renewPendingTitle')}
+                      tone="warning"
+                    />
+                  ) : null}
+                  {issuancePhase === 'confirmed' ? (
+                    <Banner message={t('websites.certs.renewConfirmed')} tone="success" />
+                  ) : null}
+                  {issuancePhase === 'failed' ? (
+                    <Banner
+                      message={
+                        cert.message.length > 0
+                          ? cert.message
+                          : t('websites.certs.renewFailed')
+                      }
+                      title={t('websites.certs.renewFailed')}
+                      tone="danger"
+                    />
+                  ) : null}
+                  <Timeline items={timelineItems(issuancePhase, tr)} testID="cert-issue-timeline" />
+                  {issuancePhase === 'pending' ? (
+                    <Button
+                      label={t('websites.certs.queryAgain')}
+                      onPress={() => {
+                        setTimedOut(false);
+                        void query.refetch();
+                      }}
+                      testID="cert-issue-refresh"
+                      variant="secondary"
+                    />
+                  ) : null}
+                </View>
+              </Card>
+            ) : null}
 
             {renewal.state.phase !== 'idle' ? (
               <Card testID="cert-renew-state">
