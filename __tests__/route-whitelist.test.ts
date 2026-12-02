@@ -93,7 +93,9 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(whitelist).toContain('/(tabs)/overview');
     expect(whitelist).toContain('/(tabs)/settings');
     expect(whitelist).toContain('/(tabs)/website');
-    expect(whitelist).toHaveLength(34);
+    expect(whitelist).toContain('/toolbox/disk-clean');
+    expect(whitelist).toContain('/toolbox/fail2ban');
+    expect(whitelist).toHaveLength(36);
   });
 
   it('rejects every Phase-2 path listed in the contract', () => {
@@ -124,9 +126,11 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(isWhitelisted('/(tabs)/tasks/1/records/4')).toBe(true);
     expect(isWhitelisted('/(tabs)/tasks/new')).toBe(true);
     expect(isWhitelisted('/toolbox')).toBe(true);
+    expect(isWhitelisted('/toolbox/disk-clean')).toBe(true);
     expect(isWhitelisted('/toolbox/clean/preview')).toBe(true);
     expect(isWhitelisted('/toolbox/clean/result')).toBe(true);
     expect(isWhitelisted('/toolbox/ssh')).toBe(true);
+    expect(isWhitelisted('/toolbox/fail2ban')).toBe(true);
     expect(isWhitelisted('/ai')).toBe(true);
     expect(isWhitelisted('/ai/settings')).toBe(true);
     expect(isWhitelisted('/ai/audit')).toBe(true);
