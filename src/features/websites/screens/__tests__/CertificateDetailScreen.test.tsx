@@ -35,6 +35,8 @@ jest.mock('@/features/servers/api/session', () => ({
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
   fetchCertificate: jest.fn(),
+  fetchHttpsConfig: jest.fn(),
+  fetchWebsites: jest.fn(),
   renewCertificate: jest.fn(),
 }));
 
@@ -42,6 +44,8 @@ const mockListServers = registryApi.listServers as jest.Mock;
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchCertificate = websiteApi.fetchCertificate as jest.Mock;
+const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
+const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
 const mockRenew = websiteApi.renewCertificate as jest.Mock;
 const t = i18n.t.bind(i18n);
 
@@ -97,6 +101,29 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
   mockFetchCertificate.mockResolvedValue(certificate());
+  mockFetchWebsites.mockResolvedValue([
+    {
+      alias: '',
+      appName: '',
+      id: 1,
+      primaryDomain: 'site.example.com',
+      remark: '',
+      runtimeName: '',
+      runtimeType: '',
+      sitePath: '/opt/1panel/www/sites/site.example.com',
+      sslDaysLeft: 10,
+      sslExpireDate: '2026-12-11T00:00:00.000Z',
+      status: 'Running',
+      type: 'static',
+    },
+  ]);
+  mockFetchHttps.mockResolvedValue({
+    certificate: null,
+    certificateId: 2,
+    enable: true,
+    httpConfig: 'HTTPToHTTPS',
+    httpsPort: '443',
+  });
   mockRenew.mockResolvedValue(undefined);
 });
 
@@ -110,6 +137,14 @@ describe('CertificateDetailScreen', () => {
       screen.getByText('blog.example.com, www.example.com'),
     ).toBeOnTheScreen();
     expect(screen.getByText('2026-12-11')).toBeOnTheScreen();
+  });
+
+  it('shows the site currently bound to the certificate', async () => {
+    renderScreen();
+
+    expect(await screen.findByText('site.example.com')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.certs.boundTo'))).toBeOnTheScreen();
+    await waitFor(() => expect(mockFetchHttps).toHaveBeenCalledWith(expect.anything(), 1));
   });
 
   it('submits a renewal once and shows "accepted", not success', async () => {

@@ -1,3 +1,4 @@
+import { useQueries } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -22,9 +23,11 @@ import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { CertificateSummary } from '../api/types';
+import { fetchHttpsConfig, websiteKeys } from '../api/websites';
 import { RENEW_MAX_POLLS, RENEW_POLL_MS, type RenewPhase } from '../certificateRenewal';
 import { useCertificate } from '../hooks/useCertificates';
 import { useCertificateRenewal } from '../hooks/useCertificateRenewal';
+import { useWebsites } from '../hooks/useWebsites';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -87,6 +90,20 @@ export function CertificateDetailScreen() {
 
   const { certificate, query } = useCertificate(serverId, certId, focused);
   const renewal = useCertificateRenewal(serverId, certId, certificate?.expireDate ?? '');
+  const sites = useWebsites(serverId, focused);
+  const httpsQueries = useQueries({
+    queries: sites.list.map((site) => ({
+      enabled: sites.session != null && certificate != null,
+      queryFn: () => fetchHttpsConfig(sites.session!, site.id),
+      queryKey: websiteKeys.https(serverId, site.id),
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+  /** Sites whose current HTTPS binding points at this certificate. */
+  const boundSites = sites.list
+    .filter((_, index) => httpsQueries[index]?.data?.certificateId === certId)
+    .map((site) => site.primaryDomain);
 
   const status = (certificate?.status ?? '').toLowerCase();
   const issuing = status === 'init' || status === 'applying';
@@ -225,6 +242,13 @@ export function CertificateDetailScreen() {
                       value: cert.autoRenew
                         ? t('websites.certs.autoRenew')
                         : t('websites.certs.manualRenew'),
+                    },
+                    {
+                      label: t('websites.certs.boundTo'),
+                      value:
+                        boundSites.length > 0
+                          ? boundSites.join(', ')
+                          : t('websites.certs.unbound'),
                     },
                   ]}
                 />
