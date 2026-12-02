@@ -7,10 +7,11 @@ import { Card, TabIcon, textStyle } from '@/core/ui';
 
 interface QuickEntriesCardProps {
   entries: readonly FeaturePageDefinition[];
+  onOpenAll: () => void;
   onOpen: (id: OptionalFeaturePageId) => void;
 }
 
-export function QuickEntriesCard({ entries, onOpen }: QuickEntriesCardProps) {
+export function QuickEntriesCard({ entries, onOpen, onOpenAll }: QuickEntriesCardProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
 
@@ -26,14 +27,22 @@ export function QuickEntriesCard({ entries, onOpen }: QuickEntriesCardProps) {
         <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
           {t('overview.quick.title')}
         </Text>
-        <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-          {t('overview.quick.subtitle')}
-        </Text>
+        <Pressable
+          accessibilityLabel={t('overview.quick.all')}
+          accessibilityRole="button"
+          hitSlop={theme.spacing['2']}
+          onPress={onOpenAll}
+          style={({ pressed }) => ({ opacity: pressed ? theme.opacity : 1 })}
+          testID="overview-all-features"
+        >
+          <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['brand.primary'] }}>
+            {t('overview.quick.all')} ›
+          </Text>
+        </Pressable>
       </View>
       <View
         style={{
           flexDirection: 'row',
-          flexWrap: 'wrap',
           gap: theme.spacing['2'],
           marginTop: theme.spacing['3'],
         }}
@@ -48,11 +57,11 @@ export function QuickEntriesCard({ entries, onOpen }: QuickEntriesCardProps) {
               alignItems: 'center',
               backgroundColor: pressed ? theme.color['bg.surfaceMuted'] : 'transparent',
               borderRadius: theme.radius.md,
-              flexBasis: '22%',
-              flexGrow: 1,
+              flex: 1,
               gap: theme.spacing['1'],
-              minHeight: theme.spacing['8'] + theme.spacing['6'],
-              paddingVertical: theme.spacing['2'],
+              minHeight: theme.spacing.quickEntryTile + theme.spacing['6'],
+              minWidth: 0,
+              paddingVertical: theme.spacing['3'],
             })}
             testID={`overview-quick-${entry.id}`}
           >
@@ -61,20 +70,23 @@ export function QuickEntriesCard({ entries, onOpen }: QuickEntriesCardProps) {
                 alignItems: 'center',
                 backgroundColor: theme.color['brand.soft'],
                 borderRadius: theme.radius.md,
-                height: theme.spacing['8'],
+                height: theme.spacing.quickEntryTile,
                 justifyContent: 'center',
-                width: theme.spacing['8'],
+                width: theme.spacing.quickEntryTile,
               }}
             >
               <TabIcon
                 color={theme.color['brand.primary']}
                 name={entry.icon}
-                size={theme.iconSize.md}
+                size={theme.iconSize.quick}
               />
             </View>
             <Text
               numberOfLines={1}
-              style={{ ...textStyle(theme, 'caption'), color: theme.color['text.primary'] }}
+              style={{
+                ...textStyle(theme, 'bodyMedium'),
+                color: theme.color['text.primary'],
+              }}
             >
               {t(entry.labelKey)}
             </Text>

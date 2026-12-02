@@ -8,6 +8,7 @@ import { useTranslation } from '@/core/i18n';
 import { sslStatus, websiteStatus } from '@/core/status';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
+  Button,
   Card,
   ErrorState,
   IconButton,
@@ -30,7 +31,7 @@ function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** 09c — read-only website detail (no edit, start/stop, delete or renewal). */
+/** Website detail with the official status and certificate snapshot. */
 export function WebsiteDetailScreen() {
   const params = useLocalSearchParams<{
     serverId?: string | string[];
@@ -351,13 +352,20 @@ export function WebsiteDetailScreen() {
               </View>
             </Card>
 
+            <Button
+              label={t('websites.manage.open')}
+              onPress={() =>
+                router.push({ pathname: '/(tabs)/website/manage', params: { serverId } })
+              }
+              testID="website-detail-open-management"
+              variant="secondary"
+            />
             <Text
               style={{
                 ...textStyle(theme, 'caption'),
-                color: theme.color['text.subtle'],
-                paddingHorizontal: theme.spacing['2'],
+                color: theme.color['text.muted'],
+                textAlign: 'center',
               }}
-              testID="website-readonly-footnote"
             >
               {t('websites.detail.footnote')}
             </Text>

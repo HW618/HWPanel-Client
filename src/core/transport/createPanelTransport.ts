@@ -213,12 +213,14 @@ export function createPanelTransport(
         throw new Error('SSE log stream support is unavailable');
       }
 
-      // Same per-connection header policy as HTTP; GET request (no CSRF token).
+      const method = request.method ?? 'GET';
       const headers = buildRequestHeaders({
         authMode,
         cookieJar,
         entrance: options.entrance ?? normalized.entrance,
-        method: 'GET',
+        extraHeaders:
+          request.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        method,
         path: request.path,
         ...(authMode === 'api-key' && options.apiKey != null
           ? { apiKey: { apiKey: options.apiKey, timestampSeconds: currentTimestampSeconds() } }
@@ -227,7 +229,9 @@ export function createPanelTransport(
 
       return openLogStream(buildRequestUrl(origin, request.path), {
         allowSelfSigned: normalized.allowSelfSigned,
+        body: request.body,
         headers,
+        method,
         signal: request.signal,
         streamClient: {
           addEventStreamListener,

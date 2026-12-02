@@ -13,7 +13,7 @@
     "backgroundToken": "bg.heroGradient",
     "pullToRefresh": true
   },
-  "states": ["loading", "content", "empty", "error", "taskDetailLogsSubpage", "deleteTaskModal"],
+  "states": ["loading", "content", "empty", "error", "taskDetailLogsSubpage", "taskFormSubpage", "deleteTaskModal"],
   "layout": {
     "topBar": {
       "type": "TopBar",
@@ -65,6 +65,16 @@
         "ExecutionHistoryCard(按时间倒序列表：开始时间、耗时、成功/失败/运行中徽标，点击选中)",
         "ExecutionLogViewer(深色等宽日志区，展示选中记录的完整输出，支持复制与运行中自动刷新)"
       ]
+    },
+    "taskForm": {
+      "route": "/tabs/tasks/new（编辑复用 /tabs/tasks/:taskId/edit）",
+      "sections": [
+        "TaskBasicsCard(1Panel v2.5.1 的 13 种任务类型、名称、Cron 表达式与后续执行时间)",
+        "ExecutionCard(主机或容器、主机或容器运行用户、Shell 自定义脚本或脚本路径、解释器)",
+        "TypeSpecificCard(网站、应用、数据库从官方选项接口多选；数据库类型切换后重新加载；支持全部)",
+        "BackupPolicyCard(面板备份账号、默认下载位置、保留份数与目录/文件模式)",
+        "ReliabilityCard(超时、失败后重试次数、忽略错误、报警触发条件、通知通道与每日通知上限)"
+      ]
     }
   },
   "stateVariants": {
@@ -77,6 +87,6 @@
       "confirmVariant": "danger"
     }
   },
-  "excludedFromMvp": ["新建计划任务按钮", "编辑计划任务表单"],
-  "acceptanceRefs": ["AC-06.1", "AC-08"]
+  "excludedFromMvp": [],
+  "acceptanceRefs": ["AC-06.1", "AC-06.2", "AC-08"]
 }

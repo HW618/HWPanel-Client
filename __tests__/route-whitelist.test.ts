@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { ALLOWED_ROUTES } from '@/core/scope/policy';
+
 /**
  * contracts/local/routes.md is the single route whitelist. This test guards
  * both registration (files under app/) and navigation literals, so a
- * table-outside path (terminal, files, AI, "new" flows, ...) cannot slip in.
+ * table-outside path cannot slip in.
  */
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -77,19 +79,18 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(whitelist).toContain('/(tabs)/overview');
     expect(whitelist).toContain('/(tabs)/settings');
     expect(whitelist).toContain('/(tabs)/website');
-    expect(whitelist).toHaveLength(20);
+    expect(whitelist).toContain('/(tabs)/website/manage');
+    expect(whitelist).toHaveLength(ALLOWED_ROUTES.length);
   });
 
-  it('rejects every Phase-2 path listed in the contract', () => {
+  it('rejects every excluded path listed in the contract', () => {
     const banned = [
       '/terminal',
       '/files',
-      '/ai',
       '/websites/new',
       '/websites/abc/edit',
       '/containers/new',
       '/compose/new',
-      '/tasks/new',
     ];
 
     for (const route of banned) {

@@ -194,7 +194,10 @@ class HwpTransportModule : Module() {
         ?: throw IllegalArgumentException("Invalid event stream URL")
       val allowSelfSigned = (input["allowSelfSigned"] as? Boolean) ?: false
 
-      val builder = Request.Builder().url(url).get()
+      val method = ((input["method"] as? String) ?: "GET").uppercase()
+      val bodyText = input["body"] as? String
+      val requestBody = bodyText?.toRequestBody("application/json".toMediaType())
+      val builder = Request.Builder().url(url).method(method, requestBody)
       (input["headers"] as? Map<*, *>)?.forEach { (key, value) ->
         if (key is String && value is String && !key.equals("Accept", ignoreCase = true)) {
           builder.header(key, value)

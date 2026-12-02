@@ -387,6 +387,17 @@ export function TaskDetailScreen() {
                     />
                   ) : null}
                   <Button
+                    label={t('cron.detail.edit')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(tabs)/tasks/[taskId]/edit',
+                        params: { serverId, taskId: String(task.id) },
+                      })
+                    }
+                    testID="task-detail-edit"
+                    variant="secondary"
+                  />
+                  <Button
                     label={t('cron.actions.delete')}
                     loading={pending === 'delete'}
                     onPress={confirmDelete}

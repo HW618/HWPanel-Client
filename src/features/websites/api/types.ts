@@ -1,10 +1,11 @@
-/** Read-only website management (contracts/api/website.md). */
+/** Website and certificate management (contracts/api/website.md). */
 
 export interface WebsiteSummary {
   id: number;
   primaryDomain: string;
   alias: string;
   remark: string;
+  favorite: boolean;
   /** Panel status: `Running` | `Stopped`. */
   status: string;
   type: string;
@@ -22,6 +23,8 @@ export interface WebsiteDetail {
   primaryDomain: string;
   alias: string;
   remark: string;
+  favorite: boolean;
+  websiteGroupId: number;
   status: string;
   type: string;
   protocol: string;
@@ -46,4 +49,45 @@ export interface WebsiteSsl {
   expireDate: string;
   daysLeft: number | null;
   status: string;
+}
+
+export interface WebsiteGroup {
+  id: number;
+  name: string;
+  isDefault: boolean;
+}
+
+export type WebsiteManageType = 'static' | 'proxy';
+
+export interface WebsiteCreateInput {
+  type: WebsiteManageType;
+  alias: string;
+  remark: string;
+  domain: string;
+  port: number;
+  proxy: string;
+  websiteGroupId: number;
+}
+
+export interface WebsiteEditInput {
+  id: number;
+  primaryDomain: string;
+  remark: string;
+  websiteGroupId: number;
+  favorite: boolean;
+}
+
+export interface WebsiteSslSummary extends WebsiteSsl {
+  id: number;
+  primaryDomain: string;
+  domains: string;
+  autoRenew: boolean;
+  description: string;
+  keyType: string;
+}
+
+export interface WebsiteSslUploadInput {
+  certificate: string;
+  privateKey: string;
+  description: string;
 }

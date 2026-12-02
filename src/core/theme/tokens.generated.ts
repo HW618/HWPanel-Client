@@ -211,8 +211,8 @@ export const typography = {
   },
   tabLabel: {
     fontFamily: 'sans',
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: 500,
     letterSpacing: 0,
   },
@@ -242,10 +242,12 @@ export const spacing = {
   '5': 20,
   '6': 24,
   '8': 32,
+  '12': 48,
   pageHorizontal: 16,
   cardPadding: 16,
   cardGap: 12,
   sectionGap: 20,
+  quickEntryTile: 48,
 } as const;
 export type SpacingKey = keyof typeof spacing;
 
@@ -270,6 +272,8 @@ export const iconSize = {
   sm: 16,
   md: 20,
   lg: 24,
+  tab: 26,
+  quick: 32,
   empty: 32,
 } as const;
 export type IconSizeKey = keyof typeof iconSize;

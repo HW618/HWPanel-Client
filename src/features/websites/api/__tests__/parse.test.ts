@@ -25,6 +25,7 @@ describe('website parsers', () => {
           {
             alias: '博客',
             appName: '',
+            favorite: true,
             id: 4,
             primaryDomain: 'blog.example.com',
             remark: '备注',
@@ -44,6 +45,7 @@ describe('website parsers', () => {
     expect(site).toEqual({
       alias: '博客',
       appName: '',
+      favorite: true,
       id: 4,
       primaryDomain: 'blog.example.com',
       remark: '备注',
@@ -61,6 +63,7 @@ describe('website parsers', () => {
     expect(
       parseWebsiteDetail({
         alias: '博客',
+        favorite: true,
         id: 4,
         primaryDomain: 'blog.example.com',
         protocol: 'HTTP',
@@ -70,8 +73,15 @@ describe('website parsers', () => {
         sitePath: '/opt/1panel/www/sites/blog',
         status: 'Running',
         type: 'static',
+        webSiteGroupId: 9,
       }),
-    ).toMatchObject({ id: 4, primaryDomain: 'blog.example.com', type: 'static' });
+    ).toMatchObject({
+      favorite: true,
+      id: 4,
+      primaryDomain: 'blog.example.com',
+      type: 'static',
+      websiteGroupId: 9,
+    });
 
     expect(
       parseWebsiteDomains([

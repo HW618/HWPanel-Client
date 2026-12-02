@@ -9,6 +9,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
+  Button,
   EmptyState,
   ErrorState,
   FilterChipRail,
@@ -287,9 +288,29 @@ export function TasksScreen() {
           />
         </View>
 
-        <Text style={{ ...textStyle(theme, 'navTitle'), color: theme.color['text.primary'] }}>
-          {t('cron.title')}
-        </Text>
+        <View
+          style={{
+            alignItems: 'center',
+            flexDirection: 'row',
+            gap: theme.spacing['3'],
+          }}
+        >
+          <Text
+            style={{
+              ...textStyle(theme, 'navTitle'),
+              color: theme.color['text.primary'],
+              flex: 1,
+            }}
+          >
+            {t('cron.title')}
+          </Text>
+          <Button
+            label={t('cron.form.createTitle')}
+            onPress={() => router.push({ pathname: '/(tabs)/tasks/new', params: { serverId } })}
+            testID="tasks-create"
+            variant="secondary"
+          />
+        </View>
 
         <SearchPill
           onChangeText={setSearchDraft}

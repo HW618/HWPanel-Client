@@ -210,7 +210,10 @@ public class HwpTransportModule: Module {
       )
 
       var request = URLRequest(url: url)
-      request.httpMethod = "GET"
+      request.httpMethod = input["method"] as? String ?? "GET"
+      if let body = input["body"] as? String {
+        request.httpBody = body.data(using: .utf8)
+      }
       request.cachePolicy = .reloadIgnoringLocalCacheData
       if let headers = input["headers"] as? [String: String] {
         for (name, value) in headers where name.caseInsensitiveCompare("Accept") != .orderedSame {

@@ -66,6 +66,8 @@ export interface PanelSocket {
 export interface OpenLogStreamRequest {
   /** Path relative to `/api/v2`, including the query string. */
   path: string;
+  method?: 'GET' | 'POST';
+  body?: unknown;
   /** Abort to release the SSE connection. */
   signal: AbortSignal;
 }

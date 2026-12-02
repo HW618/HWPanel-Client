@@ -4,6 +4,7 @@ dist/
 coverage/
 ios/
 android/
+.agy-staff/
 assets/
 package-lock.json
 src/core/theme/tokens.generated.ts

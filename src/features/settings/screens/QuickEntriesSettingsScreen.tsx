@@ -7,6 +7,7 @@ import { useTranslation } from '@/core/i18n';
 import {
   DEFAULT_QUICK_ENTRIES,
   OPTIONAL_FEATURE_PAGES,
+  QUICK_ENTRY_LIMIT,
   configuredQuickEntries,
   type OptionalFeaturePageId,
 } from '@/core/navigation/featurePages';
@@ -33,6 +34,7 @@ export function QuickEntriesSettingsScreen() {
 
   const preview = configuredQuickEntries(draft);
   const onlyOne = draft.length === 1;
+  const limitReached = draft.length >= QUICK_ENTRY_LIMIT;
 
   const toggle = (id: OptionalFeaturePageId) => {
     if (draft.includes(id)) {
@@ -40,6 +42,9 @@ export function QuickEntriesSettingsScreen() {
         return;
       }
       setDraft((current) => current.filter((item) => item !== id));
+      return;
+    }
+    if (limitReached) {
       return;
     }
     setDraft((current) => [...current, id]);
@@ -83,7 +88,10 @@ export function QuickEntriesSettingsScreen() {
               {t('settings.navigation.optional')}
             </Text>
             <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-              {t('settings.quickEntries.count', { count: draft.length })}
+              {t('settings.quickEntries.limitCount', {
+                count: draft.length,
+                limit: QUICK_ENTRY_LIMIT,
+              })}
             </Text>
           </View>
           {OPTIONAL_FEATURE_PAGES.map((page, index) => {
@@ -135,7 +143,7 @@ export function QuickEntriesSettingsScreen() {
                 </View>
                 <Switch
                   accessibilityLabel={t(page.labelKey)}
-                  disabled={enabled && onlyOne}
+                  disabled={(enabled && onlyOne) || (!enabled && limitReached)}
                   onValueChange={() => toggle(page.id)}
                   testID={`quick-option-${page.id}`}
                   value={enabled}
@@ -143,17 +151,21 @@ export function QuickEntriesSettingsScreen() {
               </View>
             );
           })}
-          <Text
+          <View
             style={{
-              ...textStyle(theme, 'caption'),
-              color: theme.color['text.subtle'],
+              gap: theme.spacing['1'],
               paddingBottom: theme.spacing['3'],
               paddingHorizontal: theme.spacing.cardPadding,
               paddingTop: theme.spacing['2'],
             }}
           >
-            {t('settings.quickEntries.atLeastOne')}
-          </Text>
+            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
+              {t('settings.quickEntries.atLeastOne')}
+            </Text>
+            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
+              {t('settings.quickEntries.maxHelp', { count: QUICK_ENTRY_LIMIT })}
+            </Text>
+          </View>
         </SurfaceCard>
 
         <SurfaceCard testID="quick-entries-preview">

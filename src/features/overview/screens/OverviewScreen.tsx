@@ -109,6 +109,15 @@ export function OverviewScreen() {
         case 'website':
           router.push({ pathname: '/(tabs)/website', params: { serverId } });
           return;
+        case 'logs':
+          router.push({ pathname: '/(tabs)/logs', params: { serverId } });
+          return;
+        case 'toolbox':
+          router.push({ pathname: '/(tabs)/toolbox', params: { serverId } });
+          return;
+        case 'ai':
+          router.push({ pathname: '/(tabs)/ai', params: { serverId } });
+          return;
       }
     },
     [router, serverId],
@@ -293,7 +302,11 @@ export function OverviewScreen() {
         ) : null}
 
         {overviewModules.quick ? (
-          <QuickEntriesCard entries={quickEntryPages} onOpen={openQuickEntry} />
+          <QuickEntriesCard
+            entries={quickEntryPages}
+            onOpen={openQuickEntry}
+            onOpenAll={() => router.push({ pathname: '/(tabs)/features', params: { serverId } })}
+          />
         ) : null}
 
         {snapshot != null && overviewModules.metrics ? (

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "opendesign/1.0",
   "id": "screen-settings-website",
-  "name": "设置与网站只读功能页",
+  "name": "设置、网站与证书管理功能页",
   "route": "/tabs/settings",
   "activeTab": "settings",
   "viewport": { "width": 390, "height": 844 },
@@ -144,7 +144,7 @@
     "quickEntriesSettings": {
       "route": "/tabs/settings/quick-entries",
       "sections": [
-        "InfoNotice(快捷入口与底部导航独立配置，至少保留一个入口)",
+        "InfoNotice(快捷入口与底部导航独立配置，至少保留一个且最多四个入口)",
         "FeatureSwitchList(容器、应用、任务、网站)",
         "QuickEntriesPreview",
         "StickyActionBar(恢复默认 / 保存快捷入口)"

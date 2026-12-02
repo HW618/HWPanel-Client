@@ -2,8 +2,16 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 
 import {
   CRON_RECORD_WINDOW_MS,
+  createCronTask,
   createRecentRecordWindow,
   deleteCronTask,
+  fetchCronAlertChannels,
+  fetchCronAppOptions,
+  fetchCronBackupOptions,
+  fetchCronDatabaseOptions,
+  fetchCronTaskDetail,
+  fetchCronUsers,
+  fetchCronWebsiteOptions,
   fetchCronRecordLog,
   fetchCronRecords,
   fetchCronTasks,
@@ -11,7 +19,9 @@ import {
   runCronTask,
   setCronEnabled,
   stopCronRecord,
+  updateCronTask,
 } from '../cron';
+import type { CronTaskDraft } from '../types';
 
 function sessionMock(responder: (path: string) => unknown) {
   return {
@@ -20,6 +30,41 @@ function sessionMock(responder: (path: string) => unknown) {
 }
 
 const ok = (data: unknown) => ({ data, ok: true as const });
+
+function draft(overrides: Partial<CronTaskDraft> = {}): CronTaskDraft {
+  return {
+    alertCount: 6,
+    alertMethods: ['2', '4'],
+    alertTitle: 'Backup failed',
+    alertTriggerMode: 'both',
+    appID: '',
+    command: 'sh',
+    containerName: '',
+    dbName: '',
+    dbType: 'mysql',
+    downloadAccountID: 0,
+    executor: 'bash',
+    ignoreErr: true,
+    isDir: true,
+    name: 'nightly-backup',
+    retainCopies: 9,
+    retryTimes: 2,
+    scopes: ['website'],
+    script: 'printf ok',
+    scriptID: 0,
+    scriptMode: 'input',
+    snapshotWithImage: false,
+    sourceAccountIDs: '1',
+    sourceDir: '',
+    spec: '0 3 * * *',
+    timeout: 900,
+    type: 'shell',
+    urlItems: [],
+    user: 'deploy',
+    website: '',
+    ...overrides,
+  };
+}
 
 describe('cron API', () => {
   it('searches tasks with the verified paging body', async () => {
@@ -152,5 +197,124 @@ describe('cron API', () => {
     expect(session.request).toHaveBeenCalledWith(
       expect.objectContaining({ body: { spec: '0 3 * * *' }, path: '/cronjobs/next' }),
     );
+  });
+
+  it('creates and updates tasks with user, retry and alert settings', async () => {
+    const session = sessionMock(() => ok(null));
+    const value = draft();
+
+    await createCronTask(session, value);
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          alertCount: 6,
+          alertMethod: '2,4',
+          alertTriggerMode: 'both',
+          name: 'nightly-backup',
+          retainCopies: 9,
+          retryTimes: 2,
+          timeout: 900,
+          user: 'deploy',
+        }),
+        method: 'POST',
+        path: '/cronjobs',
+      }),
+    );
+
+    await updateCronTask(session, draft({ id: 12, user: 'root' }));
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ id: 12, user: 'root' }),
+        path: '/cronjobs/update',
+      }),
+    );
+  });
+
+  it('loads edit details, host or container users, and alert channels', async () => {
+    const session = sessionMock((path) => {
+      if (path === '/cronjobs/load/info') {
+        return ok({
+          alertCount: 3,
+          alertMethod: '2,4',
+          alertTriggerMode: 'failed',
+          id: 12,
+          name: 'nightly',
+          script: 'printf ok',
+          scriptMode: 'input',
+          spec: '0 3 * * *',
+          type: 'shell',
+          user: 'deploy',
+        });
+      }
+      if (path === '/toolbox/device/users') {
+        return ok(['root', 'deploy']);
+      }
+      if (path === '/containers/users') {
+        return ok(['www-data']);
+      }
+      if (path === '/backups/options') {
+        return ok([{ id: 1, name: 'Local', type: 'LOCAL' }]);
+      }
+      return ok([
+        { id: 2, name: 'Ops mail', type: 'email' },
+        { id: 4, name: 'Webhook', type: 'custom' },
+      ]);
+    });
+
+    await expect(fetchCronTaskDetail(session, 12)).resolves.toMatchObject({
+      alertMethods: ['2', '4'],
+      id: 12,
+      retryTimes: 0,
+      user: 'deploy',
+    });
+    await expect(fetchCronUsers(session)).resolves.toEqual(['root', 'deploy']);
+    await expect(fetchCronUsers(session, 'nginx')).resolves.toEqual(['www-data']);
+    await expect(fetchCronBackupOptions(session)).resolves.toEqual([
+      { id: 1, name: 'Local', type: 'LOCAL' },
+    ]);
+    await expect(fetchCronAlertChannels(session)).resolves.toEqual([
+      { id: 2, name: 'Ops mail', type: 'email' },
+      { id: 4, name: 'Webhook', type: 'custom' },
+    ]);
+  });
+
+  it('loads website, app and database options from the official endpoints', async () => {
+    const session = sessionMock((path) => {
+      if (path === '/websites/options') {
+        return ok([{ alias: 'shop', id: 3, primaryDomain: 'shop.example.com' }]);
+      }
+      if (path === '/apps/installed/list') {
+        return ok([{ id: 7, key: 'wordpress', name: 'WordPress' }]);
+      }
+      if (path === '/databases/db/item/mysql') {
+        return ok([{ database: 'mysql', from: 'local', id: 9, name: 'production' }]);
+      }
+      return ok([]);
+    });
+
+    await expect(fetchCronWebsiteOptions(session)).resolves.toEqual([
+      { id: '3', label: 'shop.example.com', meta: 'shop' },
+    ]);
+    expect(session.request).toHaveBeenLastCalledWith({
+      body: {},
+      method: 'POST',
+      path: '/websites/options',
+    });
+
+    await expect(fetchCronAppOptions(session)).resolves.toEqual([
+      { id: '7', label: 'WordPress', meta: 'wordpress' },
+    ]);
+    expect(session.request).toHaveBeenLastCalledWith({
+      method: 'GET',
+      path: '/apps/installed/list',
+    });
+
+    await expect(fetchCronDatabaseOptions(session, 'mysql')).resolves.toEqual([
+      { id: '9', label: 'production', meta: 'local' },
+    ]);
+    expect(session.request).toHaveBeenLastCalledWith({
+      method: 'GET',
+      path: '/databases/db/item/mysql',
+    });
   });
 });

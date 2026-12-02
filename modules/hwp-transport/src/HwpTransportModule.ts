@@ -48,6 +48,9 @@ export interface HwpWebSocketEvent {
 export interface HwpEventStreamRequest {
   url: string;
   headers: Record<string, string>;
+  /** Defaults to GET for backward-compatible log streams. */
+  method?: string;
+  body?: string;
   /**
    * Per-connection TLS self-signed opt-in scoped strictly to this stream's
    * `host:port`. Defaults to `false` (strict system trust) and never reads the

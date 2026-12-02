@@ -44,11 +44,7 @@ describe('QuickEntriesSettingsScreen', () => {
     fireEvent(screen.getByTestId('quick-option-website'), 'valueChange', false);
     fireEvent.press(screen.getByTestId('quick-entries-save'));
 
-    expect(useLayoutPreferencesStore.getState().quickEntries).toEqual([
-      'containers',
-      'apps',
-      'tasks',
-    ]);
+    expect(useLayoutPreferencesStore.getState().quickEntries).toEqual(['logs', 'tasks', 'toolbox']);
     expect(mockBack).toHaveBeenCalled();
   });
 
@@ -58,6 +54,21 @@ describe('QuickEntriesSettingsScreen', () => {
 
     expect(screen.getByTestId('quick-option-apps')).toHaveProp('disabled', true);
     expect(screen.getByText(t('settings.quickEntries.atLeastOne'))).toBeOnTheScreen();
+  });
+
+  it('keeps the overview quick entries on one row of at most four', () => {
+    renderScreen();
+    fireEvent(screen.getByTestId('quick-option-apps'), 'valueChange', true);
+
+    expect(screen.getByTestId('quick-option-apps')).toHaveProp('disabled', true);
+    expect(screen.getByText(t('settings.quickEntries.maxHelp', { count: 4 }))).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('quick-entries-save'));
+    expect(useLayoutPreferencesStore.getState().quickEntries).toEqual([
+      'website',
+      'logs',
+      'tasks',
+      'toolbox',
+    ]);
   });
 
   it('restores defaults only in the draft until saved', () => {

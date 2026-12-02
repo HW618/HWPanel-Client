@@ -41,17 +41,17 @@ describe('check-scope', () => {
   });
 
   it('rejects a route file outside the whitelist', () => {
-    write('app/(tabs)/ai/index.tsx', 'export default function Ai() { return null; }\n');
+    write('app/terminal/index.tsx', 'export default function Terminal() { return null; }\n');
     const result = run(['--root', tmp]);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('route outside whitelist /(tabs)/ai');
+    expect(result.stderr).toContain('route outside whitelist /terminal');
   });
 
   it('rejects navigation to an excluded route', () => {
-    write('src/feature.ts', "router.push('/tasks/new');\n");
+    write('src/feature.ts', "router.push('/terminal');\n");
     const result = run(['--root', tmp]);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('forbidden route /tasks/new');
+    expect(result.stderr).toContain('forbidden route /terminal');
   });
 
   it('rejects excluded identifiers', () => {

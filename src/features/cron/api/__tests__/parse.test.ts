@@ -1,4 +1,11 @@
-import { parseCronRecords, parseCronTasks } from '../parse';
+import {
+  parseAppOptions,
+  parseCronRecords,
+  parseCronTaskDetail,
+  parseCronTasks,
+  parseDatabaseOptions,
+  parseWebsiteOptions,
+} from '../parse';
 
 describe('cron parsers', () => {
   it('maps task status and derives running/enabled', () => {
@@ -70,5 +77,69 @@ describe('cron parsers', () => {
   it('tolerates an unexpected payload', () => {
     expect(parseCronTasks(null)).toEqual([]);
     expect(parseCronRecords({})).toEqual([]);
+  });
+
+  it('maps the editable task detail without losing execution controls', () => {
+    const detail = parseCronTaskDetail({
+      alertCount: 5,
+      alertMethod: '3,7',
+      alertTitle: 'Nightly failed',
+      alertTriggerMode: 'both',
+      containerName: 'nginx',
+      executor: 'bash',
+      id: 11,
+      name: 'nightly',
+      retryTimes: 0,
+      script: 'printf ok',
+      scriptMode: 'input',
+      snapshotRule: { ignoreAppIDs: [2], withImage: true },
+      sourceAccountIDs: '1,4',
+      spec: '0 3 * * *',
+      timeout: 900,
+      type: 'shell',
+      url: 'https://example.com/health',
+      user: 'deploy',
+    });
+
+    expect(detail).toMatchObject({
+      alertCount: 5,
+      alertMethods: ['3', '7'],
+      alertTriggerMode: 'both',
+      containerName: 'nginx',
+      id: 11,
+      retryTimes: 0,
+      snapshotWithImage: true,
+      sourceAccountIDs: '1,4',
+      timeout: 900,
+      urlItems: [{ header: '', url: 'https://example.com/health' }],
+      user: 'deploy',
+    });
+  });
+
+  it('maps the official website, app and database option payloads', () => {
+    expect(
+      parseWebsiteOptions([
+        { alias: 'commerce', id: 3, primaryDomain: 'shop.example.com' },
+        { alias: '', id: 4, primaryDomain: '' },
+      ]),
+    ).toEqual([
+      { id: '3', label: 'shop.example.com', meta: 'commerce' },
+      { id: '4', label: '#4', meta: '' },
+    ]);
+    expect(
+      parseAppOptions([
+        { id: 7, key: 'wordpress', name: 'WordPress' },
+        { id: '', key: 'ignored', name: 'Invalid' },
+      ]),
+    ).toEqual([{ id: '7', label: 'WordPress', meta: 'wordpress' }]);
+    expect(
+      parseDatabaseOptions([
+        { database: 'mysql', from: 'local', id: 9, name: 'production' },
+        { database: 'mysql', from: 'remote', id: 10, name: '' },
+      ]),
+    ).toEqual([
+      { id: '9', label: 'production', meta: 'local' },
+      { id: '10', label: 'remote', meta: 'remote' },
+    ]);
   });
 });

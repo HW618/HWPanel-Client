@@ -8,7 +8,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
-  Card,
+  Button,
   EmptyState,
   ErrorState,
   FilterChipRail,
@@ -50,7 +50,7 @@ function matchesFilter(site: WebsiteSummary, filter: Filter): boolean {
   return true;
 }
 
-/** Standalone read-only website feature page (no write affordances). */
+/** Website overview with entry to official website and certificate management. */
 export function WebsitesScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[] }>();
   const router = useRouter();
@@ -155,11 +155,14 @@ export function WebsitesScreen() {
           />
         </View>
 
-        <Card testID="websites-notice">
-          <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-            {t('websites.notice')}
-          </Text>
-        </Card>
+        <Button
+          label={t('websites.manage.open')}
+          onPress={() => router.push({ pathname: '/(tabs)/website/manage', params: { serverId } })}
+          testID="websites-open-management"
+        />
+        <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+          {t('websites.notice')}
+        </Text>
 
         <SearchPill
           onChangeText={setSearchDraft}

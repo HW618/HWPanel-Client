@@ -29,6 +29,8 @@ export interface TextFieldProps {
   autoCorrect?: boolean;
   /** Monospace digits for OTP / signature fields. */
   monospace?: boolean;
+  multiline?: boolean;
+  numberOfLines?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
@@ -49,6 +51,8 @@ export function TextField({
   autoCapitalize = 'none',
   autoCorrect = false,
   monospace = false,
+  multiline = false,
+  numberOfLines = 1,
   style,
   testID,
   accessibilityLabel,
@@ -90,6 +94,8 @@ export function TextField({
           editable={editable}
           keyboardType={keyboardType}
           maxLength={maxLength}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={theme.color['text.muted']}
@@ -98,7 +104,9 @@ export function TextField({
             ...textStyle(theme, monospace ? 'code' : 'body'),
             color: theme.color['text.primary'],
             flex: 1,
+            minHeight: multiline ? theme.spacing['12'] * Math.max(1, numberOfLines / 3) : undefined,
             paddingVertical: theme.spacing['2'],
+            textAlignVertical: multiline ? 'top' : 'auto',
           }}
           testID={`${inputID}-input`}
           value={value}

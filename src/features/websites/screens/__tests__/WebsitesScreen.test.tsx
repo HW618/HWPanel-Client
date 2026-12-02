@@ -61,6 +61,7 @@ function site(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
   return {
     alias: '',
     appName: '',
+    favorite: false,
     id: 4,
     primaryDomain: 'blog.example.com',
     remark: '',
@@ -176,7 +177,7 @@ describe('WebsitesScreen', () => {
     });
   });
 
-  it('offers no write affordances', async () => {
+  it('keeps advanced website write actions out of the overview list', async () => {
     renderScreen();
     await screen.findByText('blog.example.com');
 

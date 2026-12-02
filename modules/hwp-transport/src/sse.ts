@@ -255,6 +255,8 @@ export async function* readLogStream(
 
 export interface OpenLogStreamOptions extends LogStreamOptions {
   headers?: Record<string, string>;
+  method?: 'GET' | 'POST';
+  body?: unknown;
   /**
    * Per-connection TLS self-signed opt-in scoped strictly to this stream's
    * `host:port`. Defaults to `false` (strict system trust).
@@ -307,7 +309,7 @@ export async function openLogStream(
   url: string,
   options: OpenLogStreamOptions = {},
 ): Promise<AsyncGenerator<string>> {
-  const { allowSelfSigned = false, headers, signal } = options;
+  const { allowSelfSigned = false, body, headers, signal } = options;
   if (signal?.aborted) {
     throw new AbortError();
   }
@@ -446,11 +448,14 @@ export async function openLogStream(
   signal?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    const id = await client.openEventStream({
+    const request: HwpEventStreamRequest = {
       allowSelfSigned,
       headers: requestHeaders,
       url,
-    });
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(options.method === undefined ? {} : { method: options.method }),
+    };
+    const id = await client.openEventStream(request);
     streamId = id;
 
     if (closed) {

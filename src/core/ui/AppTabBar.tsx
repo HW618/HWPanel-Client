@@ -10,7 +10,7 @@ import {
   type FeaturePageDefinition,
 } from '@/core/navigation/featurePages';
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
-import { appConfig, layoutConfig, useAppTheme } from '@/core/theme';
+import { layoutConfig, useAppTheme } from '@/core/theme';
 
 import { TabIcon } from './icons/TabIcon';
 
@@ -80,7 +80,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
               }}
               style={[styles.item, { gap: theme.spacing['1'] }]}
             >
-              <TabIcon name={page.icon} size={theme.iconSize.lg} color={tint} />
+              <TabIcon name={page.icon} size={theme.iconSize.tab} color={tint} />
               <Text
                 numberOfLines={1}
                 style={[
@@ -97,14 +97,6 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
               >
                 {t(page.labelKey)}
               </Text>
-              <View
-                style={{
-                  width: appConfig.tabBar.activeDotSize,
-                  height: appConfig.tabBar.activeDotSize,
-                  borderRadius: theme.radius.pill,
-                  backgroundColor: focused ? theme.color['brand.primary'] : 'transparent',
-                }}
-              />
             </Pressable>
           );
         },

@@ -1,4 +1,11 @@
-import type { WebsiteDetail, WebsiteDomain, WebsiteSsl, WebsiteSummary } from './types';
+import type {
+  WebsiteDetail,
+  WebsiteDomain,
+  WebsiteGroup,
+  WebsiteSsl,
+  WebsiteSslSummary,
+  WebsiteSummary,
+} from './types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -19,6 +26,10 @@ function numOf(value: unknown): number {
 function itemsOf(payload: unknown): unknown[] {
   const items = recordOf(payload).items;
   return Array.isArray(items) ? items : [];
+}
+
+function boolOf(value: unknown): boolean {
+  return value === true;
 }
 
 /**
@@ -46,6 +57,7 @@ export function parseWebsites(payload: unknown, now = Date.now()): WebsiteSummar
     return {
       alias: textOf(item.alias),
       appName: textOf(item.appName),
+      favorite: boolOf(item.favorite),
       id: numOf(item.id),
       primaryDomain: textOf(item.primaryDomain),
       remark: textOf(item.remark),
@@ -65,6 +77,7 @@ export function parseWebsiteDetail(payload: unknown): WebsiteDetail {
   return {
     alias: textOf(item.alias),
     appName: textOf(item.appName),
+    favorite: boolOf(item.favorite),
     id: numOf(item.id),
     primaryDomain: textOf(item.primaryDomain),
     protocol: textOf(item.protocol),
@@ -77,6 +90,7 @@ export function parseWebsiteDetail(payload: unknown): WebsiteDetail {
     sitePath: textOf(item.sitePath),
     status: textOf(item.status),
     type: textOf(item.type),
+    websiteGroupId: numOf(item.webSiteGroupId ?? item.webSiteGroupID),
   };
 }
 
@@ -103,4 +117,42 @@ export function parseWebsiteSsl(payload: unknown, now = Date.now()): WebsiteSsl 
     startDate: textOf(item.startDate),
     status: textOf(item.status),
   };
+}
+
+export function parseWebsiteGroups(payload: unknown): WebsiteGroup[] {
+  return Array.isArray(payload)
+    ? payload.flatMap((raw) => {
+        const item = recordOf(raw);
+        const id = numOf(item.id);
+        const name = textOf(item.name);
+        return id > 0 && name.length > 0 ? [{ id, isDefault: boolOf(item.isDefault), name }] : [];
+      })
+    : [];
+}
+
+export function parseWebsiteSslList(payload: unknown, now = Date.now()): WebsiteSslSummary[] {
+  return itemsOf(payload).flatMap((raw) => {
+    const item = recordOf(raw);
+    const id = numOf(item.id);
+    const primaryDomain = textOf(item.primaryDomain);
+    if (id <= 0 || primaryDomain.length === 0) {
+      return [];
+    }
+    const expireDate = textOf(item.expireDate);
+    return [
+      {
+        autoRenew: boolOf(item.autoRenew),
+        daysLeft: daysUntil(expireDate, now),
+        description: textOf(item.description),
+        domains: textOf(item.domains),
+        expireDate,
+        id,
+        keyType: textOf(item.keyType),
+        primaryDomain,
+        provider: textOf(item.provider),
+        startDate: textOf(item.startDate),
+        status: textOf(item.status),
+      },
+    ];
+  });
 }

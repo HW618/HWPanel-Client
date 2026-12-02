@@ -3,11 +3,18 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import {
+  createWebsite,
   fetchWebsiteDetail,
   fetchWebsiteDomains,
   fetchWebsiteSsl,
   fetchWebsites,
+  updateWebsite,
+  uploadWebsiteSsl,
 } from '../websites';
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => 'task-uuid',
+}));
 
 function sessionMock(responder: (path: string) => unknown) {
   return {
@@ -70,5 +77,81 @@ describe('website API', () => {
     } as unknown as PanelSession;
 
     await expect(fetchWebsiteSsl(session, 9)).rejects.toBeInstanceOf(PanelRequestError);
+  });
+
+  it('creates a website with the official task and app fields', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await createWebsite(session, {
+      alias: 'blog',
+      domain: 'blog.example.com',
+      port: 80,
+      proxy: '',
+      remark: '',
+      type: 'static',
+      websiteGroupId: 2,
+    });
+
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          appType: 'installed',
+          domains: [{ domain: 'blog.example.com', port: 80, ssl: false }],
+          taskID: 'task-uuid',
+          type: 'static',
+          webSiteGroupID: 2,
+        }),
+        method: 'POST',
+        path: '/websites',
+      }),
+    );
+  });
+
+  it('preserves favorite state when updating a website', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await updateWebsite(session, {
+      favorite: true,
+      id: 4,
+      primaryDomain: 'blog.example.com',
+      remark: '',
+      websiteGroupId: 2,
+    });
+
+    expect(session.request).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        favorite: true,
+        id: 4,
+        webSiteGroupID: 2,
+      }),
+      method: 'POST',
+      path: '/websites/update',
+    });
+  });
+
+  it('uploads pasted certificate data without an unsupported domain field', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await uploadWebsiteSsl(session, {
+      certificate: '-----BEGIN CERTIFICATE-----\nbody',
+      description: 'ops',
+      privateKey: '-----BEGIN PRIVATE KEY-----\nbody',
+    });
+
+    expect(session.request).toHaveBeenCalledWith({
+      body: {
+        certificate: '-----BEGIN CERTIFICATE-----\nbody',
+        certificatePath: '',
+        description: 'ops',
+        nodes: '',
+        privateKey: '-----BEGIN PRIVATE KEY-----\nbody',
+        privateKeyPath: '',
+        pushNode: false,
+        sslID: 0,
+        type: 'paste',
+      },
+      method: 'POST',
+      path: '/websites/ssl/upload',
+    });
   });
 });

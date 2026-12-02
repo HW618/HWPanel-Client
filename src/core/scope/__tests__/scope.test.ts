@@ -68,7 +68,8 @@ describe('scope policy', () => {
     expect(isForbiddenRoute('/websites/4/edit')).toBe(true);
     expect(isForbiddenRoute('/containers/new')).toBe(true);
     expect(isForbiddenRoute('/compose/new')).toBe(true);
-    expect(isForbiddenRoute('/tasks/new')).toBe(true);
+    expect(isForbiddenRoute('/tasks/new')).toBe(false);
+    expect(ALLOWED_ROUTES).toContain('/(tabs)/tasks/new');
     expect(isForbiddenRoute('/(tabs)/tasks/[taskId]')).toBe(false);
   });
 

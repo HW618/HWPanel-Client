@@ -67,6 +67,7 @@ function summary(overrides: Partial<WebsiteSummary> = {}): WebsiteSummary {
   return {
     alias: '',
     appName: '',
+    favorite: false,
     id: 4,
     primaryDomain: 'blog.example.com',
     remark: '',
@@ -85,6 +86,7 @@ function detail(overrides: Partial<WebsiteDetail> = {}): WebsiteDetail {
   return {
     alias: '',
     appName: '',
+    favorite: false,
     id: 4,
     primaryDomain: 'blog.example.com',
     protocol: 'HTTP',
@@ -97,6 +99,7 @@ function detail(overrides: Partial<WebsiteDetail> = {}): WebsiteDetail {
     sitePath: '/opt/1panel/www/sites/blog',
     status: 'Running',
     type: 'proxy',
+    websiteGroupId: 9,
     ...overrides,
   };
 }
@@ -177,7 +180,7 @@ describe('WebsiteDetailScreen', () => {
     expect(screen.queryByText(t('websites.detail.proxy'))).toBeNull();
   });
 
-  it('offers no write affordances', async () => {
+  it('keeps advanced website write actions out of the detail view', async () => {
     renderScreen();
     await screen.findByText("Let's Encrypt");
 

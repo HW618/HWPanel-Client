@@ -1,7 +1,8 @@
 import type { TabIconName } from '@/core/ui/icons/TabIcon';
 
 export type FixedFeaturePageId = 'overview' | 'settings';
-export type OptionalFeaturePageId = 'containers' | 'apps' | 'tasks' | 'website';
+export type OptionalFeaturePageId =
+  'containers' | 'apps' | 'tasks' | 'website' | 'logs' | 'toolbox' | 'ai';
 export type FeaturePageId = FixedFeaturePageId | OptionalFeaturePageId;
 
 export interface FeaturePageDefinition {
@@ -14,6 +15,9 @@ export interface FeaturePageDefinition {
     | 'tabs.apps'
     | 'tabs.tasks'
     | 'tabs.website'
+    | 'tabs.logs'
+    | 'tabs.toolbox'
+    | 'tabs.ai'
     | 'tabs.settings';
   descriptionKey:
     | 'settings.navigation.pages.overview'
@@ -21,6 +25,9 @@ export interface FeaturePageDefinition {
     | 'settings.navigation.pages.apps'
     | 'settings.navigation.pages.tasks'
     | 'settings.navigation.pages.website'
+    | 'settings.navigation.pages.logs'
+    | 'settings.navigation.pages.toolbox'
+    | 'settings.navigation.pages.ai'
     | 'settings.navigation.pages.settings';
   icon: TabIconName;
   fixed: boolean;
@@ -74,6 +81,33 @@ export const FEATURE_PAGES: readonly FeaturePageDefinition[] = [
     routeName: 'website',
   },
   {
+    descriptionKey: 'settings.navigation.pages.logs',
+    fixed: false,
+    icon: 'logs',
+    id: 'logs',
+    labelKey: 'tabs.logs',
+    rootPath: '/(tabs)/logs',
+    routeName: 'logs',
+  },
+  {
+    descriptionKey: 'settings.navigation.pages.toolbox',
+    fixed: false,
+    icon: 'toolbox',
+    id: 'toolbox',
+    labelKey: 'tabs.toolbox',
+    rootPath: '/(tabs)/toolbox',
+    routeName: 'toolbox',
+  },
+  {
+    descriptionKey: 'settings.navigation.pages.ai',
+    fixed: false,
+    icon: 'ai',
+    id: 'ai',
+    labelKey: 'tabs.ai',
+    rootPath: '/(tabs)/ai',
+    routeName: 'ai',
+  },
+  {
     descriptionKey: 'settings.navigation.pages.settings',
     fixed: true,
     icon: 'settings',
@@ -93,14 +127,16 @@ export const OPTIONAL_FEATURE_PAGE_IDS: readonly OptionalFeaturePageId[] =
 
 export const DEFAULT_NAV_TABS: readonly OptionalFeaturePageId[] = ['containers', 'apps', 'tasks'];
 export const DEFAULT_QUICK_ENTRIES: readonly OptionalFeaturePageId[] = [
-  'containers',
-  'apps',
-  'tasks',
   'website',
+  'logs',
+  'tasks',
+  'toolbox',
 ];
 
 /** The fixed overview/settings tabs plus at most three optional pages. */
 export const NAV_OPTIONAL_LIMIT = 3;
+/** Overview keeps all quick entries on one row. */
+export const QUICK_ENTRY_LIMIT = 4;
 
 export const TAB_ROOT_PATHS: ReadonlySet<string> = new Set(
   FEATURE_PAGES.map((page) => page.rootPath.replace('/(tabs)', '')),
@@ -129,5 +165,8 @@ export function visibleFeatureTabs(
 export function configuredQuickEntries(
   quickEntries: readonly OptionalFeaturePageId[],
 ): readonly FeaturePageDefinition[] {
-  return OPTIONAL_FEATURE_PAGES.filter((page) => quickEntries.includes(page.id));
+  return OPTIONAL_FEATURE_PAGES.filter((page) => quickEntries.includes(page.id)).slice(
+    0,
+    QUICK_ENTRY_LIMIT,
+  );
 }

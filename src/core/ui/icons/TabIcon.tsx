@@ -6,6 +6,9 @@ export const TAB_ICON_NAMES = [
   'apps',
   'tasks',
   'website',
+  'logs',
+  'toolbox',
+  'ai',
   'settings',
 ] as const;
 
@@ -69,6 +72,36 @@ export function TabIcon({ name, size, color }: TabIconProps) {
           <Circle cx={12} cy={12} r={8.4} {...strokeProps} />
           <Path
             d="M3.6 12h16.8M12 3.6c2.3 2.4 3.5 5.2 3.5 8.4s-1.2 6-3.5 8.4c-2.3-2.4-3.5-5.2-3.5-8.4s1.2-6 3.5-8.4Z"
+            {...strokeProps}
+          />
+        </>
+      ) : null}
+
+      {name === 'logs' ? (
+        <>
+          <Path d="M5.5 5.5h13M5.5 12h13M5.5 18.5h8" {...strokeProps} />
+        </>
+      ) : null}
+
+      {name === 'toolbox' ? (
+        <>
+          <Rect x={3} y={7.2} width={18} height={13.2} rx={2.8} {...strokeProps} />
+          <Path
+            d="M8.2 7.2V5.4a1.8 1.8 0 0 1 1.8-1.8h4a1.8 1.8 0 0 1 1.8 1.8v1.8"
+            {...strokeProps}
+          />
+          <Path d="M3.4 12.2c5.4 2.2 11.8 2.2 17.2 0M9.5 13.4h5" {...strokeProps} />
+        </>
+      ) : null}
+
+      {name === 'ai' ? (
+        <>
+          <Path
+            d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9-5.7-1.8L10.2 9 12 3.5Z"
+            {...strokeProps}
+          />
+          <Path
+            d="m18.2 16 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"
             {...strokeProps}
           />
         </>
