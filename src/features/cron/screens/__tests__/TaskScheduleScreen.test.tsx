@@ -80,15 +80,20 @@ function detail(overrides: Record<string, unknown> = {}): CronTaskDetail {
     ...overrides,
   };
   return {
+    command: '',
+    containerName: '',
     dbName: '',
     dbType: '',
     downloadAccountID: Number(raw.downloadAccountID),
+    executor: String(raw.executor ?? ''),
     id: Number(raw.id),
     name: String(raw.name),
     raw,
     retainCopies: Number(raw.retainCopies),
     retryTimes: 0,
+    scopes: [],
     script: '',
+    scriptMode: '',
     sourceAccountIDs: String(raw.sourceAccountIDs),
     sourceDir: '',
     spec: String(raw.spec),
@@ -96,6 +101,7 @@ function detail(overrides: Record<string, unknown> = {}): CronTaskDetail {
     type: String(raw.type),
     url: '',
     urlItems: [],
+    user: '',
     website: String(raw.website),
   };
 }

@@ -98,15 +98,20 @@ beforeEach(() => {
   mockLog.mockResolvedValue('boom log');
   mockRun.mockResolvedValue(undefined);
   mockDetail.mockResolvedValue({
+    command: '',
+    containerName: '',
     dbName: '',
     dbType: '',
     downloadAccountID: 0,
+    executor: 'bash',
     id: 6,
     name: 'nightly',
     raw: { id: 6, name: 'nightly', spec: '0 8 * * *', type: 'shell' },
     retainCopies: 1,
     retryTimes: 0,
+    scopes: [],
     script: 'echo boom; exit 3',
+    scriptMode: 'input',
     sourceAccountIDs: '',
     sourceDir: '',
     spec: '0 8 * * *',
@@ -114,6 +119,7 @@ beforeEach(() => {
     type: 'shell',
     url: '',
     urlItems: [],
+    user: '',
     website: '',
   });
 });

@@ -99,10 +99,97 @@ POST /backups/search
 客户端只读取 `id/name/type/backupPath`，**不读取 `accessKey`/`credential`/`vars`**。
 表单只能选择已存在的目标，不提供新建存储；远程目标的凭据不进入客户端。
 
-## 4. 结论
+## 4. Shell 与日志清理（2026-12-02 补充）
+
+### 4.1 执行用户与容器
+
+```
+GET /toolbox/device/users
+→ {"code":200,"data":["root","daemon","bin",…]}
+
+POST /containers/list
+{}
+→ {"code":200,"data":[{"name":"1Panel-openresty-ZPJC","state":"running"},
+                      {"name":"demo-api","state":"exited"},…]}
+
+POST /containers/users
+{"name":"1Panel-openresty-ZPJC"}
+→ {"code":200,"data":["root","daemon",…,"ubuntu"]}
+{"name":"demo-api"}   # 已停止容器
+→ {"code":200,"data":null}
+```
+
+- 容器列表与面板自带选择器一致，包含已停止容器；停止容器的用户列表为 `null`，
+  客户端按空列表处理并允许留空用户，不推断用户。
+- 宿主机用户列表只用于选择，不写入其他字段。
+
+### 4.2 宿主机 Shell
+
+```
+POST /cronjobs
+{"name":"probe-shell-r8","type":"shell","spec":"0 4 * * *","specCustom":false,
+ "executor":"bash","scriptMode":"input","script":"echo probe",
+ "timeout":60,"retryTimes":0,"retainCopies":1,"alertCount":0}
+```
+
+→ success，无 id。`/cronjobs/search` 定位后 `load/info`：
+
+```json
+{"id":9,"type":"shell","spec":"0 4 * * *","executor":"bash",
+ "scriptMode":"input","script":"echo probe","command":"","containerName":"",
+ "user":"","timeout":60,"retryTimes":0,"retainCopies":1}
+```
+
+编辑脚本（`script` 改为 `echo updated`）后 `POST /cronjobs/update` 整单回传，
+读回仅 `script` 变化，`executor`/`user`/`containerName`/`command` 保持。
+
+### 4.3 容器 Shell
+
+```
+POST /cronjobs
+{"name":"probe-shell-container","type":"shell","spec":"0 5 * * *","specCustom":false,
+ "executor":"","scriptMode":"input","script":"echo container","command":"sh",
+ "containerName":"1Panel-openresty-ZPJC","user":"root","timeout":60,"retryTimes":0}
+```
+
+→ success；`load/info` 原样保留 `containerName`、`command`、`user`、`executor:""`。
+立即执行 `POST /cronjobs/handle {"id":12}`（约 8 秒后）：
+
+```json
+{"status":"Success","interval":116,"message":"","targetPath":""}
+```
+
+说明容器执行只依赖 `containerName` + `command` + `user`，`executor` 为空不影响。
+客户端容器模式固定提交 `executor:""`，宿主机模式清空 `containerName`/`command`。
+
+### 4.4 日志清理
+
+```
+POST /cronjobs
+{"name":"probe-cleanlog","type":"cleanLog","spec":"0 6 * * *","specCustom":false,
+ "scopes":["website"],"timeout":60,"retryTimes":0,"retainCopies":1,"alertCount":0}
+```
+
+→ success；`load/info`：
+
+```json
+{"id":11,"type":"cleanLog","spec":"0 6 * * *","scopes":["website"],
+ "timeout":60,"retryTimes":0,"retainCopies":1}
+```
+
+- 面板 `CleanLogConfig` 只提供 `website` 一个范围；客户端不展示其他日志来源，
+  新建/编辑固定提交 `scopes:["website"]`，不拼接面板未提供的值。
+- 任务名称可改；面板前端默认名称为「清理日志」，客户端仅作新建时的默认值。
+
+测试任务（id 9/10/11/12）已通过 `POST /cronjobs/del` 清理。
+
+## 5. 结论
 
 1. 新建与内容编辑都走 `/cronjobs` / `/cronjobs/update` 整单接口；响应无 id，创建后必须回读定位。
 2. URL 内容编辑只允许改 `url`/`urlItems`（保留 `header`）；网站备份只允许改
    `website`/`downloadAccountID`/`sourceAccountIDs`/`retainCopies`。
 3. 面板无 URL 方法字段；客户端不展示 GET/POST/HEAD。
 4. 数据库备份不开放新建（原型决定）；已有数据库任务只在调度页改周期。
+5. Shell 内容编辑允许改 `name`/`executor`/`script`/`scriptMode`/`command`/`containerName`/
+   `user`/`timeout`/`retryTimes`；只支持面板的 `input` 脚本模式，库脚本与路径脚本只读。
+6. 日志清理内容编辑只允许改 `name`，范围固定为网站日志。

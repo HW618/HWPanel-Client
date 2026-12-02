@@ -8,6 +8,7 @@ import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
+import * as backupsApi from '../../api/backups';
 import * as cronApi from '../../api/cron';
 import { TaskFormScreen } from '../TaskFormScreen';
 
@@ -40,8 +41,11 @@ jest.mock('@/features/websites/hooks/useWebsites', () => ({
 jest.mock('../../api/cron', () => ({
   ...jest.requireActual('../../api/cron'),
   createCronTask: jest.fn(),
+  fetchContainerUsers: jest.fn(),
+  fetchCronContainers: jest.fn(),
   fetchCronTaskDetail: jest.fn(),
   fetchCronTasks: jest.fn(),
+  fetchDeviceUsers: jest.fn(),
   fetchNextRuns: jest.fn(),
   updateCronTask: jest.fn(),
 }));
@@ -58,6 +62,10 @@ const mockDetail = cronApi.fetchCronTaskDetail as jest.Mock;
 const mockTasks = cronApi.fetchCronTasks as jest.Mock;
 const mockUpdate = cronApi.updateCronTask as jest.Mock;
 const mockNext = cronApi.fetchNextRuns as jest.Mock;
+const mockTargets = backupsApi.fetchBackupTargets as jest.Mock;
+const mockDeviceUsers = cronApi.fetchDeviceUsers as jest.Mock;
+const mockContainers = cronApi.fetchCronContainers as jest.Mock;
+const mockContainerUsers = cronApi.fetchContainerUsers as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function server(): ServerRecord {
@@ -88,14 +96,20 @@ function urlDetail(): Record<string, unknown> {
   };
   return {
     ...raw,
+    command: '',
+    containerName: '',
     dbName: '',
     dbType: '',
     downloadAccountID: 0,
+    executor: 'local',
     raw,
+    scopes: [],
     script: '',
+    scriptMode: '',
     sourceAccountIDs: '',
     sourceDir: '',
     urlItems: raw.urlItems,
+    user: '',
     website: '',
   };
 }
@@ -122,6 +136,11 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(server());
   mockOpenSession.mockResolvedValue({});
   mockNext.mockResolvedValue(['2099-12-02 03:00:00']);
+  mockTargets.mockResolvedValue([]);
+  mockDeviceUsers.mockResolvedValue(['root']);
+  mockContainers.mockResolvedValue([]);
+  mockContainerUsers.mockResolvedValue([]);
+  mockTasks.mockResolvedValue([]);
   mockCreate.mockResolvedValue(undefined);
   mockUpdate.mockResolvedValue(undefined);
 });
@@ -227,5 +246,61 @@ describe('TaskFormScreen', () => {
       ),
     );
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('creates a host shell task with executor, script and optional user', async () => {
+    renderScreen();
+    await screen.findByText('2099-12-02 03:00');
+
+    fireEvent.press(screen.getByTestId('task-form-type-shell'));
+    fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'nightly shell');
+    fireEvent.changeText(
+      screen.getByTestId('task-form-script'),
+      'echo hello\nls -la',
+    );
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          command: '',
+          containerName: '',
+          executor: 'bash',
+          name: 'nightly shell',
+          script: 'echo hello\nls -la',
+          scriptMode: 'input',
+          spec: '0 3 * * *',
+          type: 'shell',
+          user: '',
+        }),
+      ),
+    );
+    await waitFor(() => expect(mockDeviceUsers).toHaveBeenCalled());
+  });
+
+  it('creates a log cleanup task with the website scope and a default name', async () => {
+    renderScreen();
+    await screen.findByText('2099-12-02 03:00');
+
+    fireEvent.press(screen.getByTestId('task-form-type-cleanLog'));
+    expect(screen.getByTestId('task-form-name-input')).toHaveDisplayValue(
+      t('cron.form.cleanLogName'),
+    );
+    expect(screen.getByTestId('task-form-scope-website')).toHaveTextContent(
+      t('cron.form.cleanLogWebsite'),
+    );
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          name: t('cron.form.cleanLogName'),
+          scopes: ['website'],
+          type: 'cleanLog',
+        }),
+      ),
+    );
   });
 });

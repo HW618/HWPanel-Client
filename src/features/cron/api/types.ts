@@ -49,12 +49,25 @@ export interface CronTaskDetail {
   url: string;
   urlItems: CronUrlItem[];
   script: string;
+  /** Shell only: `input` | `library` | `select`; client edits `input`. */
+  scriptMode: string;
+  executor: string;
+  command: string;
+  containerName: string;
+  user: string;
+  /** `cleanLog` only; the panel supports `website`. */
+  scopes: string[];
   downloadAccountID: number;
   sourceAccountIDs: string;
   retainCopies: number;
   timeout: number;
   retryTimes: number;
   raw: Record<string, unknown>;
+}
+
+export interface CronContainerOption {
+  name: string;
+  state: string;
 }
 
 export interface CronBackupTarget {

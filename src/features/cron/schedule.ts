@@ -27,11 +27,13 @@ export type ScheduleError =
   | 'invalidWeekday'
   | 'invalidSpec'
   | 'emptyName'
+  | 'emptyScript'
   | 'invalidUrl'
   | 'invalidTimeout'
   | 'invalidRetry'
   | 'invalidRetain'
   | 'missingField'
+  | 'missingContainer'
   | 'unsupportedType'
   | 'multipleTargets';
 
@@ -258,15 +260,20 @@ export function buildUrlCreateBody(
     return { ok: false, error: 'invalidSpec' };
   }
   const detail: CronTaskDetail = {
+    command: '',
+    containerName: '',
     dbName: '',
     dbType: '',
     downloadAccountID: 0,
+    executor: '',
     id: 0,
     name: '',
     raw: {},
     retainCopies: 1,
     retryTimes: 0,
+    scopes: [],
     script: '',
+    scriptMode: '',
     sourceAccountIDs: '',
     sourceDir: '',
     spec,
@@ -274,6 +281,7 @@ export function buildUrlCreateBody(
     type: 'curl',
     url: '',
     urlItems: [{ header: '', url: '' }],
+    user: '',
     website: '',
   };
   const patch = urlPatch(detail, input);
@@ -371,5 +379,154 @@ export function buildWebsiteCreateBody(
 }
 
 export function canEditContent(type: string): boolean {
-  return type === 'curl' || type === 'website';
+  return type === 'curl' || type === 'website' || type === 'shell' || type === 'cleanLog';
+}
+
+export interface ShellContentInput {
+  name: string;
+  inContainer: boolean;
+  executor: string;
+  command: string;
+  containerName: string;
+  user: string;
+  script: string;
+  timeout: string;
+  retryTimes: string;
+}
+
+function shellPatch(input: ShellContentInput): BuildResult<Record<string, unknown>> {
+  if (input.name.trim().length === 0) {
+    return { ok: false, error: 'emptyName' };
+  }
+  if (input.script.trim().length === 0) {
+    return { ok: false, error: 'emptyScript' };
+  }
+  const timeout = intIn(input.timeout, 1, 86_400);
+  if (timeout == null) {
+    return { ok: false, error: 'invalidTimeout' };
+  }
+  const retryTimes = intIn(input.retryTimes, 0, 100);
+  if (retryTimes == null) {
+    return { ok: false, error: 'invalidRetry' };
+  }
+
+  const containerName = input.inContainer ? input.containerName.trim() : '';
+  const command = input.inContainer ? input.command.trim() : '';
+  if (input.inContainer && (containerName.length === 0 || command.length === 0)) {
+    return { ok: false, error: 'missingContainer' };
+  }
+  const executor = input.inContainer ? '' : input.executor.trim();
+  if (!input.inContainer && executor.length === 0) {
+    return { ok: false, error: 'missingField' };
+  }
+
+  return {
+    ok: true,
+    value: {
+      command,
+      containerName,
+      executor,
+      name: input.name.trim(),
+      retryTimes,
+      script: input.script,
+      scriptMode: 'input',
+      timeout,
+      user: input.user.trim(),
+    },
+  };
+}
+
+export function buildShellContentUpdate(
+  detail: CronTaskDetail,
+  input: ShellContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (detail.type !== 'shell' || (detail.scriptMode !== '' && detail.scriptMode !== 'input')) {
+    return { ok: false, error: 'unsupportedType' };
+  }
+  const patch = shellPatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return { ok: true, value: { ...detail.raw, ...patch.value } };
+}
+
+export function buildShellCreateBody(
+  input: ShellContentInput,
+  spec: string,
+): BuildResult<Record<string, unknown>> {
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
+  const patch = shellPatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return {
+    ok: true,
+    value: {
+      alertCount: 0,
+      ignoreErr: false,
+      retainCopies: 1,
+      spec,
+      type: 'shell',
+      ...patch.value,
+    },
+  };
+}
+
+export interface CleanLogContentInput {
+  name: string;
+}
+
+/** The panel only offers one cleanup scope: website logs. */
+export const CLEAN_LOG_SCOPES = ['website'] as const;
+
+function cleanLogPatch(input: CleanLogContentInput): BuildResult<Record<string, unknown>> {
+  if (input.name.trim().length === 0) {
+    return { ok: false, error: 'emptyName' };
+  }
+  return {
+    ok: true,
+    value: { name: input.name.trim(), scopes: [...CLEAN_LOG_SCOPES] },
+  };
+}
+
+export function buildCleanLogContentUpdate(
+  detail: CronTaskDetail,
+  input: CleanLogContentInput,
+): BuildResult<Record<string, unknown>> {
+  if (detail.type !== 'cleanLog') {
+    return { ok: false, error: 'unsupportedType' };
+  }
+  const patch = cleanLogPatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return { ok: true, value: { ...detail.raw, ...patch.value } };
+}
+
+export function buildCleanLogCreateBody(
+  input: CleanLogContentInput,
+  spec: string,
+): BuildResult<Record<string, unknown>> {
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
+  const patch = cleanLogPatch(input);
+  if (!patch.ok) {
+    return patch;
+  }
+  return {
+    ok: true,
+    value: {
+      alertCount: 0,
+      ignoreErr: false,
+      retainCopies: 1,
+      spec,
+      timeout: 3600,
+      retryTimes: 0,
+      type: 'cleanLog',
+      ...patch.value,
+    },
+  };
 }

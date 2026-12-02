@@ -1,7 +1,11 @@
 import type { CronTaskDetail } from '../api/types';
 import {
+  buildCleanLogContentUpdate,
+  buildCleanLogCreateBody,
   buildScheduleOnlyUpdate,
   buildScheduleSpec,
+  buildShellContentUpdate,
+  buildShellCreateBody,
   buildUrlContentUpdate,
   buildUrlCreateBody,
   buildWebsiteContentUpdate,
@@ -27,15 +31,20 @@ function detail(overrides: Partial<CronTaskDetail> = {}): CronTaskDetail {
     ...overrides.raw,
   };
   return {
+    command: '',
+    containerName: '',
     dbName: '',
     dbType: '',
     downloadAccountID: 0,
+    executor: 'bash',
     id: 1,
     name: 'nightly',
     raw,
     retainCopies: 1,
     retryTimes: 0,
+    scopes: [],
     script: 'echo hello',
+    scriptMode: 'input',
     sourceAccountIDs: '',
     sourceDir: '',
     spec: '0 3 * * *',
@@ -43,6 +52,7 @@ function detail(overrides: Partial<CronTaskDetail> = {}): CronTaskDetail {
     type: 'shell',
     url: '',
     urlItems: [],
+    user: '',
     website: '',
     ...overrides,
   };
@@ -320,5 +330,127 @@ describe('cron content forms', () => {
         website: 'demo.local',
       }),
     ).toEqual({ error: 'multipleTargets', ok: false });
+  });
+});
+
+describe('shell and cleanLog content', () => {
+  const shellInput = {
+    command: '',
+    containerName: '',
+    executor: 'bash',
+    inContainer: false,
+    name: 'nightly',
+    retryTimes: '0',
+    script: 'echo hello',
+    timeout: '60',
+    user: '',
+  };
+
+  it('creates host and container shell tasks with only the relevant fields', () => {
+    expect(buildShellCreateBody(shellInput, '0 3 * * *')).toEqual({
+      ok: true,
+      value: {
+        alertCount: 0,
+        command: '',
+        containerName: '',
+        executor: 'bash',
+        ignoreErr: false,
+        name: 'nightly',
+        retainCopies: 1,
+        retryTimes: 0,
+        script: 'echo hello',
+        scriptMode: 'input',
+        spec: '0 3 * * *',
+        timeout: 60,
+        type: 'shell',
+        user: '',
+      },
+    });
+
+    expect(
+      buildShellCreateBody(
+        {
+          ...shellInput,
+          command: 'sh',
+          containerName: 'web',
+          executor: 'bash',
+          inContainer: true,
+          user: 'root',
+        },
+        '0 3 * * *',
+      ),
+    ).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        command: 'sh',
+        containerName: 'web',
+        executor: '',
+        scriptMode: 'input',
+        user: 'root',
+      }),
+    });
+
+    expect(
+      buildShellCreateBody(
+        { ...shellInput, containerName: 'web', inContainer: true },
+        '0 3 * * *',
+      ),
+    ).toEqual({ error: 'missingContainer', ok: false });
+    expect(buildShellCreateBody({ ...shellInput, script: ' ' }, '0 3 * * *')).toEqual({
+      error: 'emptyScript',
+      ok: false,
+    });
+  });
+
+  it('updates a shell task without dropping unknown fields', () => {
+    const updated = buildShellContentUpdate(detail(), {
+      ...shellInput,
+      script: 'echo updated',
+      user: 'root',
+    });
+    expect(updated).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        script: 'echo updated',
+        scriptMode: 'input',
+        spec: '0 3 * * *',
+        unknownField: { keep: true },
+        user: 'root',
+      }),
+    });
+
+    const library = detail();
+    library.scriptMode = 'library';
+    expect(
+      buildShellContentUpdate(library, { ...shellInput, script: 'echo x' }),
+    ).toEqual({ error: 'unsupportedType', ok: false });
+  });
+
+  it('creates and updates log cleanup with the website scope only', () => {
+    expect(buildCleanLogCreateBody({ name: 'clean website logs' }, '0 1 * * *')).toEqual({
+      ok: true,
+      value: {
+        alertCount: 0,
+        ignoreErr: false,
+        name: 'clean website logs',
+        retainCopies: 1,
+        retryTimes: 0,
+        scopes: ['website'],
+        spec: '0 1 * * *',
+        timeout: 3600,
+        type: 'cleanLog',
+      },
+    });
+
+    const cleanLog = detail({ scopes: ['website'], type: 'cleanLog' });
+    cleanLog.raw.type = 'cleanLog';
+    expect(buildCleanLogContentUpdate(cleanLog, { name: 'daily logs' })).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        name: 'daily logs',
+        scopes: ['website'],
+        unknownField: { keep: true },
+      }),
+    });
   });
 });

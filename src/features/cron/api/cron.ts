@@ -1,8 +1,8 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
-import { parseCronRecords, parseCronTaskDetail, parseCronTasks } from './parse';
-import type { CronRecord, CronTask, CronTaskDetail } from './types';
+import { parseContainerOptions, parseCronRecords, parseCronTaskDetail, parseCronTasks, parseStringList } from './parse';
+import type { CronContainerOption, CronRecord, CronTask, CronTaskDetail } from './types';
 
 export const cronKeys = {
   list: (serverId: string) => [serverId, 'cron', 'list'] as const,
@@ -12,6 +12,10 @@ export const cronKeys = {
     [serverId, 'cron', 'records', cronjobId] as const,
   detail: (serverId: string, cronjobId: number) =>
     [serverId, 'cron', 'detail', cronjobId] as const,
+  deviceUsers: (serverId: string) => [serverId, 'cron', 'device-users'] as const,
+  containers: (serverId: string) => [serverId, 'cron', 'containers'] as const,
+  containerUsers: (serverId: string, name: string) =>
+    [serverId, 'cron', 'container-users', name] as const,
 };
 
 async function requestOrThrow<T>(
@@ -155,4 +159,34 @@ export async function createCronTask(
   body: Record<string, unknown>,
 ): Promise<void> {
   await requestOrThrow(session, { body, method: 'POST', path: '/cronjobs' });
+}
+
+/** Shell execution users on the host (`GET /toolbox/device/users`, verified). */
+export async function fetchDeviceUsers(session: PanelSession): Promise<string[]> {
+  return parseStringList(
+    await requestOrThrow(session, { method: 'GET', path: '/toolbox/device/users' }),
+  );
+}
+
+/** Host and exited containers alike, matching the panel's own selector. */
+export async function fetchCronContainers(
+  session: PanelSession,
+): Promise<CronContainerOption[]> {
+  return parseContainerOptions(
+    await requestOrThrow(session, { body: {}, method: 'POST', path: '/containers/list' }),
+  );
+}
+
+/** Users inside one container; the panel returns null for a stopped container. */
+export async function fetchContainerUsers(
+  session: PanelSession,
+  name: string,
+): Promise<string[]> {
+  return parseStringList(
+    await requestOrThrow(session, {
+      body: { name },
+      method: 'POST',
+      path: '/containers/users',
+    }),
+  );
 }

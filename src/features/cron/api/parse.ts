@@ -1,4 +1,11 @@
-import type { CronBackupTarget, CronRecord, CronTask, CronTaskDetail, CronUrlItem } from './types';
+import type {
+  CronBackupTarget,
+  CronContainerOption,
+  CronRecord,
+  CronTask,
+  CronTaskDetail,
+  CronUrlItem,
+} from './types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -78,6 +85,12 @@ function urlItemsOf(value: unknown): CronUrlItem[] {
   });
 }
 
+function scopesOf(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
 /** Keep the whole object: updates must replay fields we do not model. */
 export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
   const raw = recordOf(payload);
@@ -86,15 +99,20 @@ export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
     return null;
   }
   return {
+    command: textOf(raw.command),
+    containerName: textOf(raw.containerName),
     dbName: textOf(raw.dbName),
     dbType: textOf(raw.dbType),
     downloadAccountID: numOf(raw.downloadAccountID),
+    executor: textOf(raw.executor),
     id,
     name: textOf(raw.name),
     raw: { ...raw },
     retainCopies: numOf(raw.retainCopies),
     retryTimes: numOf(raw.retryTimes),
+    scopes: scopesOf(raw.scopes),
     script: textOf(raw.script),
+    scriptMode: textOf(raw.scriptMode),
     sourceAccountIDs: textOf(raw.sourceAccountIDs),
     sourceDir: textOf(raw.sourceDir),
     spec: textOf(raw.spec),
@@ -102,8 +120,28 @@ export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
     type: textOf(raw.type),
     url: textOf(raw.url),
     urlItems: urlItemsOf(raw.urlItems),
+    user: textOf(raw.user),
     website: textOf(raw.website),
   };
+}
+
+/** `GET /toolbox/device/users` and `POST /containers/users` return string arrays. */
+export function parseStringList(payload: unknown): string[] {
+  return Array.isArray(payload)
+    ? payload.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+/** `POST /containers/list` → picker options; exited containers are listed too. */
+export function parseContainerOptions(payload: unknown): CronContainerOption[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
+  return payload.flatMap((raw) => {
+    const item = recordOf(raw);
+    const name = textOf(item.name);
+    return name.length === 0 ? [] : [{ name, state: textOf(item.state) }];
+  });
 }
 
 export function parseBackupTargets(payload: unknown): CronBackupTarget[] {

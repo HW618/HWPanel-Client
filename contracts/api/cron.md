@@ -10,6 +10,8 @@
 - 2026-12-01 / R5 / 实机取证：无专用周期端点，`/cronjobs/update` 为整单更新；
   Shell/网站/目录/数据库逐类型验证只改 `spec` 其余字段不变；URL 与网站备份创建/内容更新；
   记录字段 `records`/`targetPath`/`file` 与时间窗强制；备份目标只读列表
+- 2026-12-02 / R5 / 补充 Shell 与日志清理创建/内容编辑；宿主用户、容器与容器用户
+  只读列表端点实机验证；容器 Shell 以 `containerName` + `command` + `user` 执行
 
 ## 1. 端点
 
@@ -25,9 +27,12 @@
 | ✅ | POST | `/cronjobs/search/records` | 执行历史（需时间窗） |
 | ✅ | POST | `/cronjobs/records/log` | 单次执行日志 |
 | ✅ | POST | `/cronjobs/next` | 下次执行时间 |
-| ✅ | POST | `/cronjobs` | 创建 URL 访问 / 网站备份任务（R5） |
+| ✅ | POST | `/cronjobs` | 创建 URL 访问 / 网站备份 / Shell / 日志清理任务（R5） |
 | ✅ | POST | `/cronjobs/update` | **整单**更新（R5 只改周期/内容） |
 | ✅ | POST | `/backups/search` | 已存在的备份目标（R5 表单只读） |
+| ✅ | GET | `/toolbox/device/users` | 宿主机执行用户列表（R5 Shell） |
+| ✅ | POST | `/containers/list` | 容器列表（R5 Shell，含已停止容器） |
+| ✅ | POST | `/containers/users` | 单个容器内的用户列表（R5 Shell；停止容器返回 `null`） |
 
 未列入的（导入导出、分组、清理记录）**一期禁止调用**。没有「只改周期」的端点；
 `/cronjobs/update` 必须原样回传 `load/info` 的完整对象。
@@ -62,6 +67,8 @@ export interface CronTaskDetail {
   id: number; name: string; type: string; spec: string;
   website: string; dbType: string; dbName: string; sourceDir: string;
   url: string; urlItems: { url: string; header: string }[]; script: string;
+  scriptMode: string; executor: string; command: string;
+  containerName: string; user: string; scopes: string[];
   downloadAccountID: number; sourceAccountIDs: string; retainCopies: number;
   timeout: number; retryTimes: number;
   raw: Record<string, unknown>;  // 含客户端不认识字段，整单更新时不得丢弃
@@ -82,8 +89,13 @@ export interface CronTaskDetail {
 - `POST /cronjobs/load/info`：`{id}` → 完整 `dto.CronjobOperate`
 - `POST /cronjobs/update`：`load/info` 的完整对象（`name`/`spec`/`type` 必填，`timeout` ≥ 1）
 - `POST /cronjobs`：完整对象；URL 访问需 `url` + `urlItems`，网站备份需
-  `website` + `downloadAccountID` + `sourceAccountIDs`（字符串）+ `retainCopies`
+  `website` + `downloadAccountID` + `sourceAccountIDs`（字符串）+ `retainCopies`；
+  Shell 需 `executor`（宿主机）或 `containerName` + `command`（容器）+ `script`；
+  日志清理需 `scopes:['website']`
 - `POST /backups/search`：`{page:1,pageSize:50}` → `{total,items:[{id,name,type,backupPath}]}`
+- `GET /toolbox/device/users` → `string[]`（仅用于选择，非强制）
+- `POST /containers/list` `{}` → `[{name,state}]`，包含 running/exited
+- `POST /containers/users` `{name}` → `string[]`；停止容器为 `null`，按空列表处理
 
 「运行中」只能由 `lastRecordStatus` 推导，任务自身的 `status` 不会变成 `Running`。
 运行记录的日志整份返回，按 3 秒轮询刷新（状态离开 `Waiting`/`Running` 即停）。
@@ -102,13 +114,20 @@ export interface CronTaskDetail {
 
 | 类型 | 调度页 | 内容页（创建/编辑） |
 | --- | --- | --- |
-| Shell / 网站备份 / 数据库备份 / 目录备份 | `spec` | 只读 |
+| 网站备份 / 数据库备份 / 目录备份 | `spec` | 只读 |
+| Shell | `spec` | `name`、`executor`、`script`、`scriptMode`、`command`、`containerName`、`user`、`timeout`、`retryTimes` |
 | URL 访问（`curl`） | `spec` | `name`、`url`、`urlItems`、`timeout`、`retryTimes` |
 | 网站备份（`website`） | `spec` | `name`、`website`、`downloadAccountID`、`sourceAccountIDs`、`retainCopies` |
+| 日志清理（`cleanLog`） | `spec` | `name`、`scopes`（固定 `['website']`） |
 
 - URL 访问面板没有 method 字段，**只发 GET**；客户端不展示 GET/POST/HEAD。
 - 网站备份内容编辑只能选择已存在的备份目标，不新建存储、不改远程凭据。
 - 数据库备份不开放新建和内容编辑，只有已有任务可改周期。
+- Shell 只编辑面板 `scriptMode: 'input'` 的行内脚本；`library` / `select` 模式内容只读。
+  宿主机模式提交 `executor` 并清空 `containerName`/`command`；容器模式提交
+  `containerName` + `command` + `user`，`executor` 固定空字符串（实测容器执行不依赖它）。
+  执行用户可为空，表示沿用面板默认身份。
+- 日志清理只有网站日志一个范围；客户端不展示面板未提供的日志来源。
 - 创建接口无 id 返回，创建后必须重新搜索列表回读定位。
 
 ## 4. 人类可读周期（`humanSchedule`）

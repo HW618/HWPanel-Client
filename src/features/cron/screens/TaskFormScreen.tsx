@@ -13,7 +13,9 @@ import {
   Button,
   Card,
   ErrorState,
+  FormField,
   IconButton,
+  MonospaceCodeEditor,
   SegmentedControl,
   SelectField,
   Skeleton,
@@ -30,15 +32,22 @@ import { BACKUP_TARGETS_QUERY_KEY, fetchBackupTargets } from '../api/backups';
 import {
   createCronTask,
   cronKeys,
+  fetchContainerUsers,
+  fetchCronContainers,
   fetchCronTaskDetail,
   fetchCronTasks,
+  fetchDeviceUsers,
   updateCronTask,
 } from '../api/cron';
 import type { CronTaskDetail } from '../api/types';
 import { ScheduleEditor, scheduleErrorText } from '../components/ScheduleEditor';
 import { useCronNextRuns } from '../hooks/useCronRecords';
 import {
+  buildCleanLogContentUpdate,
+  buildCleanLogCreateBody,
   buildScheduleSpec,
+  buildShellContentUpdate,
+  buildShellCreateBody,
   buildUrlContentUpdate,
   buildUrlCreateBody,
   buildWebsiteContentUpdate,
@@ -53,12 +62,37 @@ function paramOf(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
 
-type FormKind = 'curl' | 'website';
+type FormKind = 'curl' | 'website' | 'shell' | 'cleanLog';
+
+const EDITABLE_KINDS: readonly FormKind[] = ['curl', 'website', 'shell', 'cleanLog'];
 
 const CONTENT_KEYS: Record<FormKind, readonly string[]> = {
+  cleanLog: ['name', 'scopes'],
   curl: ['name', 'url', 'urlItems', 'timeout', 'retryTimes'],
+  shell: [
+    'name',
+    'executor',
+    'scriptMode',
+    'script',
+    'command',
+    'containerName',
+    'user',
+    'timeout',
+    'retryTimes',
+  ],
   website: ['name', 'website', 'downloadAccountID', 'sourceAccountIDs', 'retainCopies'],
 };
+
+const HOST_EXECUTORS = ['bash', 'sh', 'python', 'python2', 'python3'] as const;
+const CONTAINER_COMMANDS = ['ash', 'bash', 'sh'] as const;
+
+function lineCount(value: string): number {
+  return value.length === 0 ? 0 : value.split('\n').length;
+}
+
+function kindOf(type: string): FormKind | null {
+  return (EDITABLE_KINDS as readonly string[]).includes(type) ? (type as FormKind) : null;
+}
 
 interface DiffRow {
   label: string;
@@ -94,6 +128,12 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const [website, setWebsite] = useState('');
   const [accountId, setAccountId] = useState('');
   const [retainCopies, setRetainCopies] = useState('2');
+  const [inContainer, setInContainer] = useState(false);
+  const [executor, setExecutor] = useState('bash');
+  const [command, setCommand] = useState('sh');
+  const [containerName, setContainerName] = useState('');
+  const [user, setUser] = useState('');
+  const [script, setScript] = useState('');
   const [draft, setDraft] = useState<ScheduleDraft>(defaultScheduleDraft);
   const [snapshot, setSnapshot] = useState<CronTaskDetail | null>(null);
   const [initialized, setInitialized] = useState(false);
@@ -112,7 +152,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   });
 
   const targetsQuery = useQuery({
-    enabled: session != null,
+    enabled: session != null && (kind === 'website' || mode === 'edit'),
     queryKey: [...BACKUP_TARGETS_QUERY_KEY, serverId],
     queryFn: () => fetchBackupTargets(session!),
     retry: false,
@@ -121,13 +161,36 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
 
   const websites = useWebsites(serverId, session != null && kind === 'website');
 
+  const shellActive = kind === 'shell';
+  const usersQuery = useQuery({
+    enabled: session != null && shellActive && !inContainer,
+    queryKey: cronKeys.deviceUsers(serverId),
+    queryFn: () => fetchDeviceUsers(session!),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const containersQuery = useQuery({
+    enabled: session != null && shellActive && inContainer,
+    queryKey: cronKeys.containers(serverId),
+    queryFn: () => fetchCronContainers(session!),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const containerUsersQuery = useQuery({
+    enabled: session != null && shellActive && inContainer && containerName.length > 0,
+    queryKey: cronKeys.containerUsers(serverId, containerName),
+    queryFn: () => fetchContainerUsers(session!, containerName),
+    retry: false,
+    staleTime: 60_000,
+  });
+
   useEffect(() => {
     if (mode !== 'edit' || initialized || detailQuery.data == null) {
       return;
     }
     const detail = detailQuery.data;
     setSnapshot(detail);
-    setKind(detail.type === 'website' ? 'website' : 'curl');
+    setKind(kindOf(detail.type) ?? 'curl');
     setName(detail.name);
     setUrl(detail.url);
     setTimeoutText(String(detail.timeout));
@@ -135,6 +198,12 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     setWebsite(detail.website);
     setAccountId(detail.downloadAccountID > 0 ? String(detail.downloadAccountID) : '');
     setRetainCopies(String(detail.retainCopies));
+    setInContainer(detail.containerName.length > 0);
+    setExecutor(detail.executor.length > 0 ? detail.executor : 'bash');
+    setCommand(detail.command.length > 0 ? detail.command : 'sh');
+    setContainerName(detail.containerName);
+    setUser(detail.user);
+    setScript(detail.script);
     setDraft(parseSchedule(detail.spec));
     setInitialized(true);
   }, [detailQuery.data, initialized, mode]);
@@ -171,32 +240,110 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     [websites.list],
   );
 
+  const userOptions = useMemo(() => {
+    const source = inContainer
+      ? (containerUsersQuery.data ?? [])
+      : (usersQuery.data ?? []);
+    const values = [...source];
+    if (user.length > 0 && !values.includes(user)) {
+      values.unshift(user);
+    }
+    return values.map((value) => ({ label: value, value }));
+  }, [containerUsersQuery.data, inContainer, user, usersQuery.data]);
+
+  const executorOptions = useMemo(() => {
+    const values: string[] = [...HOST_EXECUTORS];
+    if (executor.length > 0 && !values.includes(executor)) {
+      values.unshift(executor);
+    }
+    return values.map((value) => ({ label: value, value }));
+  }, [executor]);
+
+  const commandOptions = useMemo(() => {
+    const values: string[] = [...CONTAINER_COMMANDS];
+    if (command.length > 0 && !values.includes(command)) {
+      values.unshift(command);
+    }
+    return values.map((value) => ({
+      description: `/bin/${value}`,
+      label: value,
+      value,
+    }));
+  }, [command]);
+
+  const containerOptions = useMemo(
+    () =>
+      (containersQuery.data ?? []).map((item) => ({
+        description: item.state,
+        label: item.name,
+        value: item.name,
+      })),
+    [containersQuery.data],
+  );
+
+  const shellScriptEditable =
+    mode === 'create' ||
+    (snapshot != null && (snapshot.scriptMode === '' || snapshot.scriptMode === 'input'));
+
   const supportedType =
     mode === 'create' ||
-    (snapshot != null && (snapshot.type === 'curl' || snapshot.type === 'website'));
+    (snapshot != null && kindOf(snapshot.type) != null && shellScriptEditable);
 
-  const buildBody = (): ReturnType<typeof buildUrlCreateBody> | null => {
+  const buildBody = (): ReturnType<typeof buildShellCreateBody> | null => {
     if (!built.ok) {
       setProblem(built.error);
       return null;
     }
-    if (kind === 'curl') {
-      const result = buildUrlCreateBody({ name, retryTimes, timeout, url }, built.value);
-      if (!result.ok) {
-        setProblem(result.error);
-        return null;
+    switch (kind) {
+      case 'curl': {
+        const result = buildUrlCreateBody({ name, retryTimes, timeout, url }, built.value);
+        if (!result.ok) {
+          setProblem(result.error);
+          return null;
+        }
+        return result;
       }
-      return result;
+      case 'website': {
+        const result = buildWebsiteCreateBody(
+          { accountId, name, retainCopies, website },
+          built.value,
+        );
+        if (!result.ok) {
+          setProblem(result.error);
+          return null;
+        }
+        return result;
+      }
+      case 'shell': {
+        const result = buildShellCreateBody(
+          {
+            command,
+            containerName,
+            executor,
+            inContainer,
+            name,
+            retryTimes,
+            script,
+            timeout,
+            user,
+          },
+          built.value,
+        );
+        if (!result.ok) {
+          setProblem(result.error);
+          return null;
+        }
+        return result;
+      }
+      case 'cleanLog': {
+        const result = buildCleanLogCreateBody({ name }, built.value);
+        if (!result.ok) {
+          setProblem(result.error);
+          return null;
+        }
+        return result;
+      }
     }
-    const result = buildWebsiteCreateBody(
-      { accountId, name, retainCopies, website },
-      built.value,
-    );
-    if (!result.ok) {
-      setProblem(result.error);
-      return null;
-    }
-    return result;
   };
 
   const saveCreate = async () => {
@@ -270,16 +417,37 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         setConflict(true);
         return;
       }
-      const allowed = CONTENT_KEYS[kind === 'website' ? 'website' : 'curl'];
+      const allowed = CONTENT_KEYS[kind];
       const guardIgnore = [...allowed, 'spec'];
       if (changedFields(snapshot.raw, fresh.raw, guardIgnore).length > 0) {
         setConflict(true);
         return;
       }
-      const body =
-        kind === 'curl'
-          ? buildUrlContentUpdate(fresh, { name, retryTimes, timeout, url })
-          : buildWebsiteContentUpdate(fresh, { accountId, name, retainCopies, website });
+      let body: ReturnType<typeof buildShellContentUpdate>;
+      switch (kind) {
+        case 'curl':
+          body = buildUrlContentUpdate(fresh, { name, retryTimes, timeout, url });
+          break;
+        case 'website':
+          body = buildWebsiteContentUpdate(fresh, { accountId, name, retainCopies, website });
+          break;
+        case 'shell':
+          body = buildShellContentUpdate(fresh, {
+            command,
+            containerName,
+            executor,
+            inContainer,
+            name,
+            retryTimes,
+            script,
+            timeout,
+            user,
+          });
+          break;
+        case 'cleanLog':
+          body = buildCleanLogContentUpdate(fresh, { name });
+          break;
+      }
       if (!body.ok) {
         setProblem(body.error);
         return;
@@ -307,25 +475,43 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const gone = mode === 'edit' && detailQuery.isSuccess && detailQuery.data == null;
   const loading = mode === 'edit' && detailQuery.isPending && error == null;
 
+  const shellTarget = inContainer
+    ? `${containerName} · ${command}`
+    : executor;
+  const scriptLines = lineCount(script);
+
   const diffRows = useMemo<DiffRow[]>(() => {
+    const scheduleRow = (before: string): DiffRow => ({
+      after: built.ok ? humanizeCron(built.value, tr) : '',
+      before,
+      label: t('cron.schedule.mode'),
+    });
     if (mode === 'create') {
       const target =
         kind === 'curl'
           ? url.trim()
-          : `${website} · ${targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId}`;
-      return [
+          : kind === 'website'
+            ? `${website} · ${targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId}`
+            : kind === 'shell'
+              ? shellTarget
+              : t('cron.form.cleanLogWebsite');
+      const rows: DiffRow[] = [
         { after: name, before: '', label: t('cron.form.name') },
-        {
-          after: built.ok ? humanizeCron(built.value, tr) : '',
-          before: '',
-          label: t('cron.schedule.mode'),
-        },
+        scheduleRow(''),
         {
           after: target,
           before: '',
           label: kind === 'curl' ? t('cron.form.url') : t('cron.schedule.target'),
         },
       ];
+      if (kind === 'shell') {
+        rows.push({
+          after: scriptLines > 0 ? t('cron.form.scriptLines', { count: scriptLines }) : '',
+          before: '',
+          label: t('cron.form.script'),
+        });
+      }
+      return rows;
     }
     if (snapshot == null) {
       return [];
@@ -333,11 +519,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     if (kind === 'curl') {
       return [
         { after: name, before: snapshot.name, label: t('cron.form.name') },
-        {
-          after: humanizeCron(built.ok ? built.value : snapshot.spec, tr),
-          before: humanizeCron(snapshot.spec, tr),
-          label: t('cron.schedule.mode'),
-        },
+        scheduleRow(humanizeCron(snapshot.spec, tr)),
         { after: url, before: snapshot.url, label: t('cron.form.url') },
         { after: timeout, before: String(snapshot.timeout), label: t('cron.form.timeout') },
         {
@@ -347,42 +529,78 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         },
       ];
     }
+    if (kind === 'website') {
+      return [
+        { after: name, before: snapshot.name, label: t('cron.form.name') },
+        scheduleRow(humanizeCron(snapshot.spec, tr)),
+        { after: website, before: snapshot.website, label: t('cron.form.website') },
+        {
+          after:
+            targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId,
+          before:
+            targetsQuery.data?.find((item) => item.id === snapshot.downloadAccountID)?.name ??
+            String(snapshot.downloadAccountID),
+          label: t('cron.form.account'),
+        },
+        {
+          after: retainCopies,
+          before: String(snapshot.retainCopies),
+          label: t('cron.form.retain'),
+        },
+      ];
+    }
+    if (kind === 'shell') {
+      const beforeTarget = snapshot.containerName.length > 0
+        ? `${snapshot.containerName} · ${snapshot.command}`
+        : snapshot.executor;
+      return [
+        { after: name, before: snapshot.name, label: t('cron.form.name') },
+        scheduleRow(humanizeCron(snapshot.spec, tr)),
+        {
+          after: shellTarget,
+          before: beforeTarget,
+          label: inContainer ? t('cron.form.container') : t('cron.form.executor'),
+        },
+        {
+          after:
+            user.length > 0 ? user : t('cron.form.shellUserDefault'),
+          before: snapshot.user.length > 0 ? snapshot.user : t('cron.form.shellUserDefault'),
+          label: t('cron.form.shellUser'),
+        },
+        {
+          after: scriptLines > 0 ? t('cron.form.scriptLines', { count: scriptLines }) : '',
+          before: t('cron.form.scriptLines', { count: lineCount(snapshot.script) }),
+          label: t('cron.form.script'),
+        },
+      ];
+    }
     return [
       { after: name, before: snapshot.name, label: t('cron.form.name') },
+      scheduleRow(humanizeCron(snapshot.spec, tr)),
       {
-        after: humanizeCron(built.ok ? built.value : snapshot.spec, tr),
-        before: humanizeCron(snapshot.spec, tr),
-        label: t('cron.schedule.mode'),
-      },
-      { after: website, before: snapshot.website, label: t('cron.form.website') },
-      {
-        after:
-          targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId,
-        before:
-          targetsQuery.data?.find((item) => item.id === snapshot.downloadAccountID)?.name ??
-          String(snapshot.downloadAccountID),
-        label: t('cron.form.account'),
-      },
-      {
-        after: retainCopies,
-        before: String(snapshot.retainCopies),
-        label: t('cron.form.retain'),
+        after: t('cron.form.cleanLogWebsite'),
+        before: t('cron.form.cleanLogWebsite'),
+        label: t('cron.form.cleanLogScope'),
       },
     ];
   }, [
     accountId,
     built,
+    inContainer,
     kind,
     mode,
     name,
     retainCopies,
     retryTimes,
+    scriptLines,
+    shellTarget,
     snapshot,
     t,
     targetsQuery.data,
     timeout,
     tr,
     url,
+    user,
     website,
   ]);
 
@@ -475,11 +693,21 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                     <SegmentedControl
                       onChange={(value) => {
                         setProblem(null);
-                        setKind(value as FormKind);
+                        const next = value as FormKind;
+                        if (
+                          next === 'cleanLog' &&
+                          kind !== 'cleanLog' &&
+                          name.trim().length === 0
+                        ) {
+                          setName(t('cron.form.cleanLogName'));
+                        }
+                        setKind(next);
                       }}
                       options={[
                         { label: t('cron.form.types.url'), value: 'curl' },
                         { label: t('cron.form.types.website'), value: 'website' },
+                        { label: t('cron.form.types.shell'), value: 'shell' },
+                        { label: t('cron.form.types.cleanLog'), value: 'cleanLog' },
                       ]}
                       testID="task-form-type"
                       value={kind}
@@ -533,7 +761,9 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                       />
                     </View>
                   </>
-                ) : (
+                ) : null}
+
+                {kind === 'website' ? (
                   <>
                     <SelectField
                       disabled={pending || siteOptions.length === 0}
@@ -570,7 +800,145 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                       value={retainCopies}
                     />
                   </>
-                )}
+                ) : null}
+
+                {kind === 'shell' ? (
+                  <>
+                    <View style={{ gap: theme.spacing['2'] }}>
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'caption'),
+                          color: theme.color['text.secondary'],
+                        }}
+                      >
+                        {t('cron.form.shellEnv')}
+                      </Text>
+                      <SegmentedControl
+                        disabled={pending}
+                        onChange={(value) => {
+                          setProblem(null);
+                          setInContainer(value === 'container');
+                          setUser('');
+                        }}
+                        options={[
+                          { label: t('cron.form.envHost'), value: 'host' },
+                          { label: t('cron.form.envContainer'), value: 'container' },
+                        ]}
+                        testID="task-form-shell-env"
+                        value={inContainer ? 'container' : 'host'}
+                      />
+                    </View>
+
+                    {inContainer ? (
+                      <>
+                        <SelectField
+                          disabled={pending || containerOptions.length === 0}
+                          hint={
+                            containerOptions.length === 0
+                              ? t('cron.form.noContainers')
+                              : undefined
+                          }
+                          label={t('cron.form.container')}
+                          onChange={(value) => {
+                            setContainerName(value);
+                            setUser('');
+                          }}
+                          options={containerOptions}
+                          placeholder={t('cron.form.containerPlaceholder')}
+                          required
+                          testID="task-form-container"
+                          value={containerName}
+                        />
+                        <SelectField
+                          disabled={pending}
+                          label={t('cron.form.command')}
+                          onChange={setCommand}
+                          options={commandOptions}
+                          placeholder={t('cron.form.commandPlaceholder')}
+                          required
+                          testID="task-form-command"
+                          value={command}
+                        />
+                      </>
+                    ) : (
+                      <SelectField
+                        disabled={pending}
+                        label={t('cron.form.executor')}
+                        onChange={setExecutor}
+                        options={executorOptions}
+                        placeholder={t('cron.form.executorPlaceholder')}
+                        required
+                        testID="task-form-executor"
+                        value={executor}
+                      />
+                    )}
+
+                    <SelectField
+                      disabled={pending}
+                      hint={
+                        userOptions.length === 0 ? t('cron.form.noUsers') : t('cron.form.shellUserHint')
+                      }
+                      label={t('cron.form.shellUser')}
+                      onChange={setUser}
+                      options={userOptions}
+                      placeholder={t('cron.form.shellUserPlaceholder')}
+                      testID="task-form-user"
+                      value={user}
+                    />
+
+                    <FormField label={t('cron.form.script')} testID="task-form-script-field">
+                      <MonospaceCodeEditor
+                        editable={!pending}
+                        onChangeText={setScript}
+                        placeholder={t('cron.form.scriptPlaceholder')}
+                        testID="task-form-script"
+                        value={script}
+                      />
+                    </FormField>
+
+                    <View style={{ flexDirection: 'row', gap: theme.spacing['3'] }}>
+                      <TextField
+                        editable={!pending}
+                        keyboardType="number-pad"
+                        label={t('cron.form.timeout')}
+                        onChangeText={setTimeoutText}
+                        style={{ flex: 1 }}
+                        testID="task-form-timeout"
+                        value={timeout}
+                      />
+                      <TextField
+                        editable={!pending}
+                        keyboardType="number-pad"
+                        label={t('cron.form.retry')}
+                        onChangeText={setRetryTimes}
+                        style={{ flex: 1 }}
+                        testID="task-form-retry"
+                        value={retryTimes}
+                      />
+                    </View>
+                  </>
+                ) : null}
+
+                {kind === 'cleanLog' ? (
+                  <>
+                    <FormField label={t('cron.form.cleanLogScope')} testID="task-form-scope">
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'body'),
+                          color: theme.color['text.primary'],
+                        }}
+                        testID="task-form-scope-website"
+                      >
+                        {t('cron.form.cleanLogWebsite')}
+                      </Text>
+                    </FormField>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    >
+                      {t('cron.form.cleanLogNote')}
+                    </Text>
+                  </>
+                ) : null}
               </View>
             </Card>
 

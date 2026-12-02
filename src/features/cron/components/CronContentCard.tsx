@@ -22,7 +22,24 @@ export function cronContentRows(
   const target = targetName.length > 0 ? targetName : `#${detail.downloadAccountID}`;
   switch (detail.type) {
     case 'shell':
-      rows.push({ label: t('cron.schedule.executor'), value: String(detail.raw.executor ?? '') });
+      if (detail.containerName.length > 0) {
+        rows.push({ label: t('cron.schedule.container'), value: detail.containerName });
+        rows.push({ label: t('cron.schedule.command'), value: detail.command });
+      } else {
+        rows.push({ label: t('cron.schedule.executor'), value: detail.executor });
+      }
+      rows.push({
+        label: t('cron.schedule.user'),
+        value: detail.user.length > 0 ? detail.user : t('cron.schedule.defaultUser'),
+      });
+      rows.push({ label: t('cron.schedule.timeout'), value: String(detail.timeout) });
+      rows.push({ label: t('cron.schedule.retry'), value: String(detail.retryTimes) });
+      break;
+    case 'cleanLog':
+      rows.push({
+        label: t('cron.schedule.scope'),
+        value: detail.scopes.includes('website') ? t('cron.schedule.scopeWebsite') : '',
+      });
       break;
     case 'website':
       rows.push({ label: t('cron.schedule.site'), value: detail.website });
