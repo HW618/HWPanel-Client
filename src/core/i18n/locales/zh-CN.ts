@@ -40,6 +40,7 @@ const zhCN = {
     },
   },
   common: {
+    cancel: '取消',
     showPassword: '显示',
     hidePassword: '隐藏',
   },
@@ -700,8 +701,8 @@ const zhCN = {
     selectItem: '选择 {{name}}',
     ssh: {
       title: 'SSH 设置',
-      subtitle: '只读查看 sshd 状态与最近登录；不建立远程会话，不执行命令。',
-      readOnly: '本页只读：不修改配置、不启停服务、不提供远程会话。',
+      subtitle: '查看 sshd 状态与最近登录；可启停服务，不建立远程会话。',
+      readOnly: '本页不修改认证配置、不提供远程会话；启停服务需二次确认。',
       service: '服务状态',
       running: '运行中',
       stopped: '已停止',
@@ -719,11 +720,19 @@ const zhCN = {
       useDns: 'DNS 反查',
       on: '启用',
       off: '禁用',
-      disabledOps: '本页禁用的操作',
-      disabledNote:
-        '修改端口、停止服务或关闭认证前，需先确认独立恢复通道（云控制台 VNC / 物理控制台）。',
-      changePort: '修改端口',
+      startService: '启动 SSH 服务',
       stopService: '停止 SSH 服务',
+      startConfirmTitle: '启动 SSH 服务？',
+      startConfirmBody: '启动后允许主机按现有端口和认证策略接受新连接。',
+      stopConfirmTitle: '停止 SSH 服务？',
+      stopConfirmBody:
+        '停止后无法通过 SSH 建立新连接。请先确认可通过云控制台 VNC 或物理控制台恢复服务。',
+      serviceError: 'SSH 服务操作失败，请稍后重试',
+      serviceUpdated: 'SSH 服务已更新',
+      disabledOps: '本页禁用的配置操作',
+      disabledNote:
+        '修改端口、关闭认证或编辑原始配置前，需先确认独立恢复通道（云控制台 VNC / 物理控制台）。',
+      changePort: '修改端口',
       disablePubkey: '关闭公钥认证',
       editConfig: '编辑原始配置',
       recent: '最近登录',

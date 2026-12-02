@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { i18n } from '@/core/i18n';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { DangerConfirmProvider } from '@/core/ui';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as sshApi from '../../api/ssh';
@@ -39,6 +40,7 @@ jest.mock('../../api/ssh', () => ({
   ...jest.requireActual('../../api/ssh'),
   fetchRecentSshLogins: jest.fn(),
   fetchSshStatus: jest.fn(),
+  operateSshService: jest.fn(),
 }));
 
 const mockGetServer = registryApi.getServer as jest.Mock;
@@ -46,6 +48,7 @@ const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockStatus = sshApi.fetchSshStatus as jest.Mock;
 const mockLogins = sshApi.fetchRecentSshLogins as jest.Mock;
+const mockOperate = sshApi.operateSshService as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function server(): ServerRecord {
@@ -85,9 +88,11 @@ function renderScreen() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <SshScreen />
-        </QueryClientProvider>
+        <DangerConfirmProvider>
+          <QueryClientProvider client={queryClient}>
+            <SshScreen />
+          </QueryClientProvider>
+        </DangerConfirmProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -100,6 +105,7 @@ beforeEach(() => {
   mockOpenSession.mockResolvedValue({ request: jest.fn() });
   mockStatus.mockResolvedValue(status());
   mockLogins.mockResolvedValue({ items: [], total: 0 });
+  mockOperate.mockResolvedValue(undefined);
 });
 
 describe('SshScreen', () => {
@@ -122,9 +128,34 @@ describe('SshScreen', () => {
 
     expect(await screen.findByTestId('ssh-logins-empty')).toBeTruthy();
     expect(screen.getByTestId('ssh-op-port')).toBeDisabled();
-    expect(screen.getByTestId('ssh-op-stop')).toBeDisabled();
     expect(screen.getByTestId('ssh-op-pubkey')).toBeDisabled();
     expect(screen.getByTestId('ssh-op-config')).toBeDisabled();
+    expect(screen.getByTestId('ssh-service-stop')).toBeTruthy();
+    expect(screen.queryByTestId('ssh-op-stop')).toBeNull();
+  });
+
+  it('stops the service after confirmation and reads the status back', async () => {
+    renderScreen();
+    await screen.findByTestId('ssh-service-stop');
+
+    fireEvent.press(screen.getByTestId('ssh-service-stop'));
+    fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+
+    await waitFor(() =>
+      expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'stop'),
+    );
+  });
+
+  it('offers a start action when sshd is stopped', async () => {
+    mockStatus.mockResolvedValue(status({ isActive: false }));
+    renderScreen();
+
+    const start = await screen.findByTestId('ssh-service-start');
+    fireEvent.press(start);
+
+    await waitFor(() =>
+      expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'start'),
+    );
   });
 
   it('does not render auth values when sshd is missing', async () => {

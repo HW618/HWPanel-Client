@@ -1,4 +1,6 @@
-/** SSH read-only status (contracts/api/ssh.md). */
+/** SSH status and service operations (contracts/api/ssh.md). */
+
+export type SshServiceOperation = 'start' | 'stop';
 
 export interface SshStatus {
   autoStart: boolean;

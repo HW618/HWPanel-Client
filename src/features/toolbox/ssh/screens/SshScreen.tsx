@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,7 +14,10 @@ import {
   IconButton,
   Skeleton,
   StatusDot,
+  Toast,
   textStyle,
+  useDangerConfirm,
+  type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
@@ -25,6 +28,7 @@ import { SwitchServerSheet } from '@/features/servers/components/SwitchServerShe
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
+import { useSshService } from '../hooks/useSshService';
 import { useSshStatus } from '../hooks/useSshStatus';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
@@ -37,13 +41,49 @@ export function SshScreen() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const confirm = useDangerConfirm();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
   const { server } = useServerSession(serverId);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
   const { logins, status } = useSshStatus(serverId, true);
+  const { operate, pending: servicePending } = useSshService(serverId);
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
+
+  useEffect(() => {
+    if (toast == null) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const askService = async (operation: 'start' | 'stop') => {
+    if (operation === 'stop') {
+      const result = await confirm({
+        cancelLabel: t('common.cancel'),
+        confirmLabel: t('toolbox.ssh.stopService'),
+        description: t('toolbox.ssh.stopConfirmBody'),
+        title: t('toolbox.ssh.stopConfirmTitle'),
+        tone: 'danger',
+      });
+      if (result == null) {
+        return;
+      }
+    }
+    const write = await operate(operation);
+    if (!write.ok) {
+      setToast({ message: t('toolbox.ssh.serviceError'), tone: 'danger' });
+      return;
+    }
+    if (write.stale) {
+      setToast({ message: t('toolbox.ssh.serviceError'), tone: 'warning' });
+      return;
+    }
+    setToast({ message: t('toolbox.ssh.serviceUpdated'), tone: 'success' });
+  };
 
   const authText = (value: string): string => {
     if (value === 'yes') {
@@ -252,6 +292,34 @@ export function SshScreen() {
                   data.currentUser || t('toolbox.ssh.none'),
                   'ssh-current-user',
                 )}
+
+                {data.isExist ? (
+                  data.isActive ? (
+                    <Button
+                      disabled={servicePending}
+                      fullWidth
+                      label={t('toolbox.ssh.stopService')}
+                      loading={servicePending}
+                      onPress={() => {
+                        void askService('stop');
+                      }}
+                      testID="ssh-service-stop"
+                      variant="secondary"
+                    />
+                  ) : (
+                    <Button
+                      disabled={servicePending}
+                      fullWidth
+                      label={t('toolbox.ssh.startService')}
+                      loading={servicePending}
+                      onPress={() => {
+                        void askService('start');
+                      }}
+                      testID="ssh-service-start"
+                      variant="primary"
+                    />
+                  )
+                ) : null}
               </View>
             </Card>
 
@@ -284,7 +352,6 @@ export function SshScreen() {
               {t('toolbox.ssh.disabledNote')}
             </Text>
             {disabledOperation(t('toolbox.ssh.changePort'), 'ssh-op-port')}
-            {disabledOperation(t('toolbox.ssh.stopService'), 'ssh-op-stop')}
             {disabledOperation(t('toolbox.ssh.disablePubkey'), 'ssh-op-pubkey')}
             {disabledOperation(t('toolbox.ssh.editConfig'), 'ssh-op-config')}
           </View>
@@ -413,6 +480,8 @@ export function SshScreen() {
         servers={serversQuery.data ?? []}
         visible={sheetOpen}
       />
+
+      {toast != null ? <Toast message={toast.message} tone={toast.tone} /> : null}
     </View>
   );
 }
