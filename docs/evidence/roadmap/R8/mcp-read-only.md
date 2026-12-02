@@ -69,6 +69,10 @@ readOnly / risk / operations[] / policyHash`。v2.5.1 实际工具（20 个）�
 没有对应 MCP 工具，`create_ssl` 只是创建证书，不能替代绑定；R9 因此不发布，
 `/ai/write/[actionId]` 保持禁用。
 
+2026-12-02 复核 `1panel/mcp-server:v2.0.1` 镜像（`mcp-1panel` 二进制）：
+工具名仍只有 `get_website_https` / `create_ssl` / `list_ssls`，没有 `bind_ssl`
+或任何 HTTPS 写入工具。升级镜像也不能解锁 R9；需等待上游 MCP 提供绑定能力后重新取证。
+
 ## 4. MCP 传输（`/mcp`，streamable HTTP）
 
 请求头：

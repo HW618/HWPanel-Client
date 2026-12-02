@@ -77,5 +77,7 @@ Authorization: Bearer <模型 Key>
 ## 6. R9 未发布
 
 v2.5.1 的 MCP 目录没有 `bind_ssl`（只有 `create_ssl`，语义是创建证书，不能绑定），
-计划任务/清理/SSH 也没有 MCP 工具。R9 的「首次绑定证书」缺少可验证的工具与回读路径，
-因此 `/ai/write/[actionId]` 保持禁用，不实现推测性写入。
+计划任务/清理/SSH 也没有 MCP 工具。2026-12-02 复核 `1panel/mcp-server:v2.0.1`
+镜像同样没有 `bind_ssl` 或 HTTPS 写入工具。R9 的「首次绑定证书」缺少可验证的
+工具与回读路径，因此 `/ai/write/[actionId]` 保持禁用，不实现推测性写入，
+也不绕过 MCP 直调面板 API。
