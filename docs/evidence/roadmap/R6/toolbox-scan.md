@@ -100,3 +100,23 @@ type Clean struct {
 4. 预计释放 = 本次实际发送项大小之和；清理后复扫，实际释放 = 发送项原大小 - 复扫后同 key
    项大小（缺失按 0），剩余可清理 = 复扫后的白名单总量。
 5. 清理不返回结果，不能用响应判断成功；以复扫为准。
+
+## 4. 2026-12-02 复核（v1.2 §8.1 范围）
+
+同一实例再次扫描，确认各分类节点结构与可删除标记：
+
+| 分类 | 节点 `type` | `name` | `canDelete` | `children` |
+|---|---|---|---|---|
+| `containerClean` | `images` / `containers` / `volumes` / `build_cache` | `""` | `true` | `null` |
+| `backupClean` | `tmp_backup` | `""` | `true` | `null` |
+| `backupClean` | `unknown_backup`（app/database/website/snapshot） | 绝对路径 | 有子文件时子项可删 | 文件列表 |
+| `systemLogClean` | `system_log` / `task_log` / `website_log` | `""` | `false` | 子项 `canDelete:true` |
+| `systemClean` | `1panel_original` | `""` | `false` | 子项可删 |
+
+- Docker 节点没有子项，`name` 为空；`device_clean.go` 的 `images/containers/volumes/build_cache`
+  分支忽略 `name`，直接执行整类 prune。
+- `tmp_backup` 同样忽略 `name`，删除本地备份 `tmp/` 整个目录。
+- `unknown_backup` 使用 `name` 作为完整路径删除；`system_log`/`task_log`/`website_log`
+  使用子项名称，空名称会删除整类日志（客户端始终发送子项名称）。
+- 结论：客户端可以放开这些类型，但必须保留「默认不选 + 提交前复扫 + 仅发送未变化项」，
+  并对 Docker 卷、未关联备份与临时备份目录显示不可恢复警告。

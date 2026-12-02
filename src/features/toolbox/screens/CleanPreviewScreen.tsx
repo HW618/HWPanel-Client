@@ -21,7 +21,8 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { cleanToolbox, scanToolbox } from '../api/clean';
-import { measureClean, revalidateSelection } from '../scan';
+import { cleanItemLabel, type ToolboxTranslate } from '../labels';
+import { cleanItemNeedsCaution, measureClean, revalidateSelection } from '../scan';
 import { selectedItemsOf, useToolboxStore } from '../store';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
@@ -33,6 +34,7 @@ export function CleanPreviewScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const tr = t as unknown as ToolboxTranslate;
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
 
@@ -50,6 +52,7 @@ export function CleanPreviewScreen() {
   const selected = selectedItemsOf(scan, selectedKeys);
   const expectedBytes = selected.reduce((sum, item) => sum + item.size, 0);
   const sizeText = formatCleanupSize(expectedBytes);
+  const hasCaution = selected.some((item) => cleanItemNeedsCaution(item.type));
 
   const runClean = useCallback(async () => {
     if (session == null || scan == null || selected.length === 0) {
@@ -159,6 +162,14 @@ export function CleanPreviewScreen() {
 
         <Banner message={t('toolbox.impact')} testID="clean-preview-impact" tone="danger" />
 
+        {hasCaution ? (
+          <Banner
+            message={t('toolbox.impactCaution')}
+            testID="clean-preview-caution"
+            tone="warning"
+          />
+        ) : null}
+
         {error != null ? (
           <Banner message={error} testID="clean-preview-error" tone="danger" />
         ) : null}
@@ -202,7 +213,7 @@ export function CleanPreviewScreen() {
                     flex: 1,
                   }}
                 >
-                  {item.label}
+                  {cleanItemLabel(item, tr)}
                 </Text>
                 <Text
                   style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}

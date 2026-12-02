@@ -157,7 +157,7 @@ describe('DiskCleanScreen', () => {
     fireEvent.press(await readyToScan());
 
     expect(await screen.findByTestId('toolbox-locked')).toBeTruthy();
-    expect(screen.getByTestId('toolbox-locked-backups-backup')).toBeTruthy();
+    expect(screen.getByTestId('toolbox-locked-files-backup')).toBeTruthy();
     expect(screen.getByTestId('toolbox-locked-panelFiles-1panel_original')).toBeTruthy();
     expect(screen.queryByTestId('toolbox-item-backup|backup')).toBeNull();
   });

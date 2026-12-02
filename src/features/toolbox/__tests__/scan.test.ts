@@ -1,8 +1,9 @@
 import type { CleanData, CleanItem, CleanTree } from '../api/types';
 import {
-  ALLOWED_CLEAN_TYPES,
   buildCleanRequest,
+  cleanGroupOf,
   cleanItemKey,
+  cleanItemNeedsCaution,
   measureClean,
   normalizeScan,
   revalidateSelection,
@@ -36,7 +37,7 @@ function data(overrides: Partial<CleanData> = {}): CleanData {
 }
 
 describe('normalizeScan', () => {
-  it('passes only whitelisted deletable system leaves through', () => {
+  it('passes deletable leaves through, including panel old files', () => {
     const scan = normalizeScan(
       data({
         systemClean: [
@@ -49,12 +50,13 @@ describe('normalizeScan', () => {
       }),
     );
 
-    expect(scan.cleanableItems.map((item) => item.name)).toEqual(['a', 'e']);
-    expect(scan.cleanableSize).toBe(3072);
-    expect(scan.cleanable.map((category) => category.group)).toEqual(['system']);
-    // Everything rejected above is still shown as locked.
-    expect(scan.locked.map((category) => category.group)).toEqual(['panelFiles']);
-    expect(scan.locked[0]?.items).toHaveLength(2);
+    expect(scan.cleanableItems.map((item) => item.name)).toEqual(['a', 'e', 'd']);
+    expect(scan.cleanableSize).toBe(4096);
+    expect(scan.cleanable.map((category) => category.group)).toEqual([
+      'system',
+      'panelFiles',
+    ]);
+    expect(scan.locked).toHaveLength(0);
   });
 
   it('recurses into children and ignores panel suggestions', () => {
@@ -75,32 +77,79 @@ describe('normalizeScan', () => {
     );
 
     expect(scan.cleanableItems.map((item) => item.key)).toEqual([
-      cleanItemKey('upgrade', 'agent.tar.gz'),
       cleanItemKey('upgrade', 'nested'),
+      cleanItemKey('upgrade', 'agent.tar.gz'),
     ]);
     // Panel's isCheck is ignored; the product always starts unselected.
     expect(scan.cleanableItems.every((item) => item.size > 0)).toBe(true);
   });
 
-  it('locks every non-system category and keeps its size', () => {
+  it('opens backup, log, Docker and file classes as selectable groups', () => {
     const scan = normalizeScan(
       data({
-        backupClean: [node({ name: 'backup', size: 100, type: 'backup' })],
-        containerClean: [node({ name: 'image', size: 200, type: 'image' })],
-        downloadClean: [node({ name: 'dl', size: 300, type: 'download' })],
-        systemLogClean: [node({ canDelete: true, name: 'audit', size: 400, type: 'log' })],
-        uploadClean: [node({ name: 'up', size: 500, type: 'upload' })],
+        backupClean: [
+          node({ name: '', size: 100, type: 'tmp_backup' }),
+          node({
+            children: [
+              node({ name: '/opt/1panel/backup/website/old.tar.gz', size: 40, type: 'unknown_backup' }),
+            ],
+            canDelete: false,
+            name: '/opt/1panel/backup/website',
+            size: 40,
+            type: 'unknown_backup',
+          }),
+        ],
+        containerClean: [
+          node({ name: '', size: 200, type: 'images' }),
+          node({ name: '', size: 0, type: 'volumes' }),
+        ],
+        downloadClean: [node({ name: 'dl.zip', size: 300, type: 'download_website' })],
+        systemLogClean: [
+          node({
+            children: [node({ name: '1Panel.log', size: 400, type: 'system_log' })],
+            canDelete: false,
+            name: '',
+            size: 400,
+            type: 'system_log',
+          }),
+        ],
+        uploadClean: [node({ name: 'up.zip', size: 500, type: 'upload_website' })],
       }),
     );
 
-    expect(scan.cleanableItems).toHaveLength(0);
-    expect(scan.locked.map((category) => category.group)).toEqual([
+    expect(scan.cleanable.map((category) => category.group)).toEqual([
       'backups',
       'logs',
       'docker',
       'files',
     ]);
-    expect(scan.lockedSize).toBe(1500);
+    expect(scan.cleanableItems.map((item) => item.type)).toEqual([
+      'tmp_backup',
+      'unknown_backup',
+      'system_log',
+      'images',
+      'upload_website',
+      'download_website',
+    ]);
+    expect(scan.cleanableSize).toBe(1540);
+    expect(cleanItemNeedsCaution('tmp_backup')).toBe(true);
+    expect(cleanItemNeedsCaution('unknown_backup')).toBe(true);
+    expect(cleanItemNeedsCaution('images')).toBe(false);
+    expect(scan.locked).toHaveLength(0);
+  });
+
+  it('keeps unknown and non-deletable types locked', () => {
+    const scan = normalizeScan(
+      data({
+        backupClean: [node({ name: 'mystery', size: 100, type: 'backup' })],
+        containerClean: [node({ name: 'image', size: 200, type: 'image' })],
+      }),
+    );
+
+    expect(scan.cleanableItems).toHaveLength(0);
+    // Unsupported tree types have no group of their own and fall back to "files".
+    expect(scan.locked.map((category) => category.group)).toEqual(['files']);
+    expect(scan.lockedSize).toBe(300);
   });
 
   it('is stable against null lists and duplicate names', () => {
@@ -154,66 +203,77 @@ describe('revalidateSelection', () => {
     const result = revalidateSelection(previous, current, selection.map((entry) => entry.key));
 
     expect(result.sent.map((entry) => entry.name)).toEqual(['keep']);
-    expect(result.changed.map((entry) => entry.name)).toEqual(['grown', 'gone']);
+    expect(result.changed.map((entry) => entry.name)).toEqual(['gone', 'grown']);
+  });
+});
+
+describe('cleanGroupOf', () => {
+  it('maps supported panel tree types and rejects the rest', () => {
+    expect(cleanGroupOf('upgrade')).toBe('system');
+    expect(cleanGroupOf('1panel_original')).toBe('panelFiles');
+    expect(cleanGroupOf('unknown_backup')).toBe('backups');
+    expect(cleanGroupOf('system_log')).toBe('logs');
+    expect(cleanGroupOf('build_cache')).toBe('docker');
+    expect(cleanGroupOf('download_website')).toBe('files');
+    expect(cleanGroupOf('backup')).toBeNull();
+    expect(cleanGroupOf('image')).toBeNull();
+    expect(cleanGroupOf('log')).toBeNull();
   });
 });
 
 describe('buildCleanRequest', () => {
-  it('keeps only whitelisted named positive items and dedupes', () => {
-    const items: CleanItem[] = [
-      {
-        group: 'system',
-        key: cleanItemKey('upgrade', 'a'),
-        label: 'a',
-        name: 'a',
-        size: 10,
-        treeType: 'upgrade',
-        type: 'upgrade',
-      },
-      {
-        group: 'system',
-        key: cleanItemKey('upgrade', 'a'),
-        label: 'a',
-        name: 'a',
-        size: 10,
-        treeType: 'upgrade',
-        type: 'upgrade',
-      },
-      {
-        group: 'backups',
-        key: cleanItemKey('backup', 'b'),
-        label: 'b',
-        name: 'b',
-        size: 20,
-        treeType: 'backup',
-        type: 'backup',
-      },
-      {
-        group: 'system',
-        key: cleanItemKey('upgrade', ''),
-        label: 'empty',
-        name: '  ',
-        size: 30,
-        treeType: 'upgrade',
-        type: 'upgrade',
-      },
-      {
-        group: 'system',
-        key: cleanItemKey('upgrade', 'zero'),
-        label: 'zero',
-        name: 'zero',
-        size: 0,
-        treeType: 'upgrade',
-        type: 'upgrade',
-      },
+  const entry = (
+    type: string,
+    name: string,
+    size: number,
+    group: CleanItem['group'] = cleanGroupOf(type) ?? 'files',
+  ): CleanItem => ({
+    group,
+    key: cleanItemKey(type, name),
+    label: name,
+    name,
+    size,
+    treeType: type,
+    type,
+  });
+
+  it('keeps supported positive items and dedupes', () => {
+    const items = [
+      entry('upgrade', 'a', 10),
+      entry('upgrade', 'a', 10),
+      entry('unknown_backup', '/opt/1panel/backup/b', 20),
+      entry('backup', 'c', 30),
+      entry('upgrade', '  ', 40),
+      entry('upgrade', 'zero', 0),
     ];
 
-    expect(buildCleanRequest(items)).toEqual([{ name: 'a', size: 10, treeType: 'upgrade' }]);
+    expect(buildCleanRequest(items)).toEqual([
+      { name: 'a', size: 10, treeType: 'upgrade' },
+      { name: '/opt/1panel/backup/b', size: 20, treeType: 'unknown_backup' },
+    ]);
+  });
+
+  it('allows empty names only for whole-class Docker and tmp backup types', () => {
+    const items = [
+      entry('containers', '', 100),
+      entry('images', '', 200),
+      entry('volumes', '', 300),
+      entry('build_cache', '', 400),
+      entry('tmp_backup', '', 500),
+      entry('system_log', '', 600),
+    ];
+
+    expect(buildCleanRequest(items)).toEqual([
+      { name: '', size: 100, treeType: 'containers' },
+      { name: '', size: 200, treeType: 'images' },
+      { name: '', size: 300, treeType: 'volumes' },
+      { name: '', size: 400, treeType: 'build_cache' },
+      { name: '', size: 500, treeType: 'tmp_backup' },
+    ]);
   });
 
   it('sends an empty body when nothing is cleanable', () => {
     expect(buildCleanRequest([])).toEqual([]);
-    expect(ALLOWED_CLEAN_TYPES.has('backup')).toBe(false);
   });
 });
 

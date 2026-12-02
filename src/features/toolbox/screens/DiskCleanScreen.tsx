@@ -15,6 +15,7 @@ import {
   ErrorState,
   IconButton,
   Skeleton,
+  StatusChip,
   Toast,
   textStyle,
   type Tone,
@@ -29,6 +30,7 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { scanToolbox } from '../api/clean';
 import type { CleanCategory } from '../api/types';
+import { cleanItemLabel, cleanItemTag, type ToolboxTranslate } from '../labels';
 import { selectedItemsOf, useToolboxStore } from '../store';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
@@ -40,6 +42,7 @@ export function DiskCleanScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const tr = t as unknown as ToolboxTranslate;
   const insets = useSafeAreaInsets();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
@@ -107,8 +110,10 @@ export function DiskCleanScreen() {
           </Text>
         </View>
 
-        {category.items.map((item) =>
-          locked ? (
+        {category.items.map((item) => {
+          const label = cleanItemLabel(item, tr);
+          const tag = cleanItemTag(item);
+          return locked ? (
             <View
               key={item.key}
               style={{
@@ -129,7 +134,7 @@ export function DiskCleanScreen() {
                   flex: 1,
                 }}
               >
-                {item.label}
+                {label}
               </Text>
               <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
                 {formatCleanupSize(item.size)}
@@ -143,22 +148,31 @@ export function DiskCleanScreen() {
                 borderTopColor: theme.color['border.hairline'],
                 borderTopWidth: theme.borderWidth.hairline,
                 flexDirection: 'row',
+                gap: theme.spacing['2'],
                 paddingTop: theme.spacing['2'],
               }}
+              testID={`toolbox-row-${item.key}`}
             >
               <Checkbox
                 checked={selectedKeys.includes(item.key)}
-                label={t('toolbox.selectItem', { name: item.label })}
+                label={t('toolbox.selectItem', { name: label })}
                 onChange={() => toggle(item.key)}
                 testID={`toolbox-item-${item.key}`}
               />
               <View style={{ flex: 1 }} />
+              {tag != null ? (
+                <StatusChip
+                  label={t(tag.key)}
+                  testID={`toolbox-tag-${item.key}`}
+                  tone={tag.tone}
+                />
+              ) : null}
               <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                 {formatCleanupSize(item.size)}
               </Text>
             </View>
-          ),
-        )}
+          );
+        })}
       </View>
     </Card>
   );

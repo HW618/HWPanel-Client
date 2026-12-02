@@ -13,6 +13,7 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { scanToolbox } from '../api/clean';
 import type { CleanItem } from '../api/types';
+import { cleanItemLabel, type ToolboxTranslate } from '../labels';
 import { useToolboxStore } from '../store';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
@@ -21,6 +22,8 @@ function paramOf(value: string | string[] | undefined): string | undefined {
 
 function ItemRows({ items, testIDPrefix }: { items: readonly CleanItem[]; testIDPrefix: string }) {
   const theme = useAppTheme();
+  const { t } = useTranslation();
+  const tr = t as unknown as ToolboxTranslate;
   return (
     <View style={{ gap: theme.spacing['2'] }}>
       {items.map((item, index) => (
@@ -44,7 +47,7 @@ function ItemRows({ items, testIDPrefix }: { items: readonly CleanItem[]; testID
               flex: 1,
             }}
           >
-            {item.label}
+            {cleanItemLabel(item, tr)}
           </Text>
           <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
             {formatCleanupSize(item.size)}

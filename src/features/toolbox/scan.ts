@@ -1,8 +1,10 @@
 /**
  * Panel cleanup scan → safe, default-unselected items (contracts/api/toolbox.md).
  *
- * The panel marks some audit logs / backup temp dirs as deletable; the product
- * rules do not. Only panel temporary leftovers are allowed through.
+ * The panel marks parent nodes as non-deletable and exposes deletable leaves.
+ * All deletable leaves are shown and selectable, but nothing is preselected:
+ * Docker resources and unregistered backups can be unrecoverable, so the user
+ * must opt in item by item and confirm again on the preview screen.
  */
 
 import type {
@@ -16,15 +18,74 @@ import type {
   ToolboxScan,
 } from './api/types';
 
-/** Cleaning these paths only removes panel upgrade/rollback leftovers. */
-export const ALLOWED_CLEAN_TYPES: ReadonlySet<string> = new Set([
-  'agent',
-  'rollback_app',
-  'rollback_community_restore',
-  'rollback_database',
-  'rollback_website',
-  'upgrade',
+const DOCKER_TYPES: ReadonlySet<string> = new Set([
+  'images',
+  'containers',
+  'volumes',
+  'build_cache',
 ]);
+
+/** These handlers ignore `name` and delete a whole class of resources. */
+const EMPTY_NAME_TYPES: ReadonlySet<string> = new Set([...DOCKER_TYPES, 'tmp_backup']);
+
+const CAUTION_TYPES: ReadonlySet<string> = new Set(['volumes', 'unknown_backup', 'tmp_backup']);
+
+const GROUP_ORDER: readonly CleanGroup[] = [
+  'system',
+  'panelFiles',
+  'backups',
+  'logs',
+  'docker',
+  'files',
+];
+
+/** Maps a panel `treeType` to the UI group; `null` means unsupported. */
+export function cleanGroupOf(type: string): CleanGroup | null {
+  switch (type) {
+    case 'upgrade':
+    case 'agent':
+    case 'rollback_app':
+    case 'rollback_database':
+    case 'rollback_website':
+    case 'rollback_community_restore':
+      return 'system';
+    case '1panel_original':
+      return 'panelFiles';
+    case 'tmp_backup':
+    case 'unknown_backup':
+      return 'backups';
+    case 'system_log':
+    case 'task_log':
+    case 'website_log':
+      return 'logs';
+    case 'images':
+    case 'containers':
+    case 'volumes':
+    case 'build_cache':
+      return 'docker';
+    case 'upload':
+    case 'upload_app':
+    case 'upload_database':
+    case 'upload_website':
+    case 'download':
+    case 'download_app':
+    case 'download_database':
+    case 'download_website':
+    case 'app_tmp_download_version':
+      return 'files';
+    default:
+      return null;
+  }
+}
+
+export function isWholeClassCleanType(type: string): boolean {
+  return DOCKER_TYPES.has(type);
+}
+
+/** Docker volumes, unregistered backups and the backup tmp dir are irreversible. */
+export function cleanItemNeedsCaution(type: string): boolean {
+  return CAUTION_TYPES.has(type);
+}
 
 function leavesOf(nodes: readonly CleanTree[]): CleanTree[] {
   const leaves: CleanTree[] = [];
@@ -62,64 +123,87 @@ function categoryOf(group: CleanGroup, items: CleanItem[]): CleanCategory {
   };
 }
 
-function lockedItems(group: CleanGroup, nodes: readonly CleanTree[] | null): CleanItem[] {
-  return (nodes ?? [])
-    .filter((node) => node.size > 0)
-    .map((node) => ({
-      group,
-      key: `locked|${group}|${node.type}|${node.label}|${node.name}`,
-      label: node.label.length > 0 ? node.label : node.name,
-      name: node.name,
-      size: node.size,
-      treeType: node.type,
-      type: node.type,
-    }));
+function lockedItemOf(node: CleanTree, group: CleanGroup): CleanItem {
+  return {
+    group,
+    key: `locked|${group}|${node.type}|${node.label}|${node.name}`,
+    label: node.label.length > 0 ? node.label : node.name,
+    name: node.name,
+    size: node.size,
+    treeType: node.type,
+    type: node.type,
+  };
+}
+
+function addUnique(target: Map<string, CleanItem>, item: CleanItem): void {
+  if (!target.has(item.key)) {
+    target.set(item.key, item);
+  }
+}
+
+function categoriesInOrder(items: Map<CleanGroup, CleanItem[]>): CleanCategory[] {
+  return GROUP_ORDER.flatMap((group) => {
+    const groupItems = items.get(group);
+    return groupItems == null || groupItems.length === 0 ? [] : [categoryOf(group, groupItems)];
+  });
 }
 
 export function normalizeScan(data: CleanData): ToolboxScan {
-  const system = data.systemClean ?? [];
-  const compact: CleanTree[] = [];
-  const lockedSystem: CleanTree[] = [];
+  const trees: (CleanTree[] | null)[] = [
+    data.systemClean,
+    data.backupClean,
+    data.uploadClean,
+    data.downloadClean,
+    data.systemLogClean,
+    data.containerClean,
+  ];
 
-  for (const node of system) {
-    const allowedLeaves = leavesOf([node]).filter(
-      (leaf) => ALLOWED_CLEAN_TYPES.has(leaf.type) && leaf.canDelete && leaf.size > 0,
-    );
-    if (allowedLeaves.length === 0) {
-      lockedSystem.push(node);
-      continue;
+  const selectable = new Map<CleanGroup, Map<string, CleanItem>>();
+  const locked = new Map<CleanGroup, Map<string, CleanItem>>();
+
+  for (const tree of trees) {
+    for (const leaf of leavesOf(tree ?? [])) {
+      if (leaf.size <= 0) {
+        continue;
+      }
+      const group = cleanGroupOf(leaf.type);
+      if (group != null && leaf.canDelete) {
+        const bucket = selectable.get(group) ?? new Map<string, CleanItem>();
+        addUnique(bucket, itemOf(leaf, group));
+        selectable.set(group, bucket);
+        continue;
+      }
+      // Unknown types and non-deletable leaves stay visible but are never sent.
+      const fallback: CleanGroup = group ?? 'files';
+      const bucket = locked.get(fallback) ?? new Map<string, CleanItem>();
+      addUnique(bucket, lockedItemOf(leaf, fallback));
+      locked.set(fallback, bucket);
     }
-    compact.push(...allowedLeaves);
   }
 
-  const byKey = new Map<string, CleanItem>();
-  for (const node of compact) {
-    const item = itemOf(node, 'system');
-    if (!byKey.has(item.key)) {
-      byKey.set(item.key, item);
-    }
-  }
-  const cleanableItems = [...byKey.values()];
-  const cleanable: CleanCategory[] =
-    cleanableItems.length > 0 ? [categoryOf('system', cleanableItems)] : [];
-
-  const locked: CleanCategory[] = [
-    categoryOf('panelFiles', lockedItems('panelFiles', lockedSystem)),
-    categoryOf('backups', lockedItems('backups', data.backupClean)),
-    categoryOf('logs', lockedItems('logs', data.systemLogClean)),
-    categoryOf('docker', lockedItems('docker', data.containerClean)),
-    categoryOf(
-      'files',
-      lockedItems('files', [...(data.uploadClean ?? []), ...(data.downloadClean ?? [])]),
+  const cleanable = categoriesInOrder(
+    new Map(
+      [...selectable.entries()].map(([group, items]) => [group, [...items.values()]]),
     ),
-  ].filter((category) => category.items.length > 0);
+  );
+  // A group with selectable items is not repeated in the locked list.
+  const lockedCategories = categoriesInOrder(
+    new Map(
+      [...locked.entries()]
+        .filter(([group]) => !selectable.has(group))
+        .map(([group, items]) => [group, [...items.values()]]),
+    ),
+  );
+
+  const cleanableItems = cleanable.flatMap((category) => category.items);
+  const lockedItems = lockedCategories.flatMap((category) => category.items);
 
   return {
     cleanable,
     cleanableItems,
     cleanableSize: cleanableItems.reduce((sum, item) => sum + item.size, 0),
-    locked,
-    lockedSize: locked.reduce((sum, category) => sum + category.size, 0),
+    locked: lockedCategories,
+    lockedSize: lockedItems.reduce((sum, item) => sum + item.size, 0),
   };
 }
 
@@ -180,16 +264,17 @@ export function measureClean(
   };
 }
 
-/** Only whitelisted, named items can reach `/toolbox/clean`. */
+/** Only supported, revalidated items can reach `/toolbox/clean`. */
 export function buildCleanRequest(items: readonly CleanItem[]): CleanRequestItem[] {
   const seen = new Set<string>();
   const request: CleanRequestItem[] = [];
   for (const item of items) {
+    const nameRequired = !EMPTY_NAME_TYPES.has(item.type);
     if (
-      !ALLOWED_CLEAN_TYPES.has(item.type) ||
-      item.name.trim().length === 0 ||
+      cleanGroupOf(item.type) == null ||
       item.size <= 0 ||
-      item.treeType !== item.type
+      item.treeType !== item.type ||
+      (nameRequired && item.name.trim().length === 0)
     ) {
       continue;
     }
