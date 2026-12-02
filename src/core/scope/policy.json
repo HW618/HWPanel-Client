@@ -35,7 +35,7 @@
       "/(tabs)/tasks/[taskId]/records/[recordId]"
     ],
     "R6": ["/toolbox", "/toolbox/clean/preview", "/toolbox/clean/result"],
-    "R7": ["/toolbox/ssh"],
+    "R7": ["/toolbox/ssh", "/toolbox/fail2ban"],
     "R8": ["/ai", "/ai/settings", "/ai/audit"],
     "R9": ["/ai/write/[actionId]"],
     "R10": ["/features"]
