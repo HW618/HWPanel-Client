@@ -1534,6 +1534,12 @@ const zhCN = {
       missingSite: '站点不存在',
       missingSiteBody: '该站点可能已被删除。',
     },
+    sshFailures: {
+      title: '失败登录来源',
+      body: '来自已加载的 SSH 登录记录，可直接带入 Fail2ban 黑名单；白名单 IP 需先移出白名单。',
+      meta: '{{user}} · {{date}}',
+      ban: '加入黑名单',
+    },
     entry: '站点日志',
   },
   status: {

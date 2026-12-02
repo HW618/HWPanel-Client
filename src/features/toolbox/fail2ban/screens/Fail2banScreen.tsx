@@ -40,7 +40,10 @@ function paramOf(value: string | string[] | undefined): string | undefined {
 }
 
 export function Fail2banScreen() {
-  const params = useLocalSearchParams<{ serverId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    serverId?: string | string[];
+    addIp?: string | string[];
+  }>();
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -67,6 +70,18 @@ export function Fail2banScreen() {
     const timer = setTimeout(() => setToast(null), 2500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // M4: a failed SSH login can hand its source IP straight to the blacklist.
+  const initialIp = paramOf(params.addIp);
+  useEffect(() => {
+    if (initialIp == null || !isValidIp(initialIp)) {
+      return;
+    }
+    setTab('banned');
+    setDraftIp(initialIp);
+    setDraftError(null);
+    setSheetOpen(true);
+  }, [initialIp]);
 
   const info = base.data ?? null;
   const list = tab === 'banned' ? banned : ignore;

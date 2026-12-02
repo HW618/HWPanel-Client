@@ -13,7 +13,7 @@ import {
   fetchSystemLogStatus,
   logKeys,
 } from '../api/logs';
-import type { SiteLogType, SystemLogStatus } from '../api/types';
+import type { SiteLogType, SshLoginLog, SystemLogStatus } from '../api/types';
 import {
   formatLoginLine,
   formatOperationLine,
@@ -33,6 +33,12 @@ const SYSTEM_SERVICE: Record<string, string | undefined> = {
   'runtime-agent': '1panel-agent.service',
 };
 
+export interface SshFailure {
+  address: string;
+  user: string;
+  date: string;
+}
+
 export interface LogCenterResult {
   state: LogViewState;
   lines: string[];
@@ -44,6 +50,8 @@ export interface LogCenterResult {
   refresh: () => Promise<void>;
   systemStatus: SystemLogStatus | undefined;
   truncated: boolean;
+  /** Failed SSH login sources from the loaded page (M4 blacklist handoff). */
+  sshFailures: SshFailure[];
 }
 
 type CenterSource =
@@ -60,6 +68,7 @@ interface CenterPage {
   cursor: string;
   hasMore: boolean;
   system: boolean;
+  sshItems?: SshLoginLog[];
 }
 
 function isSystemSource(source: CenterSource): boolean {
@@ -111,6 +120,7 @@ export function useLogCenter(
           cursor: '',
           hasMore: false,
           lines: [...page.items].reverse().map(formatSshLine),
+          sshItems: page.items,
           total: page.total,
           system: false,
         }));
@@ -231,6 +241,25 @@ export function useLogCenter(
     [olderLines, primary.data],
   );
 
+  const sshFailures = useMemo<SshFailure[]>(() => {
+    if (source !== 'ssh-login') {
+      return [];
+    }
+    const seen = new Set<string>();
+    const failures: SshFailure[] = [];
+    for (const item of primary.data?.sshItems ?? []) {
+      if (/^success$/i.test(item.status) || item.address.length === 0) {
+        continue;
+      }
+      if (seen.has(item.address)) {
+        continue;
+      }
+      seen.add(item.address);
+      failures.push({ address: item.address, date: item.date, user: item.user });
+    }
+    return failures;
+  }, [primary.data, source]);
+
   let state: LogViewState;
   if (primary.error != null) {
     state = stateFromError(primary.error);
@@ -267,6 +296,7 @@ export function useLogCenter(
     loadOlder,
     loadingOlder,
     refresh,
+    sshFailures,
     state,
     systemStatus: statusQuery.data,
     total: primary.data?.total ?? null,

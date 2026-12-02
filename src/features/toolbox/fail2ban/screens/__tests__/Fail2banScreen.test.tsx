@@ -16,7 +16,7 @@ import { Fail2banScreen } from '../Fail2banScreen';
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
-const params = { serverId: 'srv-1' };
+const params: { serverId: string; addIp?: string } = { serverId: 'srv-1' };
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -105,6 +105,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  delete params.addIp;
   mockGetServer.mockResolvedValue(server());
   mockListServers.mockResolvedValue([server()]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });
@@ -208,5 +209,13 @@ describe('Fail2banScreen', () => {
 
     fireEvent.press(await screen.findByTestId('fail2ban-service-start'));
     await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'start'));
+  });
+
+  it('prefills the blacklist sheet with an IP handed off from logs', async () => {
+    params.addIp = '203.0.113.42';
+    renderScreen();
+
+    expect(await screen.findByTestId('fail2ban-add-sheet')).toBeOnTheScreen();
+    expect(screen.getByTestId('fail2ban-ip-input')).toHaveDisplayValue('203.0.113.42');
   });
 });

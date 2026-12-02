@@ -18,11 +18,12 @@ import * as sessionApi from '@/features/servers/api/session';
 import * as websiteApi from '@/features/websites/api/websites';
 
 const mockParams: { serverId: string } = { serverId: 'srv-1' };
+const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: mockPush, replace: jest.fn() }),
 }));
 
 jest.mock('expo-clipboard', () => ({
@@ -177,6 +178,49 @@ describe('LogsCenterScreen', () => {
     fireEvent.press(screen.getByTestId('logs-source-ssh-login'));
     await waitFor(() => expect(mockSsh).toHaveBeenCalled());
     expect(await screen.findByTestId('logs-state-empty')).toBeOnTheScreen();
+  });
+
+  it('hands a failed SSH login IP to Fail2ban', async () => {
+    mockSsh.mockResolvedValue({
+      items: [
+        {
+          address: '203.0.113.42',
+          area: '',
+          authMode: 'password',
+          date: '2026-12-02 10:00:00',
+          id: '1',
+          port: '22',
+          status: 'Failed',
+          user: 'admin',
+        },
+        {
+          address: '198.51.100.18',
+          area: '',
+          authMode: 'publickey',
+          date: '2026-12-02 09:00:00',
+          id: '2',
+          port: '22',
+          status: 'Success',
+          user: 'admin',
+        },
+      ],
+      total: 2,
+    });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('logs-stream')).toBeOnTheScreen());
+
+    fireEvent.press(screen.getByTestId('logs-source-ssh-login'));
+
+    expect(await screen.findByTestId('logs-ssh-failures')).toBeOnTheScreen();
+    expect(screen.getByText('203.0.113.42')).toBeOnTheScreen();
+    expect(screen.queryByText('198.51.100.18')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('logs-ban-0'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/toolbox/fail2ban',
+      params: { addIp: '203.0.113.42', serverId: 'srv-1' },
+    });
   });
 
   it('surfaces a permission failure instead of claiming there are no records', async () => {

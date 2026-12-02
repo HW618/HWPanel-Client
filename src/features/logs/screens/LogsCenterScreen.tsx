@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,8 +9,7 @@ import { useTranslation } from '@/core/i18n';
 import type { StatusClass } from '@/core/logs/filter';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import { Card, FilterChipRail, Toast, textStyle } from '@/core/ui';
-import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
+import { Button, Card, FilterChipRail, Toast, textStyle } from '@/core/ui';import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
@@ -53,6 +52,7 @@ function paramOf(value: string | string[] | undefined): string | undefined {
 export function LogsCenterScreen() {
   const params = useLocalSearchParams<{ serverId?: string | string[]; source?: string | string[] }>();
   const serverId = useActiveServerId(paramOf(params.serverId));
+  const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -243,6 +243,58 @@ export function LogsCenterScreen() {
           total={isSite ? null : center.total}
           truncated={active.truncated}
         />
+
+        {source === 'ssh-login' && center.sshFailures.length > 0 ? (
+          <Card testID="logs-ssh-failures">
+            <View style={{ gap: theme.spacing['2'] }}>
+              <Text
+                style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+              >
+                {t('logs.sshFailures.title')}
+              </Text>
+              <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                {t('logs.sshFailures.body')}
+              </Text>
+              {center.sshFailures.map((failure, index) => (
+                <View
+                  key={failure.address}
+                  style={{
+                    alignItems: 'center',
+                    borderTopColor: theme.color['border.hairline'],
+                    borderTopWidth: theme.borderWidth.hairline,
+                    flexDirection: 'row',
+                    gap: theme.spacing['2'],
+                    paddingTop: theme.spacing['2'],
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{ ...textStyle(theme, 'code'), color: theme.color['text.primary'] }}
+                    >
+                      {failure.address}
+                    </Text>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    >
+                      {t('logs.sshFailures.meta', { date: failure.date, user: failure.user })}
+                    </Text>
+                  </View>
+                  <Button
+                    label={t('logs.sshFailures.ban')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/toolbox/fail2ban',
+                        params: { addIp: failure.address, serverId },
+                      })
+                    }
+                    testID={`logs-ban-${index}`}
+                    variant="secondary"
+                  />
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
 
         <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
           {t('logs.scope', {
