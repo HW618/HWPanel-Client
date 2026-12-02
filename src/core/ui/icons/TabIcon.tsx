@@ -8,6 +8,8 @@ export const TAB_ICON_NAMES = [
   'website',
   'logs',
   'settings',
+  'toolbox',
+  'shield',
 ] as const;
 
 export type TabIconName = (typeof TAB_ICON_NAMES)[number];
@@ -88,6 +90,20 @@ export function TabIcon({ name, size, color }: TabIconProps) {
           <Circle cx={16} cy={7} r={2} {...strokeProps} />
           <Circle cx={8} cy={17} r={2} {...strokeProps} />
         </>
+      ) : null}
+
+      {name === 'toolbox' ? (
+        <Path
+          d="M20 5.5a4 4 0 0 1-5.3 5.3L6 19.5 4.5 18l8.7-8.7A4 4 0 0 1 18.5 4l-2.6 2.6 1.5 1.5L20 5.5Z"
+          {...strokeProps}
+        />
+      ) : null}
+
+      {name === 'shield' ? (
+        <Path
+          d="M12 3.5 19 6v6c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6l7-2.5Z"
+          {...strokeProps}
+        />
       ) : null}
     </Svg>
   );

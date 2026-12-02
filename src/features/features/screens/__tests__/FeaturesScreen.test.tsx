@@ -48,7 +48,9 @@ describe('FeaturesScreen', () => {
     expect(screen.getByTestId('features-section-base')).toHaveTextContent(/日志/);
     expect(screen.getByTestId('features-section-base')).toHaveTextContent(/计划任务/);
     expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/工具箱/);
+    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/磁盘清理/);
     expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/SSH/);
+    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/Fail2ban/);
     expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/AI/);
   });
 
@@ -64,6 +66,18 @@ describe('FeaturesScreen', () => {
     fireEvent.press(screen.getByTestId('feature-toolbox'));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/toolbox',
+      params: { serverId: 'srv-1' },
+    });
+
+    fireEvent.press(screen.getByTestId('feature-diskClean'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/toolbox/disk-clean',
+      params: { serverId: 'srv-1' },
+    });
+
+    fireEvent.press(screen.getByTestId('feature-fail2ban'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/toolbox/fail2ban',
       params: { serverId: 'srv-1' },
     });
 

@@ -12,7 +12,7 @@ import * as cleanApi from '../../api/clean';
 import type { CleanData, ToolboxScan } from '../../api/types';
 import { normalizeScan } from '../../scan';
 import { useToolboxStore } from '../../store';
-import { ToolboxScreen } from '../ToolboxScreen';
+import { DiskCleanScreen } from '../DiskCleanScreen';
 
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
@@ -116,7 +116,7 @@ function renderScreen() {
     <SafeAreaProvider initialMetrics={METRICS}>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <ToolboxScreen />
+          <DiskCleanScreen />
         </QueryClientProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
@@ -140,7 +140,7 @@ beforeEach(() => {
   mockScan.mockResolvedValue(scanData());
 });
 
-describe('ToolboxScreen', () => {
+describe('DiskCleanScreen', () => {
   it('scans on demand and starts with nothing selected', async () => {
     renderScreen();
     fireEvent.press(await readyToScan());

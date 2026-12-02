@@ -73,7 +73,7 @@ export function CleanResultScreen() {
   const [error, setError] = useState(false);
 
   const goBackToToolbox = () => {
-    router.replace({ pathname: '/toolbox', params: { serverId } });
+    router.replace({ pathname: '/toolbox/disk-clean', params: { serverId } });
   };
 
   const runRescan = async () => {
@@ -84,7 +84,7 @@ export function CleanResultScreen() {
     setRescanning(true);
     try {
       setScan(await scanToolbox(session));
-      router.replace({ pathname: '/toolbox', params: { serverId } });
+      router.replace({ pathname: '/toolbox/disk-clean', params: { serverId } });
     } catch {
       setError(true);
       setRescanning(false);
@@ -101,7 +101,7 @@ export function CleanResultScreen() {
       }}
     >
       <IconButton
-        accessibilityLabel={t('toolbox.backToToolbox')}
+        accessibilityLabel={t('toolbox.backToDiskClean')}
         icon={
           <ChevronLeftIcon
             color={theme.color['text.primary']}
@@ -130,7 +130,7 @@ export function CleanResultScreen() {
       >
         {header}
         <ErrorState
-          actionLabel={t('toolbox.backToToolbox')}
+          actionLabel={t('toolbox.backToDiskClean')}
           message={t('toolbox.resultEmptyBody')}
           onAction={goBackToToolbox}
           testID="clean-result-missing"
@@ -272,7 +272,7 @@ export function CleanResultScreen() {
         <View style={{ flex: 1 }}>
           <Button
             fullWidth
-            label={t('toolbox.backToToolbox')}
+            label={t('toolbox.backToDiskClean')}
             onPress={goBackToToolbox}
             testID="clean-result-done"
             variant="secondary"

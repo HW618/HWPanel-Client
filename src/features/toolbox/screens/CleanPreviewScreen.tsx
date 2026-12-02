@@ -130,7 +130,7 @@ export function CleanPreviewScreen() {
       >
         {header}
         <ErrorState
-          actionLabel={t('toolbox.backToToolbox')}
+          actionLabel={t('toolbox.backToDiskClean')}
           message={t('toolbox.previewMissing')}
           onAction={() => router.back()}
           testID="clean-preview-missing"

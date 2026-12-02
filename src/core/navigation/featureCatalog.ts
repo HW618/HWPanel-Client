@@ -16,8 +16,12 @@ export type FeatureCatalogKey =
   | 'features.items.appsDesc'
   | 'features.items.toolbox'
   | 'features.items.toolboxDesc'
+  | 'toolbox.hub.diskClean'
+  | 'toolbox.hub.diskCleanDesc'
   | 'features.items.ssh'
   | 'features.items.sshDesc'
+  | 'toolbox.hub.fail2ban'
+  | 'toolbox.hub.fail2banDesc'
   | 'features.items.ai'
   | 'features.items.aiDesc';
 
@@ -33,7 +37,9 @@ export type FeatureCatalogId =
   | 'containers'
   | 'apps'
   | 'toolbox'
+  | 'diskClean'
   | 'ssh'
+  | 'fail2ban'
   | 'ai';
 
 export interface FeatureCatalogItem {
@@ -91,15 +97,27 @@ export const FEATURE_CATALOG: readonly FeatureCatalogSection[] = [
     items: [
       {
         descriptionKey: 'features.items.toolboxDesc',
-        icon: 'tasks',
+        icon: 'toolbox',
         id: 'toolbox',
         titleKey: 'features.items.toolbox',
+      },
+      {
+        descriptionKey: 'toolbox.hub.diskCleanDesc',
+        icon: 'toolbox',
+        id: 'diskClean',
+        titleKey: 'toolbox.hub.diskClean',
       },
       {
         descriptionKey: 'features.items.sshDesc',
         icon: 'settings',
         id: 'ssh',
         titleKey: 'features.items.ssh',
+      },
+      {
+        descriptionKey: 'toolbox.hub.fail2banDesc',
+        icon: 'shield',
+        id: 'fail2ban',
+        titleKey: 'toolbox.hub.fail2ban',
       },
       {
         descriptionKey: 'features.items.aiDesc',

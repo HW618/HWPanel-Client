@@ -12,6 +12,7 @@
 - 2026-12-01 / R4 / 追加 `R4`：`/(tabs)/logs`、`/(tabs)/website/[siteId]/logs`；日志可作为可选 Tab / 快捷卡
 - 2026-12-01 / R5 / 追加 `R5`：任务创建、调度、内容编辑、单次报告；调度/内容/报告均从 08b 进入
 - 2026-12-02 / R6 / 追加 `R6`：工具箱扫描、清理确认、清理结果；入口在 R10 功能目录
+- 2026-12-02 / R6 / 工具箱拆为入口页 `/toolbox` 与磁盘清理 `/toolbox/disk-clean`
 - 2026-12-02 / R7 / 追加 `R7`：SSH 只读状态；登录记录复用日志中心 `ssh-login`
 - 2026-12-02 / R7 / 追加 `/toolbox/fail2ban`：Fail2ban 黑/白名单与 SSH 服务启停；证据见 `contracts/api/fail2ban.md`
 - 2026-12-02 / R8 / 追加 `R8`：AI 问答、AI 设置、调用记录；R9 写入试点未发布
@@ -48,7 +49,8 @@
 | 18 | `/(tabs)/tasks/[taskId]/edit` | `/tabs/tasks/:taskId/edit` | 无 | 08b「编辑内容」（R5；仅 curl/website） |
 | 19 | `/(tabs)/tasks/[taskId]/records/[recordId]` | `/tabs/tasks/:taskId/records/:recordId` | 无 | 08a 失败横幅 / 08b 执行记录 / 概览告警（R5） |
 | 20 | `/toolbox` | `/toolbox` | 无 | 功能目录 `/features` 的工具箱入口（R6；R10 补入口） |
-| 21 | `/toolbox/clean/preview` | — | 无 | 20 底部「预览清理」（R6） |
+| 20a | `/toolbox/disk-clean` | `/toolbox` | 无 | 20「磁盘清理」；扫描、选择与预览（R6） |
+| 21 | `/toolbox/clean/preview` | — | 无 | 20a 底部「预览清理」（R6） |
 | 22 | `/toolbox/clean/result` | — | 无 | 21 确认清理成功后进入（R6） |
 | 23 | `/toolbox/ssh` | `/toolbox/ssh` | 无 | 工具箱 / 功能目录「SSH 设置」（R7） |
 | 24 | `/ai` | `/ai` | 无 | 功能目录「AI 问答」（R8） |

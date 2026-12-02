@@ -41,8 +41,14 @@ export function FeaturesScreen() {
       case 'toolbox':
         router.push({ pathname: '/toolbox', params: { serverId } });
         return;
+      case 'diskClean':
+        router.push({ pathname: '/toolbox/disk-clean', params: { serverId } });
+        return;
       case 'ssh':
         router.push({ pathname: '/toolbox/ssh', params: { serverId } });
+        return;
+      case 'fail2ban':
+        router.push({ pathname: '/toolbox/fail2ban', params: { serverId } });
         return;
       case 'ai':
         router.push({ pathname: '/ai', params: { serverId } });
