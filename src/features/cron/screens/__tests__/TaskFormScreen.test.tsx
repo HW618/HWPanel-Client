@@ -121,7 +121,7 @@ beforeEach(() => {
   delete params.taskId;
   mockGetServer.mockResolvedValue(server());
   mockOpenSession.mockResolvedValue({});
-  mockNext.mockResolvedValue(['2026-12-02 03:00:00']);
+  mockNext.mockResolvedValue(['2099-12-02 03:00:00']);
   mockCreate.mockResolvedValue(undefined);
   mockUpdate.mockResolvedValue(undefined);
 });
@@ -164,7 +164,7 @@ describe('TaskFormScreen', () => {
     });
 
     renderScreen();
-    await screen.findByText('2026-12-02 03:00');
+    await screen.findByText('2099-12-02 03:00');
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'http://127.0.0.1/health');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -191,7 +191,7 @@ describe('TaskFormScreen', () => {
 
   it('does not submit an invalid URL', async () => {
     renderScreen();
-    await screen.findByText('2026-12-02 03:00');
+    await screen.findByText('2099-12-02 03:00');
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'not-a-url');
     fireEvent.press(screen.getByTestId('task-form-save'));
