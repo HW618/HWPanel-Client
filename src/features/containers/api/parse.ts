@@ -148,8 +148,8 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
     return [
       {
         mode: text(volume, 'mode'),
-        source: text(volume, 'source'),
-        target: text(volume, 'target'),
+        source: text(volume, 'sourceDir') || text(volume, 'source'),
+        target: text(volume, 'containerDir') || text(volume, 'target'),
       },
     ];
   });
@@ -169,18 +169,19 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
   });
 
   return {
-    createdAt: '',
+    createdAt: text(source, 'createTime'),
     envs,
-    id: '',
+    id: text(source, 'containerID'),
     image: text(source, 'image'),
-    isFromCompose: false,
+    isFromCompose: source.isFromCompose === true,
     mounts,
     name: text(source, 'name') || name,
     networks,
     ports,
     restartPolicy: text(source, 'restartPolicy'),
-    runTime: '',
-    state: '',
+    runTime: text(source, 'runTime'),
+    // Inspect does not return a live state; the API layer merges the list row.
+    state: text(source, 'state'),
   };
 }
 

@@ -113,4 +113,14 @@ describe('parseContainerDetail', () => {
       { key: 'PANEL_REDIS_ROOT_PASSWORD', sensitive: true, value: 'pass1234' },
     ]);
   });
+
+  it('maps inspect volume helpers to mount sources and targets', () => {
+    const detail = parseContainerDetail('web', {
+      volumes: [{ containerDir: '/etc/nginx/conf.d', mode: 'ro', sourceDir: '/opt/nginx/conf.d' }],
+    });
+
+    expect(detail.mounts).toEqual([
+      { mode: 'ro', source: '/opt/nginx/conf.d', target: '/etc/nginx/conf.d' },
+    ]);
+  });
 });

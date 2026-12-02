@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,9 +7,19 @@ import { useTranslation } from '@/core/i18n';
 import { OPTIONAL_FEATURE_PAGES, type OptionalFeaturePageId } from '@/core/navigation/featurePages';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import { Card, EmptyState, FeaturePageHeader, SearchPill, TabIcon, textStyle } from '@/core/ui';
+import type { TabIconName } from '@/core/ui/icons/TabIcon';
 
 function paramOf(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
+}
+
+interface DirectoryEntry {
+  description: string;
+  icon: TabIconName;
+  id: string;
+  label: string;
+  onPress: () => void;
+  testID: string;
 }
 
 export function FeatureDirectoryScreen() {
@@ -21,40 +31,108 @@ export function FeatureDirectoryScreen() {
   const serverId = paramOf(params.serverId);
   const [search, setSearch] = useState('');
 
-  const pages = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return OPTIONAL_FEATURE_PAGES.filter((page) => {
-      if (needle.length === 0) {
-        return true;
+  const open = useCallback(
+    (id: OptionalFeaturePageId) => {
+      switch (id) {
+        case 'containers':
+          router.push({ pathname: '/(tabs)/containers', params: { serverId } });
+          return;
+        case 'apps':
+          router.push({ pathname: '/(tabs)/apps', params: { serverId } });
+          return;
+        case 'tasks':
+          router.push({ pathname: '/(tabs)/tasks', params: { serverId } });
+          return;
+        case 'website':
+          router.push({ pathname: '/(tabs)/website', params: { serverId } });
+          return;
+        case 'logs':
+          router.push({ pathname: '/(tabs)/logs', params: { serverId } });
+          return;
+        case 'toolbox':
+          router.push({ pathname: '/(tabs)/toolbox', params: { serverId } });
+          return;
+        case 'ai':
+          router.push({ pathname: '/(tabs)/ai', params: { serverId } });
       }
-      return `${t(page.labelKey)} ${t(page.descriptionKey)}`.toLowerCase().includes(needle);
-    });
-  }, [search, t]);
+    },
+    [router, serverId],
+  );
 
-  const open = (id: OptionalFeaturePageId) => {
-    switch (id) {
-      case 'containers':
-        router.push({ pathname: '/(tabs)/containers', params: { serverId } });
-        return;
-      case 'apps':
-        router.push({ pathname: '/(tabs)/apps', params: { serverId } });
-        return;
-      case 'tasks':
-        router.push({ pathname: '/(tabs)/tasks', params: { serverId } });
-        return;
-      case 'website':
-        router.push({ pathname: '/(tabs)/website', params: { serverId } });
-        return;
-      case 'logs':
-        router.push({ pathname: '/(tabs)/logs', params: { serverId } });
-        return;
-      case 'toolbox':
-        router.push({ pathname: '/(tabs)/toolbox', params: { serverId } });
-        return;
-      case 'ai':
-        router.push({ pathname: '/(tabs)/ai', params: { serverId } });
+  const pageEntries = useMemo<DirectoryEntry[]>(
+    () =>
+      OPTIONAL_FEATURE_PAGES.map((page) => ({
+        description: t(page.descriptionKey),
+        icon: page.icon,
+        id: page.id,
+        label: t(page.labelKey),
+        onPress: () => open(page.id),
+        testID: `feature-directory-${page.id}`,
+      })),
+    [open, t],
+  );
+
+  /** Prototype directory exposes sub-pages directly; these use existing routes. */
+  const shortcutEntries = useMemo<DirectoryEntry[]>(
+    () => [
+      {
+        description: t('features.shortcuts.sshDescription'),
+        icon: 'toolbox',
+        id: 'shortcut-ssh',
+        label: t('features.shortcuts.ssh'),
+        onPress: () => router.push({ pathname: '/(tabs)/toolbox/ssh', params: { serverId } }),
+        testID: 'feature-directory-shortcut-ssh',
+      },
+      {
+        description: t('features.shortcuts.fail2banDescription'),
+        icon: 'toolbox',
+        id: 'shortcut-fail2ban',
+        label: t('features.shortcuts.fail2ban'),
+        onPress: () => router.push({ pathname: '/(tabs)/toolbox/fail2ban', params: { serverId } }),
+        testID: 'feature-directory-shortcut-fail2ban',
+      },
+      {
+        description: t('features.shortcuts.certificatesDescription'),
+        icon: 'website',
+        id: 'shortcut-certificates',
+        label: t('features.shortcuts.certificates'),
+        onPress: () =>
+          router.push({
+            pathname: '/(tabs)/website/manage',
+            params: { serverId, tab: 'certificates' },
+          }),
+        testID: 'feature-directory-shortcut-certificates',
+      },
+      {
+        description: t('features.shortcuts.sshLogsDescription'),
+        icon: 'logs',
+        id: 'shortcut-ssh-logs',
+        label: t('features.shortcuts.sshLogs'),
+        onPress: () => router.push({ pathname: '/(tabs)/logs/ssh', params: { serverId } }),
+        testID: 'feature-directory-shortcut-ssh-logs',
+      },
+      {
+        description: t('features.shortcuts.cleanupDescription'),
+        icon: 'toolbox',
+        id: 'shortcut-cleanup',
+        label: t('features.shortcuts.cleanup'),
+        onPress: () => router.push({ pathname: '/(tabs)/toolbox/clean', params: { serverId } }),
+        testID: 'feature-directory-shortcut-cleanup',
+      },
+    ],
+    [router, serverId, t],
+  );
+
+  const entries = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const all = [...pageEntries, ...shortcutEntries];
+    if (needle.length === 0) {
+      return all;
     }
-  };
+    return all.filter((entry) =>
+      `${entry.label} ${entry.description}`.toLowerCase().includes(needle),
+    );
+  }, [pageEntries, search, shortcutEntries]);
 
   return (
     <ScrollView
@@ -79,20 +157,20 @@ export function FeatureDirectoryScreen() {
         testID="feature-directory-search"
         value={search}
       />
-      {pages.length === 0 ? (
+      {entries.length === 0 ? (
         <EmptyState
           description={t('features.emptyBody')}
           testID="feature-directory-empty"
           title={t('features.emptyTitle')}
         />
       ) : (
-        pages.map((page) => (
+        entries.map((entry) => (
           <Pressable
-            accessibilityLabel={t(page.labelKey)}
+            accessibilityLabel={entry.label}
             accessibilityRole="button"
-            key={page.id}
-            onPress={() => open(page.id)}
-            testID={`feature-directory-${page.id}`}
+            key={entry.id}
+            onPress={entry.onPress}
+            testID={entry.testID}
           >
             {({ pressed }) => (
               <Card style={{ opacity: pressed ? theme.opacity : 1 }}>
@@ -116,7 +194,7 @@ export function FeatureDirectoryScreen() {
                   >
                     <TabIcon
                       color={theme.color['brand.primary']}
-                      name={page.icon}
+                      name={entry.icon}
                       size={theme.iconSize.quick}
                     />
                   </View>
@@ -127,7 +205,7 @@ export function FeatureDirectoryScreen() {
                         color: theme.color['text.primary'],
                       }}
                     >
-                      {t(page.labelKey)}
+                      {entry.label}
                     </Text>
                     <Text
                       style={{
@@ -135,7 +213,7 @@ export function FeatureDirectoryScreen() {
                         color: theme.color['text.muted'],
                       }}
                     >
-                      {t(page.descriptionKey)}
+                      {entry.description}
                     </Text>
                   </View>
                   <Text

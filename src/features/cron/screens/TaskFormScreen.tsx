@@ -132,6 +132,7 @@ const DEFAULT_DRAFT: CronTaskDraft = {
   script: '',
   scriptID: 0,
   scriptMode: 'input',
+  snapshotIgnoreAppIDs: [],
   snapshotWithImage: false,
   sourceAccountIDs: '',
   sourceDir: '',
@@ -170,6 +171,7 @@ function draftFromDetail(detail: CronTaskDetail): CronTaskDraft {
     script: detail.script,
     scriptID: detail.scriptID,
     scriptMode: detail.scriptMode,
+    snapshotIgnoreAppIDs: detail.snapshotIgnoreAppIDs,
     snapshotWithImage: detail.snapshotWithImage,
     sourceAccountIDs: detail.sourceAccountIDs,
     sourceDir: detail.sourceDir,
@@ -741,14 +743,20 @@ export function TaskFormScreen() {
                 {t(inContainer ? 'cron.form.containerUser' : 'cron.form.hostUser')}
               </Text>
               <SelectField
-                disabled={usersQuery.isPending || users.length === 0}
+                disabled={
+                  (inContainer && draft.containerName.length === 0) ||
+                  usersQuery.isLoading ||
+                  users.length === 0
+                }
                 error={errors.user}
                 hint={
-                  !usersQuery.isPending && users.length === 0
-                    ? t('cron.form.noUsers')
-                    : usersQuery.isPending
+                  inContainer && draft.containerName.length === 0
+                    ? t('cron.form.selectContainerFirst')
+                    : usersQuery.isLoading
                       ? t('cron.form.userLoading')
-                      : undefined
+                      : !usersQuery.isPending && users.length === 0
+                        ? t('cron.form.noUsers')
+                        : undefined
                 }
                 label={t('cron.form.user')}
                 onChange={(value) => update('user', value)}

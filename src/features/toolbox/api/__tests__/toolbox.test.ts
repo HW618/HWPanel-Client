@@ -4,9 +4,11 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 import {
   fetchFail2banIps,
   fetchSshLogs,
+  operateFail2ban,
   operateSsh,
   runCleanup,
   scanCleanup,
+  updateFail2banConfig,
   updateFail2banIps,
 } from '../toolbox';
 
@@ -118,6 +120,28 @@ describe('toolbox API', () => {
       expect.objectContaining({
         body: { ips: ['2001:db8::1'], operate: 'ignore' },
         path: '/toolbox/fail2ban/operate/sshd',
+      }),
+    );
+  });
+
+  it('operates the Fail2ban service and updates official config keys', async () => {
+    const session = sessionMock(() => ok(null));
+
+    await operateFail2ban(session, 'restart');
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { operation: 'restart' },
+        method: 'POST',
+        path: '/toolbox/fail2ban/operate',
+      }),
+    );
+
+    await updateFail2banConfig(session, 'maxretry', '5');
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { key: 'maxretry', value: '5' },
+        method: 'POST',
+        path: '/toolbox/fail2ban/update',
       }),
     );
   });

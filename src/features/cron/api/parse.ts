@@ -115,6 +115,11 @@ export function parseCronTaskDetail(payload: unknown): CronTaskDetail {
     script: textOf(item.script),
     scriptID: numOf(item.scriptID),
     scriptMode: textOf(item.scriptMode) === 'path' ? 'path' : 'input',
+    snapshotIgnoreAppIDs: Array.isArray(snapshot.ignoreAppIDs)
+      ? snapshot.ignoreAppIDs.filter(
+          (appID): appID is number => typeof appID === 'number' && Number.isFinite(appID),
+        )
+      : [],
     snapshotWithImage: boolOf(snapshot.withImage),
     sourceAccountIDs: textOf(item.sourceAccountIDs),
     sourceDir: textOf(item.sourceDir),

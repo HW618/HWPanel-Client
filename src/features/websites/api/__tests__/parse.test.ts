@@ -1,8 +1,10 @@
 // i18n-allow-cjk-file -- fixtures keep the panel's Chinese remarks/aliases.
 import {
   daysUntil,
+  parseAcmeAccounts,
   parseWebsiteDetail,
   parseWebsiteDomains,
+  parseWebsiteProxies,
   parseWebsiteSsl,
   parseWebsites,
 } from '../parse';
@@ -116,5 +118,73 @@ describe('website parsers', () => {
     expect(parseWebsites(null)).toEqual([]);
     expect(parseWebsiteDomains({})).toEqual([]);
     expect(parseWebsiteSsl(null).daysLeft).toBeNull();
+    expect(parseAcmeAccounts({})).toEqual([]);
+    expect(parseWebsiteProxies(null)).toEqual([]);
+  });
+
+  it('maps ACME accounts and proxy rules', () => {
+    expect(
+      parseAcmeAccounts({
+        items: [
+          { email: 'ops@example.com', id: 7, keyType: 'EC256', type: 'letsencrypt' },
+          { email: '', id: 0, keyType: 'RSA2048', type: 'zerossl' },
+        ],
+      }),
+    ).toEqual([{ email: 'ops@example.com', id: 7, keyType: 'EC256', type: 'letsencrypt' }]);
+
+    expect(
+      parseWebsiteProxies([
+        {
+          allowCredentials: true,
+          allowHeaders: 'Content-Type',
+          allowMethods: 'GET,POST',
+          allowOrigins: '*',
+          cache: true,
+          cacheTime: 30,
+          cacheUnit: 'm',
+          cors: true,
+          enable: true,
+          id: 4,
+          match: '/api',
+          modifier: '=',
+          name: 'api',
+          preflight: true,
+          proxyHost: '$host',
+          proxyPass: 'https://127.0.0.1:8080',
+          proxySSLName: 'backend.local',
+          replaces: { old: 'new' },
+          serverCacheTime: 10,
+          serverCacheUnit: 'm',
+          sni: true,
+          sslVerify: true,
+        },
+        { id: 4, name: '' },
+      ]),
+    ).toEqual([
+      {
+        allowCredentials: true,
+        allowHeaders: 'Content-Type',
+        allowMethods: 'GET,POST',
+        allowOrigins: '*',
+        cache: true,
+        cacheTime: 30,
+        cacheUnit: 'm',
+        cors: true,
+        enable: true,
+        id: 4,
+        match: '/api',
+        modifier: '=',
+        name: 'api',
+        preflight: true,
+        proxyHost: '$host',
+        proxyPass: 'https://127.0.0.1:8080',
+        proxySSLName: 'backend.local',
+        replaces: { old: 'new' },
+        serverCacheTime: 10,
+        serverCacheUnit: 'm',
+        sni: true,
+        sslVerify: true,
+      },
+    ]);
   });
 });

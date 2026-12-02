@@ -12,7 +12,9 @@ import type {
   CleanData,
   CleanSubmitItem,
   Fail2banBase,
+  Fail2banConfigKey,
   Fail2banList,
+  Fail2banOperation,
   SshInfo,
   SshLog,
   SshLogStatus,
@@ -146,6 +148,31 @@ export async function updateFail2banIps(
     body: { ips, operate: list },
     method: 'POST',
     path: '/toolbox/fail2ban/operate/sshd',
+    timeoutMs: 300_000,
+  });
+}
+
+export async function operateFail2ban(
+  session: PanelSession,
+  operation: Fail2banOperation,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { operation },
+    method: 'POST',
+    path: '/toolbox/fail2ban/operate',
+    timeoutMs: 300_000,
+  });
+}
+
+export async function updateFail2banConfig(
+  session: PanelSession,
+  key: Fail2banConfigKey,
+  value: string,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { key, value },
+    method: 'POST',
+    path: '/toolbox/fail2ban/update',
     timeoutMs: 300_000,
   });
 }

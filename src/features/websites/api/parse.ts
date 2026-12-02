@@ -1,7 +1,9 @@
 import type {
+  AcmeAccount,
   WebsiteDetail,
   WebsiteDomain,
   WebsiteGroup,
+  WebsiteProxyRule,
   WebsiteSsl,
   WebsiteSslSummary,
   WebsiteSummary,
@@ -30,6 +32,18 @@ function itemsOf(payload: unknown): unknown[] {
 
 function boolOf(value: unknown): boolean {
   return value === true;
+}
+
+function stringRecordOf(value: unknown): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (typeof value === 'object' && value !== null) {
+    for (const [key, entry] of Object.entries(value)) {
+      if (typeof entry === 'string') {
+        result[key] = entry;
+      }
+    }
+  }
+  return result;
 }
 
 /**
@@ -155,4 +169,61 @@ export function parseWebsiteSslList(payload: unknown, now = Date.now()): Website
       },
     ];
   });
+}
+
+export function parseAcmeAccounts(payload: unknown): AcmeAccount[] {
+  return itemsOf(payload).flatMap((raw) => {
+    const item = recordOf(raw);
+    const id = numOf(item.id);
+    if (id <= 0) {
+      return [];
+    }
+    return [
+      {
+        email: textOf(item.email),
+        id,
+        keyType: textOf(item.keyType),
+        type: textOf(item.type),
+      },
+    ];
+  });
+}
+
+/** `POST /websites/proxies` returns the panel's parsed proxy files as an array. */
+export function parseWebsiteProxies(payload: unknown): WebsiteProxyRule[] {
+  return Array.isArray(payload)
+    ? payload.flatMap((raw) => {
+        const item = recordOf(raw);
+        const name = textOf(item.name);
+        if (name.length === 0) {
+          return [];
+        }
+        return [
+          {
+            allowCredentials: boolOf(item.allowCredentials),
+            allowHeaders: textOf(item.allowHeaders),
+            allowMethods: textOf(item.allowMethods),
+            allowOrigins: textOf(item.allowOrigins),
+            cache: boolOf(item.cache),
+            cacheTime: numOf(item.cacheTime),
+            cacheUnit: textOf(item.cacheUnit),
+            cors: boolOf(item.cors),
+            enable: boolOf(item.enable),
+            id: numOf(item.id),
+            match: textOf(item.match),
+            modifier: textOf(item.modifier),
+            name,
+            preflight: boolOf(item.preflight),
+            proxyHost: textOf(item.proxyHost),
+            proxyPass: textOf(item.proxyPass),
+            proxySSLName: textOf(item.proxySSLName),
+            replaces: stringRecordOf(item.replaces),
+            serverCacheTime: numOf(item.serverCacheTime),
+            serverCacheUnit: textOf(item.serverCacheUnit),
+            sni: boolOf(item.sni),
+            sslVerify: boolOf(item.sslVerify),
+          },
+        ];
+      })
+    : [];
 }

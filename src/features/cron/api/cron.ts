@@ -285,7 +285,10 @@ function draftPayload(draft: CronTaskDraft): Record<string, unknown> {
     script: draft.script,
     scriptID: draft.scriptID,
     scriptMode: draft.scriptMode,
-    snapshotRule: { ignoreAppIDs: [], withImage: draft.snapshotWithImage },
+    snapshotRule: {
+      ignoreAppIDs: draft.snapshotIgnoreAppIDs,
+      withImage: draft.snapshotWithImage,
+    },
     sourceAccountIDs: draft.sourceAccountIDs,
     sourceDir: draft.sourceDir,
     spec: draft.spec.trim(),

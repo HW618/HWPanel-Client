@@ -91,3 +91,72 @@ export interface WebsiteSslUploadInput {
   privateKey: string;
   description: string;
 }
+
+/** ACME account already configured in the panel; required to request a certificate. */
+export interface AcmeAccount {
+  id: number;
+  email: string;
+  type: string;
+  keyType: string;
+}
+
+export interface WebsiteCertificateApplyInput {
+  primaryDomain: string;
+  /** Newline-separated additional domains, matching `WebsiteSSLCreate.otherDomains`. */
+  otherDomains: string;
+  acmeAccountId: number;
+  keyType: string;
+  autoRenew: boolean;
+}
+
+/** One entry under `www/sites/<site>/proxy/*.conf` (`/websites/proxies`). */
+export interface WebsiteProxyRule {
+  id: number;
+  name: string;
+  enable: boolean;
+  match: string;
+  modifier: string;
+  proxyPass: string;
+  proxyHost: string;
+  cache: boolean;
+  cacheTime: number;
+  cacheUnit: string;
+  serverCacheTime: number;
+  serverCacheUnit: string;
+  sni: boolean;
+  proxySSLName: string;
+  sslVerify: boolean;
+  replaces: Record<string, string>;
+  cors: boolean;
+  allowOrigins: string;
+  allowMethods: string;
+  allowHeaders: string;
+  allowCredentials: boolean;
+  preflight: boolean;
+}
+
+export interface WebsiteProxyInput {
+  websiteId: number;
+  name: string;
+  match: string;
+  proxyPass: string;
+  proxyHost: string;
+  modifier: string;
+  enable: boolean;
+  /** Cache/CORS/SNI settings are preserved on edit; omitted fields use panel defaults. */
+  cache?: boolean;
+  cacheTime?: number;
+  cacheUnit?: string;
+  serverCacheTime?: number;
+  serverCacheUnit?: string;
+  sni?: boolean;
+  proxySSLName?: string;
+  sslVerify?: boolean;
+  replaces?: Record<string, string>;
+  cors?: boolean;
+  allowOrigins?: string;
+  allowMethods?: string;
+  allowHeaders?: string;
+  allowCredentials?: boolean;
+  preflight?: boolean;
+}

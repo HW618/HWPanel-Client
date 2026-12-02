@@ -55,7 +55,9 @@ export function EmptyState({
           {description}
         </Text>
       ) : null}
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
+      {actionLabel && onAction ? (
+        <Button label={actionLabel} onPress={onAction} style={{ alignSelf: 'center' }} />
+      ) : null}
     </View>
   );
 }

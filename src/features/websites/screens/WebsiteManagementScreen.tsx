@@ -28,20 +28,33 @@ import {
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import {
+  applyWebsiteSsl,
   createWebsite,
+  createWebsiteProxy,
   deleteWebsite,
+  deleteWebsiteProxy,
   deleteWebsiteSsl,
+  fetchAcmeAccounts,
   fetchWebsiteDetail,
   fetchWebsiteGroups,
+  fetchWebsiteProxies,
   fetchWebsites,
   fetchWebsiteSslList,
   operateWebsite,
+  setWebsiteProxyStatus,
   updateWebsite,
+  updateWebsiteProxy,
   updateWebsiteSslAutoRenew,
   uploadWebsiteSsl,
   websiteKeys,
 } from '../api/websites';
-import type { WebsiteManageType, WebsiteSslSummary, WebsiteSummary } from '../api/types';
+import type {
+  WebsiteManageType,
+  WebsiteProxyInput,
+  WebsiteProxyRule,
+  WebsiteSslSummary,
+  WebsiteSummary,
+} from '../api/types';
 
 type Tab = 'sites' | 'certificates';
 type Sheet = 'create' | 'edit' | 'upload' | null;
@@ -68,12 +81,49 @@ const EMPTY_SITE: SiteDraft = {
   type: 'static',
 };
 
+interface ProxyDraft {
+  enable: boolean;
+  match: string;
+  modifier: string;
+  name: string;
+  proxyHost: string;
+  proxyPass: string;
+}
+
+const EMPTY_PROXY: ProxyDraft = {
+  enable: true,
+  match: '/',
+  modifier: '',
+  name: '',
+  proxyHost: '$host',
+  proxyPass: 'http://127.0.0.1:8080',
+};
+
+interface CertificateApplyDraft {
+  acmeAccountId: number;
+  autoRenew: boolean;
+  keyType: string;
+  otherDomains: string;
+  primaryDomain: string;
+}
+
+const EMPTY_APPLY: CertificateApplyDraft = {
+  acmeAccountId: 0,
+  autoRenew: true,
+  keyType: 'EC256',
+  otherDomains: '',
+  primaryDomain: '',
+};
+
 function paramOf(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
 }
 
 export function WebsiteManagementScreen() {
-  const params = useLocalSearchParams<{ serverId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    serverId?: string | string[];
+    tab?: string | string[];
+  }>();
   const serverId = paramOf(params.serverId);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -82,13 +132,23 @@ export function WebsiteManagementScreen() {
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
   const { session, sessionQuery } = useServerSession(serverId);
-  const [tab, setTab] = useState<Tab>('sites');
+  const [tab, setTab] = useState<Tab>(
+    paramOf(params.tab) === 'certificates' ? 'certificates' : 'sites',
+  );
   const [sheet, setSheet] = useState<Sheet>(null);
   const [siteDraft, setSiteDraft] = useState<SiteDraft>({ ...EMPTY_SITE });
   const [selectedSite, setSelectedSite] = useState<WebsiteSummary | null>(null);
   const [certificatePem, setCertificatePem] = useState('');
   const [privateKeyPem, setPrivateKeyPem] = useState('');
   const [certificateDescription, setCertificateDescription] = useState('');
+  const [certificateApplyOpen, setCertificateApplyOpen] = useState(false);
+  const [applyDraft, setApplyDraft] = useState<CertificateApplyDraft>({ ...EMPTY_APPLY });
+  const [proxySite, setProxySite] = useState<WebsiteSummary | null>(null);
+  const [proxyMode, setProxyMode] = useState<'list' | 'form'>('list');
+  const [proxyDraft, setProxyDraft] = useState<ProxyDraft>({ ...EMPTY_PROXY });
+  const [proxyEditing, setProxyEditing] = useState<WebsiteProxyRule | null>(null);
+  const [proxySaving, setProxySaving] = useState(false);
+  const [proxyBusyName, setProxyBusyName] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -122,12 +182,47 @@ export function WebsiteManagementScreen() {
     queryKey: websiteKeys.sslList(serverId),
     retry: false,
   });
+  const acmeQuery = useQuery({
+    enabled: session != null && certificateApplyOpen,
+    queryFn: () => fetchAcmeAccounts(session!),
+    queryKey: websiteKeys.acme(serverId),
+    retry: false,
+  });
+  const proxiesQuery = useQuery({
+    enabled: session != null && proxySite != null,
+    queryFn: () => fetchWebsiteProxies(session!, proxySite!.id),
+    queryKey: websiteKeys.proxies(serverId, proxySite?.id ?? 0),
+    retry: false,
+  });
 
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const groupOptions = useMemo(
     () => groups.map((group) => ({ label: group.name, value: String(group.id) })),
     [groups],
   );
+  const acmeOptions = useMemo(
+    () =>
+      (acmeQuery.data ?? []).map((account) => ({
+        label: account.email.length > 0 ? `${account.email} (${account.type})` : account.type,
+        value: String(account.id),
+      })),
+    [acmeQuery.data],
+  );
+  const proxyRules = proxiesQuery.data ?? [];
+
+  useEffect(() => {
+    const accounts = acmeQuery.data;
+    if (!certificateApplyOpen || accounts == null || accounts.length === 0) {
+      return;
+    }
+    setApplyDraft((current) => {
+      if (accounts.some((account) => account.id === current.acmeAccountId)) {
+        return current;
+      }
+      const first = accounts[0]!;
+      return { ...current, acmeAccountId: first.id, keyType: first.keyType || current.keyType };
+    });
+  }, [acmeQuery.data, certificateApplyOpen]);
   const defaultGroupId = groups.find((group) => group.isDefault)?.id ?? groups[0]?.id ?? 0;
   const error = sessionQuery.error ?? sitesQuery.error ?? certificatesQuery.error;
 
@@ -192,6 +287,216 @@ export function WebsiteManagementScreen() {
     setPrivateKeyPem('');
     setErrors({});
     setSheet('upload');
+  };
+
+  const openCertificateApply = () => {
+    setApplyDraft({ ...EMPTY_APPLY });
+    setErrors({});
+    setCertificateApplyOpen(true);
+  };
+
+  const saveCertificateApply = async () => {
+    if (session == null) {
+      return;
+    }
+    const nextErrors: Record<string, string> = {};
+    const primaryDomain = applyDraft.primaryDomain.trim();
+    if (primaryDomain.length === 0) {
+      nextErrors.primaryDomain = t('websites.manage.errors.primaryDomain');
+    }
+    if (applyDraft.acmeAccountId <= 0) {
+      nextErrors.acme = t('websites.manage.errors.acme');
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    const otherDomains = applyDraft.otherDomains
+      .split(/[\n,]+/)
+      .map((domain) => domain.trim())
+      .filter((domain) => domain.length > 0 && domain !== primaryDomain)
+      .join('\n');
+    setSaving(true);
+    try {
+      await applyWebsiteSsl(session, {
+        acmeAccountId: applyDraft.acmeAccountId,
+        autoRenew: applyDraft.autoRenew,
+        keyType: applyDraft.keyType,
+        otherDomains,
+        primaryDomain,
+      });
+      setCertificateApplyOpen(false);
+      await refreshSites();
+      notify(t('websites.manage.certificateQueued'));
+    } catch (requestError) {
+      setErrors({
+        submit:
+          requestError instanceof PanelRequestError
+            ? requestError.panelError.message
+            : t('websites.manage.errors.save'),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openProxyRules = (site: WebsiteSummary) => {
+    setProxySite(site);
+    setProxyMode('list');
+    setProxyEditing(null);
+    setErrors({});
+  };
+
+  const closeProxyRules = () => {
+    if (!proxySaving) {
+      setProxySite(null);
+      setProxyMode('list');
+      setProxyEditing(null);
+    }
+  };
+
+  const openProxyCreate = () => {
+    setProxyEditing(null);
+    setProxyDraft({ ...EMPTY_PROXY });
+    setErrors({});
+    setProxyMode('form');
+  };
+
+  const openProxyEdit = (rule: WebsiteProxyRule) => {
+    setProxyEditing(rule);
+    setProxyDraft({
+      enable: rule.enable,
+      match: rule.match || '/',
+      modifier: rule.modifier,
+      name: rule.name,
+      proxyHost: rule.proxyHost || '$host',
+      proxyPass: rule.proxyPass,
+    });
+    setErrors({});
+    setProxyMode('form');
+  };
+
+  const refreshProxyRules = async (siteId: number) => {
+    await queryClient.invalidateQueries({ queryKey: websiteKeys.proxies(serverId, siteId) });
+  };
+
+  const saveProxy = async () => {
+    if (session == null || proxySite == null) {
+      return;
+    }
+    const nextErrors: Record<string, string> = {};
+    const name = proxyDraft.name.trim();
+    const match = proxyDraft.match.trim();
+    const proxyPass = proxyDraft.proxyPass.trim();
+    if (name.length === 0) {
+      nextErrors.proxyName = t('websites.manage.errors.proxyName');
+    }
+    if (!match.startsWith('/')) {
+      nextErrors.proxyPath = t('websites.manage.errors.proxyPath');
+    }
+    if (!/^https?:\/\/.+/.test(proxyPass)) {
+      nextErrors.proxyUpstream = t('websites.manage.errors.proxyUpstream');
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    const editing = proxyEditing != null;
+    const input: WebsiteProxyInput = {
+      enable: proxyDraft.enable,
+      match,
+      modifier: proxyDraft.modifier.trim(),
+      name,
+      proxyHost: proxyDraft.proxyHost.trim() || '$host',
+      proxyPass,
+      websiteId: proxySite.id,
+      // Preserve settings the mobile form does not expose; the update endpoint
+      // rewrites the whole location block and would otherwise drop them.
+      ...(proxyEditing != null
+        ? {
+            allowCredentials: proxyEditing.allowCredentials,
+            allowHeaders: proxyEditing.allowHeaders,
+            allowMethods: proxyEditing.allowMethods,
+            allowOrigins: proxyEditing.allowOrigins,
+            cache: proxyEditing.cache,
+            cacheTime: proxyEditing.cacheTime,
+            cacheUnit: proxyEditing.cacheUnit,
+            cors: proxyEditing.cors,
+            preflight: proxyEditing.preflight,
+            proxySSLName: proxyEditing.proxySSLName,
+            replaces: proxyEditing.replaces,
+            serverCacheTime: proxyEditing.serverCacheTime,
+            serverCacheUnit: proxyEditing.serverCacheUnit,
+            sni: proxyEditing.sni,
+            sslVerify: proxyEditing.sslVerify,
+          }
+        : {}),
+    };
+    setProxySaving(true);
+    try {
+      if (editing) {
+        await updateWebsiteProxy(session, input);
+      } else {
+        await createWebsiteProxy(session, input);
+      }
+      await refreshProxyRules(proxySite.id);
+      setProxyMode('list');
+      notify(t(editing ? 'websites.manage.proxyUpdated' : 'websites.manage.proxyCreated'));
+    } catch (requestError) {
+      setErrors({
+        submit:
+          requestError instanceof PanelRequestError
+            ? requestError.panelError.message
+            : t('websites.manage.errors.save'),
+      });
+    } finally {
+      setProxySaving(false);
+    }
+  };
+
+  const toggleProxy = async (rule: WebsiteProxyRule, enable: boolean) => {
+    if (session == null || proxySite == null) {
+      return;
+    }
+    setProxyBusyName(rule.name);
+    try {
+      await setWebsiteProxyStatus(session, proxySite.id, rule.name, enable);
+      await refreshProxyRules(proxySite.id);
+      notify(t(enable ? 'websites.manage.proxyEnabled' : 'websites.manage.proxyDisabled'));
+    } catch {
+      notify(t('websites.manage.operationFailed'), 'danger');
+    } finally {
+      setProxyBusyName(null);
+    }
+  };
+
+  const requestDeleteProxy = (rule: WebsiteProxyRule) => {
+    if (proxySite == null) {
+      return;
+    }
+    const siteId = proxySite.id;
+    void confirm({
+      cancelLabel: t('common.cancel'),
+      confirmLabel: t('websites.manage.delete'),
+      description: t('websites.manage.deleteProxyBody', { name: rule.name }),
+      onConfirm: async () => {
+        if (session == null) {
+          return;
+        }
+        setProxyBusyName(rule.name);
+        try {
+          await deleteWebsiteProxy(session, siteId, rule.name);
+          await refreshProxyRules(siteId);
+          notify(t('websites.manage.deleted'));
+        } catch {
+          notify(t('websites.manage.operationFailed'), 'danger');
+        } finally {
+          setProxyBusyName(null);
+        }
+      },
+      title: t('websites.manage.deleteProxyTitle'),
+      tone: 'danger',
+    });
   };
 
   const closeSheet = () => {
@@ -485,6 +790,12 @@ export function WebsiteManagementScreen() {
                         variant="secondary"
                       />
                       <Button
+                        label={t('websites.manage.proxyRules')}
+                        onPress={() => openProxyRules(site)}
+                        testID={`website-proxy-${site.id}`}
+                        variant="secondary"
+                      />
+                      <Button
                         disabled={busy}
                         label={t('websites.manage.delete')}
                         onPress={() => requestDeleteSite(site)}
@@ -499,11 +810,19 @@ export function WebsiteManagementScreen() {
           </>
         ) : (
           <>
-            <Button
-              label={t('websites.manage.uploadCertificate')}
-              onPress={openUpload}
-              testID="website-certificate-upload"
-            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing['2'] }}>
+              <Button
+                label={t('websites.manage.applyCertificate')}
+                onPress={openCertificateApply}
+                testID="website-certificate-apply"
+              />
+              <Button
+                label={t('websites.manage.uploadCertificate')}
+                onPress={openUpload}
+                testID="website-certificate-upload"
+                variant="secondary"
+              />
+            </View>
             {certificatesQuery.isPending ? (
               <Skeleton height={140} radius={theme.radius.lg} />
             ) : null}
@@ -731,6 +1050,271 @@ export function WebsiteManagementScreen() {
             testID="certificate-upload-save"
           />
         </ScrollView>
+      </BottomSheet>
+      <BottomSheet
+        onClose={() => {
+          if (!saving) {
+            setCertificateApplyOpen(false);
+          }
+        }}
+        testID="website-certificate-apply-sheet"
+        title={t('websites.manage.applyTitle')}
+        visible={certificateApplyOpen}
+      >
+        <ScrollView
+          contentContainerStyle={{ gap: theme.spacing['3'] }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {acmeQuery.isPending ? <Skeleton height={80} radius={theme.radius.md} /> : null}
+          {acmeQuery.error != null ? (
+            <Text
+              style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
+            >
+              {acmeQuery.error instanceof PanelRequestError
+                ? acmeQuery.error.panelError.message
+                : t('websites.manage.acmeLoadFailed')}
+            </Text>
+          ) : null}
+          {acmeQuery.isSuccess && acmeOptions.length === 0 ? (
+            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+              {t('websites.manage.noAcme')}
+            </Text>
+          ) : null}
+          <TextField
+            error={errors.primaryDomain}
+            label={t('websites.manage.primaryDomain')}
+            onChangeText={(primaryDomain) =>
+              setApplyDraft((current) => ({ ...current, primaryDomain }))
+            }
+            placeholder="example.com"
+            testID="certificate-apply-domain"
+            value={applyDraft.primaryDomain}
+          />
+          <TextField
+            hint={t('websites.manage.otherDomainsHelp')}
+            label={t('websites.manage.otherDomains')}
+            multiline
+            numberOfLines={3}
+            onChangeText={(otherDomains) =>
+              setApplyDraft((current) => ({ ...current, otherDomains }))
+            }
+            placeholder={'www.example.com\nblog.example.com'}
+            testID="certificate-apply-other-domains"
+            value={applyDraft.otherDomains}
+          />
+          <SelectField
+            error={errors.acme}
+            label={t('websites.manage.acmeAccount')}
+            onChange={(value) => {
+              const account = (acmeQuery.data ?? []).find((item) => item.id === Number(value));
+              setApplyDraft((current) => ({
+                ...current,
+                acmeAccountId: Number(value),
+                keyType: account?.keyType || current.keyType,
+              }));
+            }}
+            options={acmeOptions}
+            placeholder={t('websites.manage.acmeAccount')}
+            testID="certificate-apply-acme"
+            value={applyDraft.acmeAccountId > 0 ? String(applyDraft.acmeAccountId) : undefined}
+          />
+          <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+            {t('websites.manage.http01Help')}
+          </Text>
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['3'] }}>
+            <Text
+              style={{
+                ...textStyle(theme, 'bodyMedium'),
+                color: theme.color['text.primary'],
+                flex: 1,
+              }}
+            >
+              {t('websites.manage.autoRenew')}
+            </Text>
+            <Switch
+              accessibilityLabel={t('websites.manage.autoRenew')}
+              onValueChange={(autoRenew) => setApplyDraft((current) => ({ ...current, autoRenew }))}
+              testID="certificate-apply-auto-renew"
+              value={applyDraft.autoRenew}
+            />
+          </View>
+          {errors.submit ? (
+            <Text
+              style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
+            >
+              {errors.submit}
+            </Text>
+          ) : null}
+          <Button
+            disabled={acmeQuery.isSuccess && acmeOptions.length === 0}
+            label={t('websites.manage.apply')}
+            loading={saving}
+            onPress={() => void saveCertificateApply()}
+            testID="certificate-apply-save"
+          />
+        </ScrollView>
+      </BottomSheet>
+
+      <BottomSheet
+        onClose={closeProxyRules}
+        testID="website-proxy-sheet"
+        title={t('websites.manage.proxyRulesTitle')}
+        visible={proxySite != null}
+      >
+        {proxyMode === 'list' ? (
+          <ScrollView contentContainerStyle={{ gap: theme.spacing['3'] }}>
+            {proxySite != null ? (
+              <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                {proxySite.primaryDomain}
+              </Text>
+            ) : null}
+            <Button
+              label={t('websites.manage.addProxy')}
+              onPress={openProxyCreate}
+              testID="proxy-add"
+            />
+            {proxiesQuery.isPending ? <Skeleton height={120} radius={theme.radius.lg} /> : null}
+            {proxiesQuery.error != null ? (
+              <Text
+                style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
+              >
+                {proxiesQuery.error instanceof PanelRequestError
+                  ? proxiesQuery.error.panelError.message
+                  : t('websites.manage.proxyLoadFailed')}
+              </Text>
+            ) : null}
+            {proxiesQuery.isSuccess && proxyRules.length === 0 ? (
+              <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                {t('websites.manage.noProxyRules')}
+              </Text>
+            ) : null}
+            {proxyRules.map((rule) => {
+              const busy = proxyBusyName === rule.name;
+              return (
+                <Card key={rule.name} testID={`proxy-rule-${rule.name}`}>
+                  <View style={{ gap: theme.spacing['2'] }}>
+                    <View
+                      style={{
+                        alignItems: 'center',
+                        flexDirection: 'row',
+                        gap: theme.spacing['2'],
+                      }}
+                    >
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'cardTitle'),
+                          color: theme.color['text.primary'],
+                          flex: 1,
+                        }}
+                      >
+                        {rule.name}
+                      </Text>
+                      <Switch
+                        accessibilityLabel={`${rule.name} ${t('websites.manage.proxyEnable')}`}
+                        disabled={busy}
+                        onValueChange={(value) => void toggleProxy(rule, value)}
+                        testID={`proxy-rule-toggle-${rule.name}`}
+                        value={rule.enable}
+                      />
+                    </View>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    >
+                      {`${rule.match || '/'} → ${rule.proxyPass}`}
+                    </Text>
+                    <View
+                      style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing['2'] }}
+                    >
+                      <Button
+                        disabled={busy || !rule.enable}
+                        label={t('websites.manage.edit')}
+                        onPress={() => openProxyEdit(rule)}
+                        testID={`proxy-rule-edit-${rule.name}`}
+                        variant="secondary"
+                      />
+                      <Button
+                        disabled={busy}
+                        label={t('websites.manage.delete')}
+                        onPress={() => requestDeleteProxy(rule)}
+                        testID={`proxy-rule-delete-${rule.name}`}
+                        variant="danger"
+                      />
+                    </View>
+                  </View>
+                </Card>
+              );
+            })}
+          </ScrollView>
+        ) : (
+          <ScrollView
+            contentContainerStyle={{ gap: theme.spacing['3'] }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <TextField
+              editable={proxyEditing == null}
+              error={errors.proxyName}
+              hint={t('websites.manage.proxyNameHelp')}
+              label={t('websites.manage.proxyName')}
+              onChangeText={(name) => setProxyDraft((current) => ({ ...current, name }))}
+              placeholder="api"
+              testID="proxy-form-name"
+              value={proxyDraft.name}
+            />
+            <TextField
+              error={errors.proxyPath}
+              hint={t('websites.manage.proxyPathHelp')}
+              label={t('websites.manage.proxyPath')}
+              onChangeText={(match) => setProxyDraft((current) => ({ ...current, match }))}
+              placeholder="/"
+              testID="proxy-form-match"
+              value={proxyDraft.match}
+            />
+            <TextField
+              error={errors.proxyUpstream}
+              label={t('websites.manage.proxyUpstream')}
+              onChangeText={(proxyPass) => setProxyDraft((current) => ({ ...current, proxyPass }))}
+              placeholder="http://127.0.0.1:8080"
+              testID="proxy-form-upstream"
+              value={proxyDraft.proxyPass}
+            />
+            <TextField
+              hint={t('websites.manage.proxyHostHelp')}
+              label={t('websites.manage.proxyHost')}
+              onChangeText={(proxyHost) => setProxyDraft((current) => ({ ...current, proxyHost }))}
+              placeholder="$host"
+              testID="proxy-form-host"
+              value={proxyDraft.proxyHost}
+            />
+            <TextField
+              hint={t('websites.manage.proxyModifierHelp')}
+              label={t('websites.manage.proxyModifier')}
+              onChangeText={(modifier) => setProxyDraft((current) => ({ ...current, modifier }))}
+              placeholder="="
+              testID="proxy-form-modifier"
+              value={proxyDraft.modifier}
+            />
+            {errors.submit ? (
+              <Text
+                style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
+              >
+                {errors.submit}
+              </Text>
+            ) : null}
+            <Button
+              label={t('websites.manage.save')}
+              loading={proxySaving}
+              onPress={() => void saveProxy()}
+              testID="proxy-save"
+            />
+            <Button
+              disabled={proxySaving}
+              label={t('common.cancel')}
+              onPress={() => setProxyMode('list')}
+              testID="proxy-cancel"
+              variant="secondary"
+            />
+          </ScrollView>
+        )}
       </BottomSheet>
     </View>
   );

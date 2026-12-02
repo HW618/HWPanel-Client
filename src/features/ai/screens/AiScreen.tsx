@@ -163,10 +163,14 @@ export function AiScreen() {
               : t('ai.chat.failed'),
         );
         setMessages((current) => {
-          const reply = current[current.length - 1];
-          return reply?.role === 'assistant' && reply.content.length === 0
-            ? current.slice(0, -1)
-            : current;
+          const next = [...current];
+          if (next[next.length - 1]?.role === 'assistant') {
+            next.pop();
+          }
+          if (next[next.length - 1]?.role === 'user') {
+            next.pop();
+          }
+          return next;
         });
         setInput(content);
       }
@@ -182,6 +186,13 @@ export function AiScreen() {
     controllerRef.current?.abort();
     controllerRef.current = null;
     setSending(false);
+    setMessages((current) => {
+      const reply = current[current.length - 1];
+      if (reply?.role !== 'assistant' || reply.content.trim().length > 0) {
+        return current;
+      }
+      return [...current.slice(0, -1), { ...reply, content: t('ai.chat.stopped') }];
+    });
   };
 
   return (

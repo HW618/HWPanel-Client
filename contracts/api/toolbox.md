@@ -76,9 +76,15 @@ SSH 登录日志请求：
 | POST | `/toolbox/fail2ban/search` | `{status:'banned'|'ignore'}` | `string[]` |
 | POST | `/toolbox/fail2ban/operate/sshd` | `{ips:string[], operate:'banned'|'ignore'}` | 成功信封 |
 | POST | `/toolbox/fail2ban/operate` | `{operation:'start'|'stop'|'restart'|'enable'|'disable'}` | 成功信封 |
+| POST | `/toolbox/fail2ban/update` | `{key:'maxretry'|'bantime'|'findtime', value:string}` | 成功信封 |
 
 `banned` 对应黑名单，`ignore` 对应白名单。添加和移除均复用
 `operate/sshd`：提交目标状态的完整 IP 列表。客户端提交前校验 IPv4、IPv6 或 CIDR。
+
+`operate` 管理服务运行状态与开机自启；`update` 修改检测参数，面板保存后会重启服务。
+1Panel v2.5.1 **没有 Fail2ban 安装端点**：`isExist=false` 时客户端只展示未安装提示，
+不提供安装按钮，也不得调用不存在的接口。服务操作和参数保存均带 Loading 防抖；
+`stop`、`disable` 经 `useDangerConfirm()`。
 
 ## 4. 任务用户
 

@@ -108,6 +108,7 @@ describe('cron parsers', () => {
       containerName: 'nginx',
       id: 11,
       retryTimes: 0,
+      snapshotIgnoreAppIDs: [2],
       snapshotWithImage: true,
       sourceAccountIDs: '1,4',
       timeout: 900,

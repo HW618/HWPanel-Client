@@ -259,7 +259,7 @@ export function ContainersScreen() {
 
   const runComposeAction = useCallback(
     async (project: ComposeSummary, action: ComposeMenuAction): Promise<boolean> => {
-      if (session == null || project.path.length === 0) {
+      if (session == null || project.paths.length === 0) {
         return false;
       }
       setComposePending({ action, name: project.name });
@@ -267,7 +267,7 @@ export function ContainersScreen() {
         await operateCompose(session, {
           name: project.name,
           operation: action,
-          path: project.path,
+          path: project.paths.join(','),
           withFile: true,
         });
         await refresh();

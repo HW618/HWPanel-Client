@@ -421,6 +421,48 @@ describe('ComposeDetailScreen', () => {
     expect(await screen.findByText(t('containers.compose.toast.started'))).toBeOnTheScreen();
   });
 
+  it('operates with every project file in the path', async () => {
+    const overridePath = '/opt/1panel/docker/compose/demo/docker-compose.override.yml';
+    mockFetchCompose.mockResolvedValue([{ ...project, paths: [project.path, overridePath] }]);
+
+    renderScreen();
+    await screen.findByText('demo');
+    fireEvent.press(screen.getByTestId('compose-action-start'));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+    });
+
+    await waitFor(() =>
+      expect(mockOperate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          operation: 'start',
+          path: `${project.path},${overridePath}`,
+        }),
+      ),
+    );
+  });
+
+  it('deletes without asking to discard unsaved YAML', async () => {
+    await openYamlTab();
+    fireEvent.changeText(screen.getByTestId('compose-yaml-editor'), YAML_EDITED);
+    fireEvent.press(screen.getByText(t('containers.compose.tabs.services')));
+
+    fireEvent.press(screen.getByTestId('compose-action-delete'));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+    });
+
+    await waitFor(() =>
+      expect(mockOperate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ operation: 'delete' }),
+      ),
+    );
+    expect(screen.queryByText(t('containers.compose.confirm.discardTitle'))).toBeNull();
+    expect(mockBack).toHaveBeenCalled();
+  });
+
   it('deletes the compose project and leaves the screen', async () => {
     renderScreen();
     await screen.findByText('demo');

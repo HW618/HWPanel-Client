@@ -182,7 +182,7 @@ export function ComposeDetailScreen() {
 
   const runOperation = useCallback(
     async (operation: ComposeOperation): Promise<void> => {
-      if (session == null || project == null || selectedPath.length === 0) {
+      if (session == null || project == null || project.paths.length === 0) {
         return;
       }
       setPending(operation);
@@ -190,7 +190,7 @@ export function ComposeDetailScreen() {
         await operateCompose(session, {
           name: project.name,
           operation,
-          path: selectedPath,
+          path: project.paths.join(','),
           withFile: true,
         });
         setErrorBar(null);
@@ -206,7 +206,7 @@ export function ComposeDetailScreen() {
         setPending(null);
       }
     },
-    [failureMessage, listQuery, project, router, selectedPath, session, t],
+    [failureMessage, listQuery, project, router, session, t],
   );
 
   const confirmOperation = (operation: 'start' | 'stop' | 'restart' | 'rebuild' | 'delete') => {
@@ -348,7 +348,9 @@ export function ComposeDetailScreen() {
 
   // Intercepts the system back gesture / Android back button too, not just the
   // header button, so unsaved YAML is never dropped silently (contract §4.1).
-  usePreventRemove(dirty, ({ data }) => {
+  // A successful delete already removed the project; don't intercept that
+  // navigation with the unsaved-YAML prompt while the delete is in flight.
+  usePreventRemove(dirty && pending !== 'delete', ({ data }) => {
     confirmDiscard(() => {
       navigation.dispatch(data.action);
     });

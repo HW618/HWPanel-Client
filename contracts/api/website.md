@@ -13,10 +13,12 @@
 - 创建静态网站和反向代理；
 - 修改域名、备注、分组和收藏状态；
 - 启动、停止和删除网站；
+- 查询、新增、修改、启停和删除反向代理规则；
 - 查询、上传和删除 PEM 证书；
+- 使用面板已有 ACME 账号申请 HTTP-01 证书；
 - 对面板允许自动续签的证书切换自动续签。
 
-不提供 Nginx/OpenResty 规则编辑、DNS 申请、主从推送或任意文件浏览。
+不提供 Nginx/OpenResty 原始规则编辑、DNS-01 申请、DNS 账号管理、主从推送或任意文件浏览。
 
 ## 2. 端点
 
@@ -35,6 +37,12 @@
 | ✅ | POST | `/websites/ssl/upload` | `request.WebsiteSSLUpload` | `null` |
 | ✅ | POST | `/websites/ssl/update` | `request.WebsiteSSLUpdate` | `null` |
 | ✅ | POST | `/websites/ssl/del` | `{ ids: number[] }` | `null` |
+| ✅ | POST | `/websites/acme/search` | `{ page, pageSize }` | `{ total, items: AcmeAccount[] }` |
+| ✅ | POST | `/websites/ssl` | `request.WebsiteSSLCreate` | 创建的证书记录（异步签发） |
+| ✅ | POST | `/websites/proxies` | `{ id: websiteId }` | `WebsiteProxyConfig[]` |
+| ✅ | POST | `/websites/proxies/update` | `request.WebsiteProxyConfig` | `null` |
+| ✅ | POST | `/websites/proxies/status` | `{ id, name, status: 'enable' \| 'disable' }` | `null` |
+| ✅ | POST | `/websites/proxies/delete` | `{ id, name }` | `null` |
 
 ## 3. 关键请求约定
 
@@ -95,6 +103,101 @@
 
 `provider` 为 `dnsManual`、`manual` 或 `fromMaster` 的证书不允许在客户端切换自动续签。
 
+### 3.1 反向代理规则
+
+`POST /websites/proxies` 返回站点 `www/sites/<alias>/proxy/*.conf` 的解析结果：
+
+```json
+[{
+  "id": 4,
+  "name": "api",
+  "enable": true,
+  "match": "/api",
+  "modifier": "",
+  "proxyPass": "http://127.0.0.1:8080",
+  "proxyHost": "$host",
+  "cache": false,
+  "cacheTime": 0,
+  "cacheUnit": "",
+  "serverCacheTime": 0,
+  "serverCacheUnit": "",
+  "sni": false,
+  "proxySSLName": "",
+  "sslVerify": false,
+  "replaces": {},
+  "cors": false,
+  "allowOrigins": "",
+  "allowMethods": "",
+  "allowHeaders": "",
+  "allowCredentials": false,
+  "preflight": false
+}]
+```
+
+新增/修改统一走 `/websites/proxies/update`，`id` 是**网站 ID**，`operate` 为
+`create` 或 `edit`。`name` 同时是配置文件名，创建后不可改名。最小请求体：
+
+```json
+{
+  "id": 4,
+  "operate": "create",
+  "enable": true,
+  "name": "api",
+  "match": "/api",
+  "modifier": "",
+  "proxyPass": "http://127.0.0.1:8080",
+  "proxyHost": "$host",
+  "cache": false,
+  "cacheTime": 0,
+  "cacheUnit": "",
+  "serverCacheTime": 0,
+  "serverCacheUnit": "",
+  "content": "",
+  "filePath": "",
+  "replaces": {},
+  "sni": false,
+  "proxySSLName": "",
+  "sslVerify": false,
+  "cors": false,
+  "allowOrigins": "",
+  "allowMethods": "",
+  "allowHeaders": "",
+  "allowCredentials": false,
+  "preflight": false
+}
+```
+
+`edit` 会重写整个 `location` 块（缓存、CORS、SNI、内容替换都会被覆盖），因此客户端
+必须把列表响应里的这些字段原样回传；移动端表单只编辑名称、路径、上游和 Host。
+创建时 `sni` 按 `proxyPass` 是否 `https://` 自动置位。
+
+`match` 必须以 `/` 开头；`proxyPass` 必须是完整的 `http(s)://host[:port]`。启停复用
+`/websites/proxies/status`，删除复用 `/websites/proxies/delete`。禁用规则已被重命名为
+`.bak`，`operate: "edit"` 会因找不到 `.conf` 失败：需先启用再编辑，删除不受影响。
+
+### 3.2 申请证书
+
+移动端只复用面板已有 ACME 账号做 HTTP-01 申请，不创建 ACME 账号、不管理 DNS 账号：
+
+```json
+{
+  "primaryDomain": "example.com",
+  "otherDomains": "www.example.com",
+  "provider": "http",
+  "acmeAccountId": 7,
+  "autoRenew": true,
+  "keyType": "EC256",
+  "apply": true,
+  "description": "",
+  "dnsAccountId": 0,
+  "isIP": false
+}
+```
+
+面板在 `POST /websites/ssl` 返回后异步签发。客户端成功提示必须是「申请已受理」，
+不得提示「证书已签发」；申请后刷新证书列表读取真实状态。没有 ACME 账号时引导用户
+前往 1Panel Web 端创建，不在移动端伪造账号。
+
 ## 4. 响应字段
 
 `WebsiteRes`：
@@ -111,7 +214,7 @@
 
 ## 5. 交互与安全规则
 
-1. 创建、编辑、启停、删除、上传证书和切换续签均为写操作，按钮必须展示 Loading 并防重复提交。
-2. 删除网站与删除证书必须经 `useDangerConfirm()`。
+1. 创建、编辑、启停、删除、上传证书、申请证书、代理规则增删改和切换续签均为写操作，按钮必须展示 Loading 并防重复提交。
+2. 删除网站、删除证书和删除代理规则必须经 `useDangerConfirm()`。
 3. 编辑表单不提供官方 `WebsiteUpdate` 不支持的名称修改；基础域名、备注、分组之外的高级配置留在 1Panel Web。
 4. 列表、详情与管理页分别覆盖 Loading、空态、错误和刷新状态。

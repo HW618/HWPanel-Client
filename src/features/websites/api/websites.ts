@@ -3,19 +3,25 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { randomUUID } from 'expo-crypto';
 
 import {
+  parseAcmeAccounts,
   parseWebsiteDetail,
   parseWebsiteDomains,
   parseWebsiteGroups,
+  parseWebsiteProxies,
   parseWebsiteSsl,
   parseWebsiteSslList,
   parseWebsites,
 } from './parse';
 import type {
+  AcmeAccount,
+  WebsiteCertificateApplyInput,
   WebsiteCreateInput,
   WebsiteDetail,
   WebsiteDomain,
   WebsiteEditInput,
   WebsiteGroup,
+  WebsiteProxyInput,
+  WebsiteProxyRule,
   WebsiteSsl,
   WebsiteSslSummary,
   WebsiteSslUploadInput,
@@ -23,9 +29,11 @@ import type {
 } from './types';
 
 export const websiteKeys = {
+  acme: (serverId: string) => [serverId, 'websites', 'acme'] as const,
   detail: (serverId: string, id: number) => [serverId, 'websites', 'detail', id] as const,
   domains: (serverId: string, id: number) => [serverId, 'websites', 'domains', id] as const,
   list: (serverId: string) => [serverId, 'websites', 'list'] as const,
+  proxies: (serverId: string, id: number) => [serverId, 'websites', 'proxies', id] as const,
   ssl: (serverId: string, id: number) => [serverId, 'websites', 'ssl', id] as const,
   groups: (serverId: string) => [serverId, 'websites', 'groups'] as const,
   sslList: (serverId: string) => [serverId, 'websites', 'ssl', 'list'] as const,
@@ -250,5 +258,144 @@ export async function uploadWebsiteSsl(
     },
     method: 'POST',
     path: '/websites/ssl/upload',
+  });
+}
+
+/** ACME accounts are created in the panel; the mobile page only reuses them. */
+export async function fetchAcmeAccounts(session: PanelSession): Promise<AcmeAccount[]> {
+  return parseAcmeAccounts(
+    await requestOrThrow(session, {
+      body: { page: 1, pageSize: 100 },
+      method: 'POST',
+      path: '/websites/acme/search',
+      timeoutMs: 40_000,
+    }),
+  );
+}
+
+/**
+ * Creates an HTTP-01 certificate record. The panel applies it asynchronously,
+ * so callers must treat success as "request accepted", not "issued".
+ */
+export async function applyWebsiteSsl(
+  session: PanelSession,
+  input: WebsiteCertificateApplyInput,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: {
+      acmeAccountId: input.acmeAccountId,
+      apply: true,
+      autoRenew: input.autoRenew,
+      description: '',
+      dir: '',
+      disableCNAME: false,
+      dnsAccountId: 0,
+      execShell: false,
+      isIP: false,
+      keyType: input.keyType,
+      nameserver1: '',
+      nameserver2: '',
+      nodes: '',
+      otherDomains: input.otherDomains,
+      primaryDomain: input.primaryDomain,
+      provider: 'http',
+      pushDir: false,
+      pushNode: false,
+      shell: '',
+      skipDNS: false,
+    },
+    method: 'POST',
+    path: '/websites/ssl',
+    timeoutMs: 10 * 60 * 1000,
+  });
+}
+
+export async function fetchWebsiteProxies(
+  session: PanelSession,
+  websiteId: number,
+): Promise<WebsiteProxyRule[]> {
+  return parseWebsiteProxies(
+    await requestOrThrow(session, {
+      body: { id: websiteId },
+      method: 'POST',
+      path: '/websites/proxies',
+    }),
+  );
+}
+
+function proxyBody(input: WebsiteProxyInput, operate: 'create' | 'edit'): unknown {
+  return {
+    allowCredentials: input.allowCredentials ?? false,
+    allowHeaders: input.allowHeaders ?? '',
+    allowMethods: input.allowMethods ?? '',
+    allowOrigins: input.allowOrigins ?? '',
+    cache: input.cache ?? false,
+    cacheTime: input.cacheTime ?? 0,
+    cacheUnit: input.cacheUnit ?? '',
+    content: '',
+    cors: input.cors ?? false,
+    enable: input.enable,
+    filePath: '',
+    id: input.websiteId,
+    match: input.match,
+    modifier: input.modifier,
+    name: input.name,
+    operate,
+    preflight: input.preflight ?? false,
+    proxyHost: input.proxyHost,
+    proxyPass: input.proxyPass,
+    proxySSLName: input.proxySSLName ?? '',
+    replaces: input.replaces ?? {},
+    serverCacheTime: input.serverCacheTime ?? 0,
+    serverCacheUnit: input.serverCacheUnit ?? '',
+    sni: input.sni ?? input.proxyPass.startsWith('https://'),
+    sslVerify: input.sslVerify ?? false,
+  };
+}
+
+export async function createWebsiteProxy(
+  session: PanelSession,
+  input: WebsiteProxyInput,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: proxyBody(input, 'create'),
+    method: 'POST',
+    path: '/websites/proxies/update',
+  });
+}
+
+export async function updateWebsiteProxy(
+  session: PanelSession,
+  input: WebsiteProxyInput,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: proxyBody(input, 'edit'),
+    method: 'POST',
+    path: '/websites/proxies/update',
+  });
+}
+
+export async function setWebsiteProxyStatus(
+  session: PanelSession,
+  websiteId: number,
+  name: string,
+  enable: boolean,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { id: websiteId, name, status: enable ? 'enable' : 'disable' },
+    method: 'POST',
+    path: '/websites/proxies/status',
+  });
+}
+
+export async function deleteWebsiteProxy(
+  session: PanelSession,
+  websiteId: number,
+  name: string,
+): Promise<void> {
+  await requestOrThrow(session, {
+    body: { id: websiteId, name },
+    method: 'POST',
+    path: '/websites/proxies/delete',
   });
 }

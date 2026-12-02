@@ -70,3 +70,9 @@ export interface Fail2banBase {
 }
 
 export type Fail2banList = 'banned' | 'ignore';
+
+/** Official `/toolbox/fail2ban/operate` operations (v2.5.1). */
+export type Fail2banOperation = 'start' | 'stop' | 'restart' | 'enable' | 'disable';
+
+/** Official `/toolbox/fail2ban/update` keys. */
+export type Fail2banConfigKey = 'maxretry' | 'bantime' | 'findtime';

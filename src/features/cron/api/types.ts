@@ -68,6 +68,7 @@ export interface CronTaskDetail {
   ignoreErr: boolean;
   sourceAccountIDs: string;
   downloadAccountID: number;
+  snapshotIgnoreAppIDs: number[];
   snapshotWithImage: boolean;
   scopes: string[];
   alertCount: number;
@@ -101,6 +102,7 @@ export interface CronTaskDraft {
   ignoreErr: boolean;
   sourceAccountIDs: string;
   downloadAccountID: number;
+  snapshotIgnoreAppIDs: number[];
   snapshotWithImage: boolean;
   scopes: string[];
   alertCount: number;

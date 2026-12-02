@@ -88,15 +88,51 @@ describe('fetchContainerStatus', () => {
 });
 
 describe('fetchContainerDetail', () => {
-  it('posts the container name', async () => {
-    const session = sessionMock(() => ok({ image: 'nginx', name: 'web', env: [] }));
+  it('merges the live list state into the inspect detail', async () => {
+    const session = sessionMock((path) => {
+      if (path === '/containers/search') {
+        return ok({
+          items: [
+            {
+              containerID: 'c1',
+              createTime: '2026-11-30 19:42:27',
+              imageName: 'nginx:alpine',
+              isFromCompose: true,
+              name: 'web',
+              ports: [],
+              runTime: 'Up 2 hours',
+              state: 'running',
+            },
+          ],
+          total: 1,
+        });
+      }
+      return ok({ image: 'nginx', name: 'web', env: [] });
+    });
 
     const detail = await fetchContainerDetail(session, 'web');
 
     expect(detail.name).toBe('web');
+    expect(detail.state).toBe('running');
+    expect(detail.createdAt).toBe('2026-11-30 19:42:27');
+    expect(detail.runTime).toBe('Up 2 hours');
+    expect(detail.isFromCompose).toBe(true);
     expect(session.request).toHaveBeenCalledWith(
       expect.objectContaining({ body: { name: 'web' }, method: 'POST', path: '/containers/info' }),
     );
+  });
+
+  it('still returns inspect detail when the list lookup fails', async () => {
+    const session = sessionMock((path) =>
+      path === '/containers/search'
+        ? { error: { kind: 'network', message: 'down', retryable: true }, ok: false as const }
+        : ok({ image: 'nginx', name: 'web', env: [] }),
+    );
+
+    const detail = await fetchContainerDetail(session, 'web');
+
+    expect(detail.name).toBe('web');
+    expect(detail.state).toBe('');
   });
 });
 

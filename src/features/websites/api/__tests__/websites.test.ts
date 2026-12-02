@@ -3,12 +3,19 @@ import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
 import {
+  applyWebsiteSsl,
   createWebsite,
+  createWebsiteProxy,
+  deleteWebsiteProxy,
+  fetchAcmeAccounts,
   fetchWebsiteDetail,
   fetchWebsiteDomains,
+  fetchWebsiteProxies,
   fetchWebsiteSsl,
   fetchWebsites,
+  setWebsiteProxyStatus,
   updateWebsite,
+  updateWebsiteProxy,
   uploadWebsiteSsl,
 } from '../websites';
 
@@ -153,5 +160,156 @@ describe('website API', () => {
       method: 'POST',
       path: '/websites/ssl/upload',
     });
+  });
+
+  it('reads ACME accounts and submits an HTTP-01 certificate request', async () => {
+    const session = sessionMock((path) =>
+      path === '/websites/acme/search'
+        ? ok({
+            items: [{ email: 'ops@example.com', id: 7, keyType: 'EC256', type: 'letsencrypt' }],
+          })
+        : ok(null),
+    );
+
+    expect(await fetchAcmeAccounts(session)).toEqual([
+      { email: 'ops@example.com', id: 7, keyType: 'EC256', type: 'letsencrypt' },
+    ]);
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { page: 1, pageSize: 100 },
+        method: 'POST',
+        path: '/websites/acme/search',
+      }),
+    );
+
+    await applyWebsiteSsl(session, {
+      acmeAccountId: 7,
+      autoRenew: true,
+      keyType: 'EC256',
+      otherDomains: 'www.example.com',
+      primaryDomain: 'example.com',
+    });
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          acmeAccountId: 7,
+          autoRenew: true,
+          keyType: 'EC256',
+          otherDomains: 'www.example.com',
+          primaryDomain: 'example.com',
+          provider: 'http',
+        }),
+        method: 'POST',
+        path: '/websites/ssl',
+      }),
+    );
+  });
+
+  it('lists and mutates reverse proxy rules through official endpoints', async () => {
+    const session = sessionMock((path) =>
+      path === '/websites/proxies'
+        ? ok([
+            {
+              enable: true,
+              id: 4,
+              match: '/api',
+              modifier: '',
+              name: 'api',
+              proxyHost: '$host',
+              proxyPass: 'http://127.0.0.1:8080',
+            },
+          ])
+        : ok(null),
+    );
+
+    expect(await fetchWebsiteProxies(session, 4)).toEqual([
+      {
+        allowCredentials: false,
+        allowHeaders: '',
+        allowMethods: '',
+        allowOrigins: '',
+        cache: false,
+        cacheTime: 0,
+        cacheUnit: '',
+        cors: false,
+        enable: true,
+        id: 4,
+        match: '/api',
+        modifier: '',
+        name: 'api',
+        preflight: false,
+        proxyHost: '$host',
+        proxyPass: 'http://127.0.0.1:8080',
+        proxySSLName: '',
+        replaces: {},
+        serverCacheTime: 0,
+        serverCacheUnit: '',
+        sni: false,
+        sslVerify: false,
+      },
+    ]);
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { id: 4 }, method: 'POST', path: '/websites/proxies' }),
+    );
+
+    const input = {
+      enable: true,
+      match: '/api',
+      modifier: '',
+      name: 'api',
+      proxyHost: '$host',
+      proxyPass: 'https://127.0.0.1:8443',
+      websiteId: 4,
+    };
+    await createWebsiteProxy(session, input);
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          id: 4,
+          match: '/api',
+          name: 'api',
+          operate: 'create',
+          proxyPass: 'https://127.0.0.1:8443',
+          sni: true,
+        }),
+        path: '/websites/proxies/update',
+      }),
+    );
+
+    await updateWebsiteProxy(session, {
+      ...input,
+      cache: true,
+      cacheTime: 30,
+      cors: true,
+      allowOrigins: '*',
+    });
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          allowOrigins: '*',
+          cache: true,
+          cacheTime: 30,
+          cors: true,
+          operate: 'edit',
+        }),
+        path: '/websites/proxies/update',
+      }),
+    );
+
+    await setWebsiteProxyStatus(session, 4, 'api', false);
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { id: 4, name: 'api', status: 'disable' },
+        path: '/websites/proxies/status',
+      }),
+    );
+
+    await deleteWebsiteProxy(session, 4, 'api');
+    expect(session.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { id: 4, name: 'api' },
+        path: '/websites/proxies/delete',
+      }),
+    );
   });
 });

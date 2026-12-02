@@ -66,14 +66,46 @@ export async function fetchContainerStatus(session: PanelSession): Promise<Conta
   return parseStatusCounts(outcome.data);
 }
 
+/**
+ * `/containers/info` returns the inspect-backed detail but no `state`, so the
+ * detail page used to render "stopped" while the list showed "running".
+ * Fetch the list row as well and merge the live state/created time back in.
+ */
+async function fetchContainerRow(
+  session: PanelSession,
+  name: string,
+): Promise<ContainerSummary | null> {
+  const outcome = await session.request<unknown>({
+    body: { ...SEARCH_BODY, name },
+    method: 'POST',
+    path: '/containers/search',
+  });
+  if (!outcome.ok) {
+    return null;
+  }
+  return parseContainerItems(outcome.data).find((item) => item.name === name) ?? null;
+}
+
 export async function fetchContainerDetail(
   session: PanelSession,
   name: string,
 ): Promise<ContainerDetail> {
-  return parseContainerDetail(
-    name,
-    await postOrThrow<unknown>(session, '/containers/info', { name }),
-  );
+  const [info, row] = await Promise.all([
+    postOrThrow<unknown>(session, '/containers/info', { name }),
+    fetchContainerRow(session, name),
+  ]);
+  const detail = parseContainerDetail(name, info);
+  if (row != null) {
+    detail.state = row.state || detail.state;
+    detail.createdAt = row.createdAt || detail.createdAt;
+    detail.runTime = row.runTime || detail.runTime;
+    detail.image = row.image || detail.image;
+    detail.isFromCompose = row.isFromCompose;
+    if (detail.ports.length === 0) {
+      detail.ports = row.ports;
+    }
+  }
+  return detail;
 }
 
 export async function operateContainer(

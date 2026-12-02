@@ -83,7 +83,10 @@ export type ContainerAction = 'start' | 'stop' | 'restart' | 'remove';
 - 空列表时 `items` 为 `null`，不是 `[]`。
 - `GET /containers/list/stats` 返回数组 `[{containerName,cpuPercent,memoryUsage,memoryPercent,…}]`，
   列表按名称合并；CPU/内存统计失败不影响列表渲染。
-- `POST /containers/info {name}` 实测含 `name/image/networks[{network,ipv4}]/exposedPorts[{hostIP,hostPort,containerPort,protocol}]/env["K=V"]/volumes/restartPolicy`。
+- `POST /containers/info {name}` 实测含 `name/image/networks[{network,ipv4}]/exposedPorts[{hostIP,hostPort,containerPort,protocol}]/env["K=V"]/volumes[{sourceDir,containerDir,mode}]/restartPolicy`。
+- `POST /containers/info` **不返回 `state`**。详情页必须同时按名称查询 `/containers/search`
+  并合并列表行的 `state/createTime/runTime/image/isFromCompose`，否则列表显示运行中、
+  详情页会显示已停止。列表查询失败时详情仍可展示，但状态保持未知。
 
 ## 4. 日志是 SSE，不是轮询
 

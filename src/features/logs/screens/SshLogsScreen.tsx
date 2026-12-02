@@ -87,7 +87,7 @@ export function SshLogsScreen() {
   };
 
   const ban = async (ip: string) => {
-    if (session == null || ip.length === 0) {
+    if (session == null || ip.length === 0 || banning != null) {
       return;
     }
     setBanning(ip);
@@ -107,6 +107,9 @@ export function SshLogsScreen() {
   };
 
   const requestBan = (ip: string) => {
+    if (banning != null) {
+      return;
+    }
     void confirm({
       cancelLabel: t('logs.ssh.cancel'),
       confirmLabel: t('logs.ssh.confirm'),
@@ -236,6 +239,7 @@ export function SshLogsScreen() {
                 ) : null}
                 {failed && entry.address ? (
                   <Button
+                    disabled={banning != null}
                     label={banning === entry.address ? t('logs.ssh.banning') : t('logs.ssh.ban')}
                     loading={banning === entry.address}
                     onPress={() => requestBan(entry.address)}
