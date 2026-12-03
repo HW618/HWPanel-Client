@@ -135,6 +135,10 @@ export interface CronTaskDetail {
 - 日志清理只有网站日志一个范围；客户端不展示面板未提供的日志来源。
 - 创建接口无 id 返回，创建后必须重新搜索列表回读定位。
 
+**告警暂不开放**：面板的任务告警（`alertTriggerMode` / `alertMethod` / `alertTitle` /
+`alertCount`）依赖 Pro/xpack 的告警渠道配置，社区版创建页隐藏该区域。当前客户端不展示
+告警表单，创建/内容更新固定 `alertCount: 0`；取得 Pro 面板渠道端点证据后再单独放行。
+
 ## 4. 人类可读周期（`humanSchedule`）
 
 上游只给 cron 表达式，**中文描述由客户端生成**（`src/core/cron/humanize.ts`）：

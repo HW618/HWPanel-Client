@@ -165,6 +165,8 @@ R2 起该条按切片放宽：列表允许「新建反向代理站」与证书 T
 ```
 
 - `webSiteGroupID` 必填且不能为 0；先 `POST /groups/search {type:"website"}` 取默认组。
+- 创建请求体固定 `enableSSL:false`，建站表单不提供证书选择；创建成功后可到站点详情
+  绑定或换绑证书（§7.2）。
 - 成功返回 `data: null`；随后按 `primaryDomain` 调 `/websites/search` 回读 id。
 - 失败文案按关键字分类：`Alias already exists` → 重复域名；`Invalid domain format` → 域名格式。
 
@@ -209,6 +211,8 @@ R2 起该条按切片放宽：列表允许「新建反向代理站」与证书 T
 - 续签 `POST /websites/ssl/obtain { ID }` 成功仅表示受理：
   `idle → accepted → issuing → pending|confirmed|failed`；轮询固定原证书 id，
   `status = ready` 且 `expireDate` 变化才「已确认」，超时保持「结果待确认」并可手动重查。
+- 证书详情可对「覆盖域名且尚未绑定该证书」的站点发起绑定，复用 §7.2 的
+  `POST /websites/:id/https`；写入后同样回读 `enable` 与 `SSL.id`。
 - 申请见 §7.4；上传、导入、删除与手工粘贴私钥仍不提供。
 
 ### 7.4 申请证书
