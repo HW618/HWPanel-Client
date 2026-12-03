@@ -1,3 +1,4 @@
+import { useQueries } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -25,6 +26,7 @@ import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { CertificateSummary, WebsiteSummary } from '../api/types';
+import { fetchHttpsConfig, websiteKeys } from '../api/websites';
 import { CertificateApplySheet } from '../components/CertificateApplySheet';
 import { WebsiteCard } from '../components/WebsiteCard';
 import { formatSslDate } from '../labels';
@@ -47,9 +49,11 @@ type Filter = keyof typeof FILTER_KEYS;
 type Segment = 'sites' | 'certificates';
 
 function CertificateCard({
+  boundSites,
   certificate,
   onPress,
 }: {
+  boundSites: string[];
   certificate: CertificateSummary;
   onPress: () => void;
 }) {
@@ -110,6 +114,14 @@ function CertificateCard({
           <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
             {certificate.provider} · {formatSslDate(certificate.expireDate)}
           </Text>
+          <Text
+            numberOfLines={1}
+            style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+            testID={`cert-bound-${certificate.id}`}
+          >
+            {t('websites.certs.boundTo')}：
+            {boundSites.length > 0 ? boundSites.join(', ') : t('websites.certs.unbound')}
+          </Text>
         </View>
       </Card>
     </Pressable>
@@ -164,9 +176,30 @@ export function WebsitesScreen() {
     }, []),
   );
 
-  const { list, listQuery, refresh } = useWebsites(serverId, focused);
+  const { list, listQuery, refresh, session } = useWebsites(serverId, focused);
   const certificates = useCertificates(serverId, focused && segment === 'certificates');
   const certificateCount = certificates.certificates.length;
+  const httpsQueries = useQueries({
+    queries: list.map((site) => ({
+      enabled: focused && segment === 'certificates' && session != null && certificateCount > 0,
+      queryFn: () => fetchHttpsConfig(session!, site.id),
+      queryKey: websiteKeys.https(serverId, site.id),
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+  const boundSitesByCertificate = new Map<number, string[]>();
+  list.forEach((site, index) => {
+    const certificateId = httpsQueries[index]?.data?.certificateId ?? 0;
+    if (certificateId <= 0) {
+      return;
+    }
+    const domains = boundSitesByCertificate.get(certificateId) ?? [];
+    if (!domains.includes(site.primaryDomain)) {
+      domains.push(site.primaryDomain);
+    }
+    boundSitesByCertificate.set(certificateId, domains);
+  });
   const openCertificate = useCallback(
     (certificateId: number) => {
       router.push({
@@ -526,6 +559,7 @@ export function WebsitesScreen() {
 
             {shownCertificates.map((certificate) => (
               <CertificateCard
+                boundSites={boundSitesByCertificate.get(certificate.id) ?? []}
                 certificate={certificate}
                 key={certificate.id}
                 onPress={() => openCertificate(certificate.id)}

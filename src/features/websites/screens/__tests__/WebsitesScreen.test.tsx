@@ -39,6 +39,7 @@ jest.mock('../../api/websites', () => ({
   createCertificate: jest.fn(),
   fetchAcmeAccounts: jest.fn(),
   fetchCertificates: jest.fn(),
+  fetchHttpsConfig: jest.fn(),
   fetchWebsites: jest.fn(),
 }));
 
@@ -47,6 +48,7 @@ const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
 const mockFetchCertificates = websiteApi.fetchCertificates as jest.Mock;
+const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
 const mockFetchAcmeAccounts = websiteApi.fetchAcmeAccounts as jest.Mock;
 const mockCreateCertificate = websiteApi.createCertificate as jest.Mock;
 const t = i18n.t.bind(i18n);
@@ -135,6 +137,13 @@ beforeEach(() => {
     { id: 1, keyType: 'RSA2048', type: 'letsencrypt' },
   ]);
   mockCreateCertificate.mockResolvedValue(7);
+  mockFetchHttps.mockImplementation(async (_session, id: number) => ({
+    certificate: null,
+    certificateId: id === 5 ? 2 : 0,
+    enable: id === 5,
+    httpConfig: 'HTTPToHTTPS',
+    httpsPort: '443',
+  }));
 });
 
 describe('WebsitesScreen', () => {
@@ -233,6 +242,9 @@ describe('WebsitesScreen', () => {
     fireEvent.press(screen.getByTestId('websites-tab-certificates'));
 
     expect(await screen.findByTestId('cert-card-2')).toBeOnTheScreen();
+    expect(await screen.findByTestId('cert-bound-2')).toHaveTextContent(
+      /shop\.example\.com/,
+    );
     expect(screen.queryByTestId('websites-create-bottom')).toBeNull();
     expect(screen.getByTestId('certificates-apply-bottom')).toBeOnTheScreen();
     expect(screen.getByText(t('websites.certs.emptyBody'))).toBeOnTheScreen();
