@@ -76,6 +76,7 @@ export function WebsiteDetailScreen() {
   const writes = useWebsiteWrites(serverId, siteId);
   const confirm = useDangerConfirm();
   const [bindOpen, setBindOpen] = useState(false);
+  const [bindMode, setBindMode] = useState<'bind' | 'rebind'>('bind');
   const [selectedCert, setSelectedCert] = useState<CertificateSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
@@ -98,6 +99,12 @@ export function WebsiteDetailScreen() {
       ),
     [certificates.certificates, domainForCert],
   );
+  const currentCertificateId = https?.certificateId ?? 0;
+  const rebindOptions = useMemo(
+    () => matchingCertificates.filter((cert) => cert.id !== currentCertificateId),
+    [currentCertificateId, matchingCertificates],
+  );
+  const bindOptions = bindMode === 'rebind' ? rebindOptions : matchingCertificates;
 
   const runOperation = async () => {
     const starting = (detail?.status ?? summary?.status ?? '').toLowerCase() !== 'running';
@@ -145,7 +152,13 @@ export function WebsiteDetailScreen() {
     if (result.ok) {
       setSelectedCert(null);
       setToast({
-        message: result.stale ? t('websites.https.staleToast') : t('websites.https.enabledToast'),
+        message: result.stale
+          ? t('websites.https.staleToast')
+          : t(
+              bindMode === 'rebind'
+                ? 'websites.https.reboundToast'
+                : 'websites.https.enabledToast',
+            ),
         tone: result.stale ? 'warning' : 'success',
       });
       await Promise.all([refresh(), httpsQuery.refetch(), certificates.query.refetch()]);
@@ -631,13 +644,15 @@ export function WebsiteDetailScreen() {
                         variant="secondary"
                       />
                       <Button
-                        label={t('websites.https.disable')}
-                        loading={writes.pending}
+                        disabled={rebindOptions.length === 0}
+                        label={t('websites.https.rebind')}
                         onPress={() => {
-                          void disableHttps();
+                          setSelectedCert(null);
+                          setBindMode('rebind');
+                          setBindOpen(true);
                         }}
                         style={{ flex: 1 }}
-                        testID="website-disable-https"
+                        testID="website-rebind-certificate"
                         variant="secondary"
                       />
                     </>
@@ -647,6 +662,7 @@ export function WebsiteDetailScreen() {
                       label={t('websites.https.bind')}
                       onPress={() => {
                         setSelectedCert(null);
+                        setBindMode('bind');
                         setBindOpen(true);
                       }}
                       testID="website-bind-certificate"
@@ -654,6 +670,18 @@ export function WebsiteDetailScreen() {
                     />
                   )}
                 </View>
+                {hasSsl ? (
+                  <Button
+                    fullWidth
+                    label={t('websites.https.disable')}
+                    loading={writes.pending}
+                    onPress={() => {
+                      void disableHttps();
+                    }}
+                    testID="website-disable-https"
+                    variant="secondary"
+                  />
+                ) : null}
               </View>
             </Card>
 
@@ -678,23 +706,31 @@ export function WebsiteDetailScreen() {
           }
         }}
         testID="website-bind-sheet"
-        title={t('websites.https.pickerTitle')}
+        title={
+          bindMode === 'rebind'
+            ? t('websites.https.rebindTitle', { domain: domainForCert })
+            : t('websites.https.pickerTitle')
+        }
         visible={bindOpen}
       >
         <View style={{ gap: theme.spacing['3'] }}>
-          {matchingCertificates.length === 0 ? (
+          {bindOptions.length === 0 ? (
             <Card>
               <View style={{ gap: theme.spacing['2'] }}>
                 <Text style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}>
-                  {t('websites.https.noCertTitle')}
+                  {bindMode === 'rebind'
+                    ? t('websites.https.noOtherCertTitle')
+                    : t('websites.https.noCertTitle')}
                 </Text>
                 <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-                  {t('websites.https.noCertBody')}
+                  {bindMode === 'rebind'
+                    ? t('websites.https.noOtherCertBody')
+                    : t('websites.https.noCertBody')}
                 </Text>
               </View>
             </Card>
           ) : (
-            matchingCertificates.map((cert) => {
+            bindOptions.map((cert) => {
               const selected = selectedCert?.id === cert.id;
               return (
                 <Pressable
@@ -732,7 +768,14 @@ export function WebsiteDetailScreen() {
               );
             })
           )}
-          <Banner message={t('websites.https.enableBody', { domain: domainForCert })} tone="info" />
+          <Banner
+            message={
+              bindMode === 'rebind'
+                ? t('websites.https.rebindBody', { domain: domainForCert })
+                : t('websites.https.enableBody', { domain: domainForCert })
+            }
+            tone="info"
+          />
           <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
             <Button
               disabled={writes.pending}
@@ -744,7 +787,11 @@ export function WebsiteDetailScreen() {
             />
             <Button
               disabled={selectedCert == null}
-              label={t('websites.https.enableConfirm')}
+              label={
+                bindMode === 'rebind'
+                  ? t('websites.https.rebindConfirm')
+                  : t('websites.https.enableConfirm')
+              }
               loading={writes.pending}
               onPress={() => {
                 void bind();

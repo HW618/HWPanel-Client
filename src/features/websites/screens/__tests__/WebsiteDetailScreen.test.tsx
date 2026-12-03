@@ -351,6 +351,67 @@ describe('WebsiteDetailScreen', () => {
     expect(await screen.findByText(t('websites.https.enabledToast'))).toBeOnTheScreen();
   });
 
+  it('rebinds another matching certificate while HTTPS stays enabled', async () => {
+    const second = {
+      autoRenew: true,
+      daysLeft: 90,
+      description: '',
+      domains: ['blog.example.com'],
+      expireDate: '2027-03-01T00:00:00.000Z',
+      id: 3,
+      organization: 'LE',
+      primaryDomain: 'blog.example.com',
+      provider: "Let's Encrypt",
+      startDate: '2026-12-01T00:00:00.000Z',
+      status: 'ready',
+      type: 'dv',
+    };
+    mockFetchCertificates.mockResolvedValue([
+      {
+        autoRenew: true,
+        daysLeft: 12,
+        description: '',
+        domains: ['blog.example.com'],
+        expireDate: '2026-12-12T00:00:00.000Z',
+        id: 2,
+        organization: 'LE',
+        primaryDomain: 'blog.example.com',
+        provider: "Let's Encrypt",
+        startDate: '2026-09-12T00:00:00.000Z',
+        status: 'ready',
+        type: 'dv',
+      },
+      second,
+    ]);
+    let rebound = false;
+    mockFetchHttps.mockImplementation(async () => ({
+      certificate: rebound ? second : null,
+      certificateId: rebound ? 3 : 2,
+      enable: true,
+      httpConfig: 'HTTPToHTTPS',
+      httpsPort: '443',
+    }));
+    mockBindCertificate.mockImplementation(async () => {
+      rebound = true;
+    });
+    renderScreen();
+    await screen.findByText("Let's Encrypt");
+
+    fireEvent.press(screen.getByTestId('website-rebind-certificate'));
+    expect(await screen.findByTestId('website-bind-sheet')).toBeOnTheScreen();
+    fireEvent.press(await screen.findByTestId('cert-option-3'));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('cert-option-2')).toBeNull(),
+    );
+    fireEvent.press(screen.getByTestId('website-bind-confirm'));
+
+    await waitFor(() =>
+      expect(mockBindCertificate).toHaveBeenCalledWith(expect.anything(), 4, 3),
+    );
+    expect(await screen.findByText(t('websites.https.reboundToast'))).toBeOnTheScreen();
+  });
+
   it('goes back from the header', async () => {
     renderScreen();
     await screen.findByText("Let's Encrypt");

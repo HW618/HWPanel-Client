@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
@@ -9,6 +9,7 @@ import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
   Banner,
+  BottomSheet,
   Button,
   Card,
   ErrorState,
@@ -16,8 +17,10 @@ import {
   KeyValueCard,
   Skeleton,
   Timeline,
+  Toast,
   textStyle,
   type TimelineItem,
+  type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
@@ -28,6 +31,7 @@ import { RENEW_MAX_POLLS, RENEW_POLL_MS, type RenewPhase } from '../certificateR
 import { useCertificate } from '../hooks/useCertificates';
 import { useCertificateRenewal } from '../hooks/useCertificateRenewal';
 import { useWebsites } from '../hooks/useWebsites';
+import { useWebsiteWrites } from '../hooks/useWebsiteWrites';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -91,6 +95,11 @@ export function CertificateDetailScreen() {
   const { certificate, query } = useCertificate(serverId, certId, focused);
   const renewal = useCertificateRenewal(serverId, certId, certificate?.expireDate ?? '');
   const sites = useWebsites(serverId, focused);
+  const writes = useWebsiteWrites(serverId);
+  const [bindOpen, setBindOpen] = useState(false);
+  const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);
+  const [bindError, setBindError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
   const httpsQueries = useQueries({
     queries: sites.list.map((site) => ({
       enabled: sites.session != null && certificate != null,
@@ -102,8 +111,71 @@ export function CertificateDetailScreen() {
   });
   /** Sites whose current HTTPS binding points at this certificate. */
   const boundSites = sites.list
-    .filter((_, index) => httpsQueries[index]?.data?.certificateId === certId)
-    .map((site) => site.primaryDomain);
+    .map((site, index) => ({
+      domain: site.primaryDomain,
+      id: site.id,
+      certificateId: httpsQueries[index]?.data?.certificateId ?? 0,
+    }))
+    .filter((site) => site.certificateId === certId)
+    .map(({ domain, id }) => ({ domain, id }));
+  /** Covered sites that are not already bound to this certificate. */
+  const candidateSites = useMemo(() => {
+    if (certificate == null) {
+      return [];
+    }
+    const covered = new Set(certificate.domains.map((domain) => domain.trim().toLowerCase()));
+    return sites.list.filter((site, index) => {
+      if (!covered.has(site.primaryDomain.trim().toLowerCase())) {
+        return false;
+      }
+      return (httpsQueries[index]?.data?.certificateId ?? 0) !== certId;
+    });
+  }, [certId, certificate, httpsQueries, sites.list]);
+
+  useEffect(() => {
+    if (toast == null) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const bindToSite = async () => {
+    if (selectedSiteId == null) {
+      return;
+    }
+    setBindError(null);
+    const result = await writes.bindCertificate(selectedSiteId, certId);
+    if (result.ok) {
+      setBindOpen(false);
+      setSelectedSiteId(null);
+      setToast({
+        message: result.stale
+          ? t('websites.https.staleToast')
+          : t('websites.certs.bindSuccess'),
+        tone: result.stale ? 'warning' : 'success',
+      });
+      await Promise.all([sites.refresh(), ...httpsQueries.map((item) => item.refetch())]);
+      return;
+    }
+    setBindError(
+      result.error instanceof PanelRequestError
+        ? result.error.panelError.message
+        : t('websites.certs.bindFailed'),
+    );
+  };
+
+  const openSite = () => {
+    const first = boundSites[0];
+    if (first == null) {
+      router.back();
+      return;
+    }
+    router.push({
+      params: { serverId, siteId: String(first.id) },
+      pathname: '/(tabs)/website/[siteId]',
+    });
+  };
 
   const status = (certificate?.status ?? '').toLowerCase();
   const issuing = status === 'init' || status === 'applying';
@@ -247,7 +319,7 @@ export function CertificateDetailScreen() {
                       label: t('websites.certs.boundTo'),
                       value:
                         boundSites.length > 0
-                          ? boundSites.join(', ')
+                          ? boundSites.map((site) => site.domain).join(', ')
                           : t('websites.certs.unbound'),
                     },
                   ]}
@@ -345,14 +417,124 @@ export function CertificateDetailScreen() {
 
             <Button
               fullWidth
+              label={t('websites.certs.bindToSite')}
+              onPress={() => {
+                setSelectedSiteId(null);
+                setBindError(null);
+                setBindOpen(true);
+              }}
+              testID="cert-bind-site"
+              variant="secondary"
+            />
+
+            <Button
+              fullWidth
               label={t('websites.certs.backToSite')}
-              onPress={() => router.back()}
+              onPress={openSite}
               testID="cert-back-to-site"
               variant="secondary"
             />
           </>
         ) : null}
       </ScrollView>
+
+      <BottomSheet
+        onClose={() => {
+          if (!writes.pending) {
+            setBindOpen(false);
+          }
+        }}
+        testID="cert-bind-sheet"
+        title={t('websites.certs.bindTitle')}
+        visible={bindOpen}
+      >
+        <View style={{ gap: theme.spacing['3'] }}>
+          {candidateSites.length === 0 ? (
+            <Card>
+              <View style={{ gap: theme.spacing['2'] }}>
+                <Text
+                  style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}
+                >
+                  {t('websites.certs.bindEmptyTitle')}
+                </Text>
+                <Text
+                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                >
+                  {t('websites.certs.bindEmptyBody')}
+                </Text>
+              </View>
+            </Card>
+          ) : (
+            candidateSites.map((site) => {
+              const selected = selectedSiteId === site.id;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  key={site.id}
+                  onPress={() => setSelectedSiteId(site.id)}
+                  style={({ pressed }) => ({ opacity: pressed ? theme.opacity : 1 })}
+                  testID={`cert-bind-site-option-${site.id}`}
+                >
+                  <Card
+                    style={{
+                      borderColor: selected
+                        ? theme.color['brand.primary']
+                        : theme.color['border.hairline'],
+                    }}
+                  >
+                    <View style={{ gap: theme.spacing['1'] }}>
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'bodyMedium'),
+                          color: theme.color['text.primary'],
+                        }}
+                      >
+                        {site.primaryDomain}
+                      </Text>
+                      <Text
+                        style={{
+                          ...textStyle(theme, 'caption'),
+                          color: theme.color['text.muted'],
+                        }}
+                      >
+                        {site.status} · {site.sitePath}
+                      </Text>
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            })
+          )}
+          <Banner message={t('websites.certs.bindBody')} tone="info" />
+          {bindError != null ? (
+            <Banner message={bindError} testID="cert-bind-error" tone="danger" />
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
+            <Button
+              disabled={writes.pending}
+              label={t('websites.create.cancel')}
+              onPress={() => setBindOpen(false)}
+              style={{ flex: 1 }}
+              testID="cert-bind-cancel"
+              variant="secondary"
+            />
+            <Button
+              disabled={selectedSiteId == null}
+              label={t('websites.certs.bindConfirm')}
+              loading={writes.pending}
+              onPress={() => {
+                void bindToSite();
+              }}
+              style={{ flex: 1 }}
+              testID="cert-bind-confirm"
+            />
+          </View>
+        </View>
+      </BottomSheet>
+
+      {toast != null ? (
+        <Toast message={toast.message} tone={toast.tone} visible testID="cert-detail-toast" />
+      ) : null}
     </View>
   );
 }

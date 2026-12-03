@@ -34,6 +34,7 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  bindWebsiteCertificate: jest.fn(),
   fetchCertificate: jest.fn(),
   fetchHttpsConfig: jest.fn(),
   fetchWebsites: jest.fn(),
@@ -46,6 +47,7 @@ const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchCertificate = websiteApi.fetchCertificate as jest.Mock;
 const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
+const mockBind = websiteApi.bindWebsiteCertificate as jest.Mock;
 const mockRenew = websiteApi.renewCertificate as jest.Mock;
 const t = i18n.t.bind(i18n);
 
@@ -125,6 +127,7 @@ beforeEach(() => {
     httpsPort: '443',
   });
   mockRenew.mockResolvedValue(undefined);
+  mockBind.mockResolvedValue(undefined);
 });
 
 describe('CertificateDetailScreen', () => {
@@ -145,6 +148,61 @@ describe('CertificateDetailScreen', () => {
     expect(await screen.findByText('site.example.com')).toBeOnTheScreen();
     expect(screen.getByText(t('websites.certs.boundTo'))).toBeOnTheScreen();
     await waitFor(() => expect(mockFetchHttps).toHaveBeenCalledWith(expect.anything(), 1));
+  });
+
+  it('binds the certificate to another covered site', async () => {
+    mockFetchWebsites.mockResolvedValue([
+      {
+        alias: '',
+        appName: '',
+        id: 1,
+        primaryDomain: 'site.example.com',
+        remark: '',
+        runtimeName: '',
+        runtimeType: '',
+        sitePath: '/opt/1panel/www/sites/site.example.com',
+        sslDaysLeft: 10,
+        sslExpireDate: '2026-12-11T00:00:00.000Z',
+        status: 'Running',
+        type: 'static',
+      },
+      {
+        alias: '',
+        appName: '',
+        id: 2,
+        primaryDomain: 'www.example.com',
+        remark: '',
+        runtimeName: '',
+        runtimeType: '',
+        sitePath: '/opt/1panel/www/sites/www.example.com',
+        sslDaysLeft: null,
+        sslExpireDate: '',
+        status: 'Running',
+        type: 'static',
+      },
+    ]);
+    let secondBound = false;
+    mockFetchHttps.mockImplementation(async (_session, id: number) => ({
+      certificate: null,
+      certificateId: id === 1 || (id === 2 && secondBound) ? 2 : 0,
+      enable: id === 1 || (id === 2 && secondBound),
+      httpConfig: 'HTTPToHTTPS',
+      httpsPort: '443',
+    }));
+    mockBind.mockImplementation(async (_session, id: number) => {
+      if (id === 2) {
+        secondBound = true;
+      }
+    });
+    renderScreen();
+    await screen.findByText('blog.example.com');
+
+    fireEvent.press(screen.getByTestId('cert-bind-site'));
+    fireEvent.press(await screen.findByTestId('cert-bind-site-option-2'));
+    fireEvent.press(screen.getByTestId('cert-bind-confirm'));
+
+    await waitFor(() => expect(mockBind).toHaveBeenCalledWith(expect.anything(), 2, 2));
+    expect(await screen.findByText(t('websites.certs.bindSuccess'))).toBeOnTheScreen();
   });
 
   it('submits a renewal once and shows "accepted", not success', async () => {
