@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -506,15 +506,18 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       current.length <= 1 ? current : current.filter((_, itemIndex) => itemIndex !== index),
     );
   };
-  const summarizeUrls = (items: UrlItemInput[]): string => {
-    const filled = items.filter(
-      (item) => item.url.trim().length > 0 || item.header.trim().length > 0,
-    );
-    const first = filled[0]?.url.trim() ?? '';
-    return filled.length > 1
-      ? t('cron.form.urlSummary', { count: filled.length, url: first })
-      : first;
-  };
+  const summarizeUrls = useCallback(
+    (items: UrlItemInput[]): string => {
+      const filled = items.filter(
+        (item) => item.url.trim().length > 0 || item.header.trim().length > 0,
+      );
+      const first = filled[0]?.url.trim() ?? '';
+      return filled.length > 1
+        ? t('cron.form.urlSummary', { count: filled.length, url: first })
+        : first;
+    },
+    [t],
+  );
 
   const diffRows = useMemo<DiffRow[]>(() => {
     const scheduleRow = (before: string): DiffRow => ({
@@ -639,6 +642,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     scriptLines,
     shellTarget,
     snapshot,
+    summarizeUrls,
     t,
     targetsQuery.data,
     timeout,
