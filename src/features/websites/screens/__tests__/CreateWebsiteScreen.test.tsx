@@ -38,7 +38,10 @@ jest.mock('@/features/servers/api/session', () => ({
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
+  bindWebsiteCertificate: jest.fn(),
   createWebsite: jest.fn(),
+  fetchCertificates: jest.fn(),
+  fetchHttpsConfig: jest.fn(),
   fetchWebsites: jest.fn(),
   findWebsiteIdByDomain: jest.fn(),
 }));
@@ -49,6 +52,9 @@ const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
 const mockCreateWebsite = websiteApi.createWebsite as jest.Mock;
 const mockFindId = websiteApi.findWebsiteIdByDomain as jest.Mock;
+const mockFetchCertificates = websiteApi.fetchCertificates as jest.Mock;
+const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
+const mockBindCertificate = websiteApi.bindWebsiteCertificate as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function record(): ServerRecord {
@@ -80,6 +86,24 @@ function existingSite(): WebsiteSummary {
   };
 }
 
+function certificate() {
+  return {
+    autoRenew: true,
+    daysLeft: 90,
+    description: '',
+    domains: ['new.local'],
+    expireDate: '2027-03-01T00:00:00.000Z',
+    id: 2,
+    message: '',
+    organization: 'LE',
+    primaryDomain: 'new.local',
+    provider: "Let's Encrypt",
+    startDate: '2026-12-01T00:00:00.000Z',
+    status: 'ready',
+    type: 'dv',
+  };
+}
+
 function renderScreen() {
   useThemeStore.setState({ mode: 'light' });
   const queryClient = new QueryClient({
@@ -90,6 +114,7 @@ function renderScreen() {
   queryClient.setQueryData(serverConnectionKeys.record('srv-1'), record());
   queryClient.setQueryData(serverConnectionKeys.session('srv-1'), {} as PanelSession);
   queryClient.setQueryData(websiteApi.websiteKeys.list('srv-1'), [existingSite()]);
+  queryClient.setQueryData(websiteApi.websiteKeys.certificates('srv-1'), [certificate()]);
 
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
@@ -110,6 +135,15 @@ beforeEach(() => {
   mockFetchWebsites.mockResolvedValue([existingSite()]);
   mockCreateWebsite.mockResolvedValue(undefined);
   mockFindId.mockResolvedValue(9);
+  mockFetchCertificates.mockResolvedValue([certificate()]);
+  mockFetchHttps.mockResolvedValue({
+    certificate: null,
+    certificateId: 2,
+    enable: true,
+    httpConfig: 'HTTPToHTTPS',
+    httpsPort: '443',
+  });
+  mockBindCertificate.mockResolvedValue(undefined);
 });
 
 describe('CreateWebsiteScreen', () => {
@@ -166,6 +200,51 @@ describe('CreateWebsiteScreen', () => {
         pathname: '/(tabs)/website/[siteId]',
       }),
     );
+  });
+
+  it('binds a selected certificate after creating the site', async () => {
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'new.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-certificate-trigger'));
+    fireEvent.press(
+      await screen.findByTestId('website-create-certificate-option-2'),
+    );
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    await waitFor(() =>
+      expect(mockBindCertificate).toHaveBeenCalledWith(expect.anything(), 9, 2),
+    );
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith({
+        params: { serverId: 'srv-1', siteId: '9' },
+        pathname: '/(tabs)/website/[siteId]',
+      }),
+    );
+  });
+
+  it('keeps the created site visible when certificate binding fails', async () => {
+    mockBindCertificate.mockRejectedValue(new Error('bind failed'));
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'new.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-certificate-trigger'));
+    fireEvent.press(
+      await screen.findByTestId('website-create-certificate-option-2'),
+    );
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    expect(await screen.findByTestId('website-create-partial')).toBeOnTheScreen();
+    expect(screen.getByTestId('website-create-go-to-site')).toBeOnTheScreen();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('maps a duplicate-alias panel error to distinct copy', async () => {

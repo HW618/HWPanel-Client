@@ -33,6 +33,8 @@ import {
 } from '../formValidation';
 import { useWebsites } from '../hooks/useWebsites';
 import { useWebsiteWrites } from '../hooks/useWebsiteWrites';
+import { useCertificates } from '../hooks/useCertificates';
+import { formatSslDate } from '../labels';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -98,13 +100,17 @@ export function CreateWebsiteScreen() {
   );
 
   const { list, listQuery } = useWebsites(serverId, focused);
-  const { create, pending } = useWebsiteWrites(serverId);
+  const { certificates } = useCertificates(serverId, focused);
+  const { bindCertificate, create, pending } = useWebsiteWrites(serverId);
 
   const [domain, setDomain] = useState('');
   const [remark, setRemark] = useState('');
   const [protocol, setProtocol] = useState<'http' | 'https'>('http');
   const [host, setHost] = useState('');
   const [port, setPort] = useState('');
+  const [certificateId, setCertificateId] = useState('');
+  const [certError, setCertError] = useState<string | null>(null);
+  const [createdSiteId, setCreatedSiteId] = useState<number | null>(null);
   const [issues, setIssues] = useState<WebsiteFormIssue[]>([]);
   const [preview, setPreview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -121,15 +127,50 @@ export function CreateWebsiteScreen() {
   );
   const upstream = buildUpstream(protocol, host.trim(), Number(port) || 0);
 
+  const certificateOptions = useMemo(() => {
+    const covered = certificates.filter((certificate) =>
+      certificate.domains.some(
+        (item) => normalizeDomain(item) === input.primaryDomain,
+      ),
+    );
+    return [
+      { label: t('websites.create.certificateNone'), value: '' },
+      ...covered.map((certificate) => ({
+        description: `${certificate.provider} · ${formatSslDate(certificate.expireDate)}`,
+        label: certificate.primaryDomain,
+        value: String(certificate.id),
+      })),
+    ];
+  }, [certificates, input.primaryDomain, t]);
+  const selectedCertificate =
+    certificates.find((certificate) => String(certificate.id) === certificateId) ?? null;
+
   const errorOf = (field: WebsiteFormField) => issueCopy(issueOf(issues, field), tr);
 
   const openPreview = () => {
+    setSubmitError(null);
+    setCertError(null);
     const found = validateCreateWebsite(input, knownDomains(list));
     setIssues(found);
-    setSubmitError(null);
-    if (found.length === 0) {
-      setPreview(true);
+    if (found.length > 0) {
+      return;
     }
+    if (
+      selectedCertificate != null &&
+      !selectedCertificate.domains.some(
+        (item) => normalizeDomain(item) === input.primaryDomain,
+      )
+    ) {
+      setCertError(
+        t('websites.create.errors.certificateMismatch', {
+          cert: selectedCertificate.primaryDomain,
+          domain: input.primaryDomain,
+          domains: selectedCertificate.domains.join(', '),
+        }),
+      );
+      return;
+    }
+    setPreview(true);
   };
 
   const submit = async () => {
@@ -138,6 +179,21 @@ export function CreateWebsiteScreen() {
     if (result.ok) {
       setPreview(false);
       if (result.id != null) {
+        if (selectedCertificate != null) {
+          const bound = await bindCertificate(result.id, selectedCertificate.id);
+          if (!bound.ok) {
+            setCreatedSiteId(result.id);
+            setSubmitError(
+              t('websites.create.certBindFailed', {
+                message:
+                  bound.error instanceof PanelRequestError
+                    ? bound.error.panelError.message
+                    : t('websites.create.errors.unknown'),
+              }),
+            );
+            return;
+          }
+        }
         router.replace({
           params: { serverId, siteId: String(result.id) },
           pathname: '/(tabs)/website/[siteId]',
@@ -208,7 +264,33 @@ export function CreateWebsiteScreen() {
           </Text>
         </View>
 
-        {listQuery.isLoading && list.length === 0 ? (
+        {createdSiteId != null ? (
+          <Card testID="website-create-partial">
+            <View style={{ gap: theme.spacing['3'] }}>
+              <Text
+                style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
+              >
+                {t('websites.create.partialTitle')}
+              </Text>
+              <Banner
+                message={submitError ?? t('websites.create.errors.unknown')}
+                testID="website-create-bind-error"
+                tone="danger"
+              />
+              <Button
+                fullWidth
+                label={t('websites.create.goToSite')}
+                onPress={() => {
+                  router.replace({
+                    params: { serverId, siteId: String(createdSiteId) },
+                    pathname: '/(tabs)/website/[siteId]',
+                  });
+                }}
+                testID="website-create-go-to-site"
+              />
+            </View>
+          </Card>
+        ) : listQuery.isLoading && list.length === 0 ? (
           <Skeleton height={320} radius={theme.radius.lg} />
         ) : (
           <Card>
@@ -277,11 +359,22 @@ export function CreateWebsiteScreen() {
                 testID="website-create-port"
                 value={port}
               />
-              <Banner
-                message={t('websites.create.certificateHint')}
-                testID="website-create-cert-hint"
-                title={t('websites.create.certificate')}
-                tone="info"
+              <SelectField
+                error={certError ?? undefined}
+                hint={
+                  certificateOptions.length <= 1
+                    ? t('websites.create.noCertificate')
+                    : t('websites.create.certificateHint')
+                }
+                label={t('websites.create.certificate')}
+                onChange={(value) => {
+                  setCertificateId(value);
+                  setCertError(null);
+                }}
+                options={certificateOptions}
+                placeholder={t('websites.create.certificateNone')}
+                testID="website-create-certificate"
+                value={certificateId}
               />
               {submitError ? (
                 <Banner
@@ -294,14 +387,16 @@ export function CreateWebsiteScreen() {
           </Card>
         )}
 
-        <Button
-          disabled={listQuery.isLoading}
-          fullWidth
-          label={t('websites.create.primaryAction')}
-          loading={pending}
-          onPress={openPreview}
-          testID="website-create-preview"
-        />
+        {createdSiteId == null ? (
+          <Button
+            disabled={listQuery.isLoading}
+            fullWidth
+            label={t('websites.create.primaryAction')}
+            loading={pending}
+            onPress={openPreview}
+            testID="website-create-preview"
+          />
+        ) : null}
       </ScrollView>
 
       <BottomSheet
@@ -335,7 +430,7 @@ export function CreateWebsiteScreen() {
                   [t('websites.create.rows.domain'), input.primaryDomain],
                   [t('websites.create.rows.upstream'), upstream],
                   [t('websites.create.rows.type'), tr('websites.create.typeProxy')],
-                  [t('websites.create.rows.certificate'), t('websites.create.certificateNone')],
+                  [t('websites.create.rows.certificate'), selectedCertificate?.primaryDomain ?? t('websites.create.certificateNone')],
                 ].map(([label, value]) => (
                   <View
                     key={label}
