@@ -61,7 +61,9 @@ POST /websites
 要点：
 
 - `alias` 必须与主域名一致（本期表单只有一个主域名）。
-- `domains[0].port` 固定 80，`ssl: false`；证书绑定不在 R2 范围。
+- `domains[0].port` 固定 80，`ssl: false`；R2 创建请求体不绑定证书。R3 起客户端可在
+  创建成功后立即复用 `POST /websites/:id/https` 绑定所选证书（绑定响应见 R3/https.md）；
+  绑定失败时站点仍存在，客户端显示部分成功并引导前往站点详情。
 - 成功响应**不返回站点 id**。必须用 `POST /websites/search` 按 `primaryDomain` 回读：
 
 ```
