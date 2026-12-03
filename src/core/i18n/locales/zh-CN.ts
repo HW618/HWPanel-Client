@@ -1268,6 +1268,7 @@ const zhCN = {
       error: '网站加载失败',
       errorBody: '请检查面板连接后重试。',
       runtime: '{{type}} · {{runtime}}',
+      sslExpire: '证书到期 {{date}}',
       unknownRuntime: '无运行环境',
     },
     types: {

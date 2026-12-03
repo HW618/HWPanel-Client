@@ -106,7 +106,7 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
   mockFetchWebsites.mockResolvedValue([
-    site({ alias: '博客', sslDaysLeft: 12 }),
+    site({ alias: '博客', sslDaysLeft: 12, sslExpireDate: '2026-12-12T00:00:00.000Z' }),
     site({
       id: 5,
       primaryDomain: 'shop.example.com',
@@ -155,6 +155,7 @@ describe('WebsitesScreen', () => {
     expect(screen.getAllByText(t('status.website.running')).length).toBeGreaterThan(0);
     expect(screen.getAllByText(t('status.website.stopped')).length).toBeGreaterThan(0);
     expect(screen.getByText(t('status.ssl.days', { days: 12 }))).toBeOnTheScreen();
+    expect(screen.getByTestId('website-ssl-expire-4')).toHaveTextContent(/2026-12-12/);
     expect(screen.getByText(t('status.ssl.days', { days: 200 }))).toBeOnTheScreen();
     expect(screen.getByText(t('status.ssl.none'))).toBeOnTheScreen();
     expect(
