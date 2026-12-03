@@ -196,7 +196,12 @@ describe('cron content forms', () => {
   it('creates a URL task with the verified body', () => {
     expect(
       buildUrlCreateBody(
-        { name: ' health ', retryTimes: '1', timeout: '30', url: ' http://127.0.0.1/health ' },
+        {
+          items: [{ header: '', url: ' http://127.0.0.1/health ' }],
+          name: ' health ',
+          retryTimes: '1',
+          timeout: '30',
+        },
         '*/15 * * * *',
       ),
     ).toEqual({
@@ -217,8 +222,18 @@ describe('cron content forms', () => {
   });
 
   it('validates URL, timeout and retry inputs', () => {
-    const valid = { name: 'health', retryTimes: '0', timeout: '30', url: 'http://127.0.0.1' };
-    expect(buildUrlCreateBody({ ...valid, url: 'ftp://x' }, '0 3 * * *')).toEqual({
+    const valid = {
+      items: [{ header: '', url: 'http://127.0.0.1' }],
+      name: 'health',
+      retryTimes: '0',
+      timeout: '30',
+    };
+    expect(
+      buildUrlCreateBody(
+        { ...valid, items: [{ header: '', url: 'ftp://x' }] },
+        '0 3 * * *',
+      ),
+    ).toEqual({
       error: 'invalidUrl',
       ok: false,
     });
@@ -234,10 +249,10 @@ describe('cron content forms', () => {
 
   it('updates URL content while preserving headers and unknown fields', () => {
     const result = buildUrlContentUpdate(urlDetail(), {
+      items: [{ header: 'probe', url: 'http://127.0.0.1/ready' }],
       name: 'health',
       retryTimes: '2',
       timeout: '45',
-      url: 'http://127.0.0.1/ready',
     });
     expect(result).toEqual({
       ok: true,
@@ -251,24 +266,65 @@ describe('cron content forms', () => {
     });
   });
 
-  it('refuses URL edits when the panel has several targets', () => {
+  it('supports several URL targets with per-target User-Agent', () => {
     const multiple = urlDetail();
     multiple.raw.urlItems = [
       { header: '', url: 'http://a' },
-      { header: '', url: 'http://b' },
+      { header: 'b-agent', url: 'http://b' },
     ];
     multiple.urlItems = [
       { header: '', url: 'http://a' },
-      { header: '', url: 'http://b' },
+      { header: 'b-agent', url: 'http://b' },
     ];
     expect(
       buildUrlContentUpdate(multiple, {
+        items: [
+          { header: 'a-agent', url: 'http://a' },
+          { header: '', url: 'http://b' },
+        ],
         name: 'a',
         retryTimes: '0',
         timeout: '30',
-        url: 'http://a',
       }),
-    ).toEqual({ error: 'multipleTargets', ok: false });
+    ).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        url: 'http://a,http://b',
+        urlItems: [
+          { header: 'a-agent', url: 'http://a' },
+          { header: '', url: 'http://b' },
+        ],
+      }),
+    });
+  });
+
+  it('ignores a blank URL row but rejects a header without a URL', () => {
+    const base = {
+      name: 'a',
+      retryTimes: '0',
+      timeout: '30',
+    };
+    expect(
+      buildUrlCreateBody(
+        {
+          ...base,
+          items: [
+            { header: '', url: 'http://a' },
+            { header: '', url: '   ' },
+          ],
+        },
+        '0 3 * * *',
+      ),
+    ).toEqual({ ok: true, value: expect.objectContaining({ url: 'http://a' }) });
+    expect(
+      buildUrlCreateBody(
+        {
+          ...base,
+          items: [{ header: 'agent', url: '' }],
+        },
+        '0 3 * * *',
+      ),
+    ).toEqual({ error: 'invalidUrl', ok: false });
   });
 
   it('creates and updates website backups without touching storage', () => {

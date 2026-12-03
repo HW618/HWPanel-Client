@@ -12,6 +12,8 @@
   记录字段 `records`/`targetPath`/`file` 与时间窗强制；备份目标只读列表
 - 2026-12-02 / R5 / 补充 Shell 与日志清理创建/内容编辑；宿主用户、容器与容器用户
   只读列表端点实机验证；容器 Shell 以 `containerName` + `command` + `user` 执行
+- 2026-12-03 / R5 / URL 访问支持多条 `urlItems` 与逐条 `header`（User-Agent）；
+  顶层 `url` 为面板逗号拼接值
 
 ## 1. 端点
 
@@ -88,7 +90,8 @@ export interface CronTaskDetail {
 - `POST /cronjobs/next`：`{spec}` → `string[]`（最多 5 个时间）
 - `POST /cronjobs/load/info`：`{id}` → 完整 `dto.CronjobOperate`
 - `POST /cronjobs/update`：`load/info` 的完整对象（`name`/`spec`/`type` 必填，`timeout` ≥ 1）
-- `POST /cronjobs`：完整对象；URL 访问需 `url` + `urlItems`，网站备份需
+- `POST /cronjobs`：完整对象；URL 访问需 `url` + `urlItems`，`urlItems` 可多项、
+  每项 `{url, header}`，顶层 `url` 为各项 URL 的逗号拼接；网站备份需
   `website` + `downloadAccountID` + `sourceAccountIDs`（字符串）+ `retainCopies`；
   Shell 需 `executor`（宿主机）或 `containerName` + `command`（容器）+ `script`；
   日志清理需 `scopes:['website']`
@@ -121,6 +124,8 @@ export interface CronTaskDetail {
 | 日志清理（`cleanLog`） | `spec` | `name`、`scopes`（固定 `['website']`） |
 
 - URL 访问面板没有 method 字段，**只发 GET**；客户端不展示 GET/POST/HEAD。
+- URL 访问支持一个或多个 `urlItems`，每项可带 `header`（User-Agent）；顶层 `url`
+  必须按面板格式提交为各项 URL 的逗号拼接，否则保存后的回读校验会失败。
 - 网站备份内容编辑只能选择已存在的备份目标，不新建存储、不改远程凭据。
 - 数据库备份不开放新建和内容编辑，只有已有任务可改周期。
 - Shell 只编辑面板 `scriptMode: 'input'` 的行内脚本；`library` / `select` 模式内容只读。

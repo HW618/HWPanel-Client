@@ -183,11 +183,31 @@ POST /cronjobs
 
 测试任务（id 9/10/11/12）已通过 `POST /cronjobs/del` 清理。
 
+### 4.5 多个 URL 与 User-Agent（2026-12-03 复核）
+
+```
+POST /cronjobs
+{"name":"hwpanel-probe-multiurl","type":"curl","spec":"0 3 * * *",
+ "url":"http://127.0.0.1/health","urlItems":[
+   {"url":"http://127.0.0.1/health","header":"probe-a"},
+   {"url":"http://127.0.0.1/ready","header":"probe-b"}],
+ "timeout":30,"retryTimes":2,"executor":"local","alertCount":0,
+ "ignoreErr":false,"retainCopies":1}
+```
+
+→ success；`load/info` 保留两项 `urlItems` 及各自 `header`，并把顶层 `url`
+拼成 `http://127.0.0.1/health,http://127.0.0.1/ready`。
+
+用整单 `POST /cronjobs/update` 把 `header` 改为 `changed-a`/空、`url` 提交为
+逗号拼接值后，读回 `urlItems` 与 `url` 一致；顶层 `url` 不能只提交第一项，
+否则回读校验会把「保存后 `url` 与面板拼接值不一致」判为失败。
+测试任务（id 13）已通过 `POST /cronjobs/del` 清理。
+
 ## 5. 结论
 
 1. 新建与内容编辑都走 `/cronjobs` / `/cronjobs/update` 整单接口；响应无 id，创建后必须回读定位。
-2. URL 内容编辑只允许改 `url`/`urlItems`（保留 `header`）；网站备份只允许改
-   `website`/`downloadAccountID`/`sourceAccountIDs`/`retainCopies`。
+2. URL 内容编辑允许改 `url`/`urlItems` 与 `timeout`/`retryTimes`；`urlItems` 可多项，
+   每项可带 `header`（User-Agent）；顶层 `url` 必须按面板格式提交为逗号拼接值。
 3. 面板无 URL 方法字段；客户端不展示 GET/POST/HEAD。
 4. 数据库备份不开放新建（原型决定）；已有数据库任务只在调度页改周期。
 5. Shell 内容编辑允许改 `name`/`executor`/`script`/`scriptMode`/`command`/`containerName`/

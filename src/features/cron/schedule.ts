@@ -196,21 +196,30 @@ export function validateUrl(value: string): boolean {
   return /^https?:\/\/\S+$/i.test(value.trim());
 }
 
-export interface UrlContentInput {
-  name: string;
+export interface UrlItemInput {
+  header: string;
   url: string;
+}
+
+export interface UrlContentInput {
+  items: UrlItemInput[];
+  name: string;
   timeout: string;
   retryTimes: string;
 }
 
 function urlPatch(
-  detail: CronTaskDetail,
+  _detail: CronTaskDetail,
   input: UrlContentInput,
 ): BuildResult<Record<string, unknown>> {
   if (input.name.trim().length === 0) {
     return { ok: false, error: 'emptyName' };
   }
-  if (!validateUrl(input.url)) {
+  // A blank row added by the user is ignored; any non-blank row must be a URL.
+  const items = input.items
+    .map((item) => ({ header: item.header.trim(), url: item.url.trim() }))
+    .filter((item) => item.url.length > 0 || item.header.length > 0);
+  if (items.length === 0 || items.some((item) => !validateUrl(item.url))) {
     return { ok: false, error: 'invalidUrl' };
   }
   const timeout = intIn(input.timeout, 1, 86_400);
@@ -221,19 +230,14 @@ function urlPatch(
   if (retryTimes == null) {
     return { ok: false, error: 'invalidRetry' };
   }
-  if (detail.urlItems.length > 1) {
-    return { ok: false, error: 'multipleTargets' };
-  }
-  const first = detail.urlItems[0] ?? { header: '', url: '' };
-  const url = input.url.trim();
   return {
     ok: true,
     value: {
       name: input.name.trim(),
       retryTimes,
       timeout,
-      url,
-      urlItems: [{ ...first, url }],
+      url: items.map((item) => item.url).join(','),
+      urlItems: items,
     },
   };
 }

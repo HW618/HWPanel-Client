@@ -56,6 +56,7 @@ import {
   defaultScheduleDraft,
   parseSchedule,
   type ScheduleDraft,
+  type UrlItemInput,
 } from '../schedule';
 
 function paramOf(value: string | string[] | undefined): string {
@@ -122,9 +123,9 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
 
   const [kind, setKind] = useState<FormKind>('curl');
   const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
+  const [urlItems, setUrlItems] = useState<UrlItemInput[]>([{ header: '', url: '' }]);
   const [timeout, setTimeoutText] = useState('30');
-  const [retryTimes, setRetryTimes] = useState('0');
+  const [retryTimes, setRetryTimes] = useState('3');
   const [website, setWebsite] = useState('');
   const [accountId, setAccountId] = useState('');
   const [retainCopies, setRetainCopies] = useState('2');
@@ -192,7 +193,11 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     setSnapshot(detail);
     setKind(kindOf(detail.type) ?? 'curl');
     setName(detail.name);
-    setUrl(detail.url);
+    setUrlItems(
+      detail.urlItems.length > 0
+        ? detail.urlItems.map((item) => ({ header: item.header, url: item.url }))
+        : [{ header: '', url: detail.url }],
+    );
     setTimeoutText(String(detail.timeout));
     setRetryTimes(String(detail.retryTimes));
     setWebsite(detail.website);
@@ -296,7 +301,10 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     }
     switch (kind) {
       case 'curl': {
-        const result = buildUrlCreateBody({ name, retryTimes, timeout, url }, built.value);
+        const result = buildUrlCreateBody(
+          { items: urlItems, name, retryTimes, timeout },
+          built.value,
+        );
         if (!result.ok) {
           setProblem(result.error);
           return null;
@@ -426,7 +434,12 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       let body: ReturnType<typeof buildShellContentUpdate>;
       switch (kind) {
         case 'curl':
-          body = buildUrlContentUpdate(fresh, { name, retryTimes, timeout, url });
+          body = buildUrlContentUpdate(fresh, {
+            items: urlItems,
+            name,
+            retryTimes,
+            timeout,
+          });
           break;
         case 'website':
           body = buildWebsiteContentUpdate(fresh, { accountId, name, retainCopies, website });
@@ -480,6 +493,29 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     : executor;
   const scriptLines = lineCount(script);
 
+  const updateUrlItem = (index: number, patch: Partial<UrlItemInput>) => {
+    setUrlItems((current) =>
+      current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)),
+    );
+  };
+  const addUrlItem = () => {
+    setUrlItems((current) => [...current, { header: '', url: '' }]);
+  };
+  const removeUrlItem = (index: number) => {
+    setUrlItems((current) =>
+      current.length <= 1 ? current : current.filter((_, itemIndex) => itemIndex !== index),
+    );
+  };
+  const summarizeUrls = (items: UrlItemInput[]): string => {
+    const filled = items.filter(
+      (item) => item.url.trim().length > 0 || item.header.trim().length > 0,
+    );
+    const first = filled[0]?.url.trim() ?? '';
+    return filled.length > 1
+      ? t('cron.form.urlSummary', { count: filled.length, url: first })
+      : first;
+  };
+
   const diffRows = useMemo<DiffRow[]>(() => {
     const scheduleRow = (before: string): DiffRow => ({
       after: built.ok ? humanizeCron(built.value, tr) : '',
@@ -489,7 +525,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     if (mode === 'create') {
       const target =
         kind === 'curl'
-          ? url.trim()
+          ? summarizeUrls(urlItems)
           : kind === 'website'
             ? `${website} · ${targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId}`
             : kind === 'shell'
@@ -517,10 +553,18 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       return [];
     }
     if (kind === 'curl') {
+      const previousItems =
+        snapshot.urlItems.length > 0
+          ? snapshot.urlItems
+          : [{ header: '', url: snapshot.url }];
       return [
         { after: name, before: snapshot.name, label: t('cron.form.name') },
         scheduleRow(humanizeCron(snapshot.spec, tr)),
-        { after: url, before: snapshot.url, label: t('cron.form.url') },
+        {
+          after: summarizeUrls(urlItems),
+          before: summarizeUrls(previousItems),
+          label: t('cron.form.url'),
+        },
         { after: timeout, before: String(snapshot.timeout), label: t('cron.form.timeout') },
         {
           after: retryTimes,
@@ -599,7 +643,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     targetsQuery.data,
     timeout,
     tr,
-    url,
+    urlItems,
     user,
     website,
   ]);
@@ -725,14 +769,50 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
 
                 {kind === 'curl' ? (
                   <>
-                    <TextField
-                      editable={!pending}
-                      keyboardType="url"
-                      label={t('cron.form.url')}
-                      onChangeText={setUrl}
-                      placeholder={t('cron.form.urlPlaceholder')}
-                      testID="task-form-url"
-                      value={url}
+                    {urlItems.map((item, index) => (
+                      <View key={`url-item-${index}`} style={{ gap: theme.spacing['2'] }}>
+                        <TextField
+                          editable={!pending}
+                          keyboardType="url"
+                          label={
+                            index === 0
+                              ? t('cron.form.url')
+                              : t('cron.form.urlIndex', { index: index + 1 })
+                          }
+                          onChangeText={(value) => updateUrlItem(index, { url: value })}
+                          placeholder={t('cron.form.urlPlaceholder')}
+                          testID={index === 0 ? 'task-form-url' : `task-form-url-${index}`}
+                          value={item.url}
+                        />
+                        <TextField
+                          editable={!pending}
+                          label={t('cron.form.urlHeader')}
+                          onChangeText={(value) => updateUrlItem(index, { header: value })}
+                          placeholder={t('cron.form.urlHeaderPlaceholder')}
+                          testID={
+                            index === 0
+                              ? 'task-form-url-header'
+                              : `task-form-url-header-${index}`
+                          }
+                          value={item.header}
+                        />
+                        {urlItems.length > 1 ? (
+                          <Button
+                            disabled={pending}
+                            label={t('cron.form.removeUrl')}
+                            onPress={() => removeUrlItem(index)}
+                            testID={`task-form-url-remove-${index}`}
+                            variant="ghost"
+                          />
+                        ) : null}
+                      </View>
+                    ))}
+                    <Button
+                      disabled={pending}
+                      label={t('cron.form.addUrl')}
+                      onPress={addUrlItem}
+                      testID="task-form-url-add"
+                      variant="secondary"
                     />
                     <Text
                       style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}

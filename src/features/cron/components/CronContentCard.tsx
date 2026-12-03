@@ -69,7 +69,14 @@ export function cronContentRows(
       });
       break;
     case 'curl':
-      rows.push({ label: t('cron.schedule.url'), value: detail.url, mono: true });
+      rows.push({
+        label: t('cron.schedule.url'),
+        value:
+          detail.urlItems.length > 1
+            ? t('cron.schedule.urlCount', { count: detail.urlItems.length })
+            : detail.url,
+        mono: true,
+      });
       rows.push({ label: t('cron.schedule.timeout'), value: String(detail.timeout) });
       rows.push({ label: t('cron.schedule.retry'), value: String(detail.retryTimes) });
       break;

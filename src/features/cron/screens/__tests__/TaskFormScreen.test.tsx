@@ -169,7 +169,7 @@ describe('TaskFormScreen', () => {
         id: 9,
         name: 'health',
         retainCopies: 1,
-        retryTimes: 0,
+        retryTimes: 3,
         spec: '0 3 * * *',
         timeout: 30,
         type: 'curl',
