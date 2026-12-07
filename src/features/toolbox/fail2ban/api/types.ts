@@ -21,4 +21,4 @@ export interface Fail2banLists {
   ignore: string[];
 }
 
-export type Fail2banServiceOperation = 'start' | 'stop' | 'restart';
+export type Fail2banServiceOperation = 'start' | 'stop' | 'restart' | 'enable' | 'disable';

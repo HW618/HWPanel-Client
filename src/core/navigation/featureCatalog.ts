@@ -89,12 +89,6 @@ export const FEATURE_CATALOG: readonly FeatureCatalogSection[] = [
         id: 'apps',
         titleKey: 'tabs.apps',
       },
-    ],
-    titleKey: 'features.base',
-  },
-  {
-    id: 'phase2',
-    items: [
       {
         descriptionKey: 'features.items.toolboxDesc',
         icon: 'toolbox',
@@ -119,6 +113,12 @@ export const FEATURE_CATALOG: readonly FeatureCatalogSection[] = [
         id: 'fail2ban',
         titleKey: 'toolbox.hub.fail2ban',
       },
+    ],
+    titleKey: 'features.base',
+  },
+  {
+    id: 'phase2',
+    items: [
       {
         descriptionKey: 'features.items.aiDesc',
         icon: 'overview',

@@ -6,6 +6,8 @@
 ## 变更
 
 - 2026-12-01 / R4 / 初版：在 v2.5.1 真实面板取证，补全四类日志来源与有界读取
+- 2026-12-07 / R7 / SSH 登录日志补 `dateIso`（面板原始 `date`，ISO），供批量封禁按时间段筛选；
+  同日实测 `POST /hosts/ssh/log` 在 `pageSize=500` 时正常返回
 
 ## 1. 端点
 
@@ -59,7 +61,9 @@ export interface PanelLoginLog {
 
 export interface SshLoginLog {
   id: string; user: string; address: string; area: string;
-  authMode: string; port: string; status: string; date: string;
+  authMode: string; port: string; status: string;
+  date: string;     // dateStr，用于展示
+  dateIso: string;  // 面板原始 date（ISO），用于时间段筛选；缺失时为空
 }
 
 export interface SystemLogItem {

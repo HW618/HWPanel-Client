@@ -28,6 +28,7 @@ import { SwitchServerSheet } from '@/features/servers/components/SwitchServerShe
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
+import { isValidIp } from '../../fail2ban/ip';
 import { useSshService } from '../hooks/useSshService';
 import { useSshStatus } from '../hooks/useSshStatus';
 
@@ -259,67 +260,77 @@ export function SshScreen() {
                 </View>
 
                 {!data.isExist ? (
-                  <Text
-                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                    testID="ssh-missing"
-                  >
-                    {t('toolbox.ssh.missingBody')}
-                  </Text>
-                ) : null}
+                  <>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                      testID="ssh-missing"
+                    >
+                      {t('toolbox.ssh.missingBody')}
+                    </Text>
+                    {data.message.length > 0 ? (
+                      <Text
+                        style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                        testID="ssh-message"
+                      >
+                        {data.message}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    {data.message.length > 0 ? (
+                      <Text
+                        style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                        testID="ssh-message"
+                      >
+                        {data.message}
+                      </Text>
+                    ) : null}
 
-                {data.message.length > 0 ? (
-                  <Text
-                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                    testID="ssh-message"
-                  >
-                    {data.message}
-                  </Text>
-                ) : null}
+                    {row(
+                      t('toolbox.ssh.autoStart'),
+                      data.autoStart ? t('toolbox.ssh.on') : t('toolbox.ssh.off'),
+                      'ssh-auto-start',
+                    )}
+                    {row(t('toolbox.ssh.port'), data.port || t('toolbox.ssh.none'), 'ssh-port')}
+                    {row(
+                      t('toolbox.ssh.listenAddress'),
+                      data.listenAddress || t('toolbox.ssh.notSpecified'),
+                      'ssh-listen-address',
+                    )}
+                    {row(
+                      t('toolbox.ssh.currentUser'),
+                      data.currentUser || t('toolbox.ssh.none'),
+                      'ssh-current-user',
+                    )}
 
-                {row(
-                  t('toolbox.ssh.autoStart'),
-                  data.autoStart ? t('toolbox.ssh.on') : t('toolbox.ssh.off'),
-                  'ssh-auto-start',
+                    {data.isActive ? (
+                      <Button
+                        disabled={servicePending}
+                        fullWidth
+                        label={t('toolbox.ssh.stopService')}
+                        loading={servicePending}
+                        onPress={() => {
+                          void askService('stop');
+                        }}
+                        testID="ssh-service-stop"
+                        variant="secondary"
+                      />
+                    ) : (
+                      <Button
+                        disabled={servicePending}
+                        fullWidth
+                        label={t('toolbox.ssh.startService')}
+                        loading={servicePending}
+                        onPress={() => {
+                          void askService('start');
+                        }}
+                        testID="ssh-service-start"
+                        variant="primary"
+                      />
+                    )}
+                  </>
                 )}
-                {row(t('toolbox.ssh.port'), data.port || t('toolbox.ssh.none'), 'ssh-port')}
-                {row(
-                  t('toolbox.ssh.listenAddress'),
-                  data.listenAddress || t('toolbox.ssh.notSpecified'),
-                  'ssh-listen-address',
-                )}
-                {row(
-                  t('toolbox.ssh.currentUser'),
-                  data.currentUser || t('toolbox.ssh.none'),
-                  'ssh-current-user',
-                )}
-
-                {data.isExist ? (
-                  data.isActive ? (
-                    <Button
-                      disabled={servicePending}
-                      fullWidth
-                      label={t('toolbox.ssh.stopService')}
-                      loading={servicePending}
-                      onPress={() => {
-                        void askService('stop');
-                      }}
-                      testID="ssh-service-stop"
-                      variant="secondary"
-                    />
-                  ) : (
-                    <Button
-                      disabled={servicePending}
-                      fullWidth
-                      label={t('toolbox.ssh.startService')}
-                      loading={servicePending}
-                      onPress={() => {
-                        void askService('start');
-                      }}
-                      testID="ssh-service-start"
-                      variant="primary"
-                    />
-                  )
-                ) : null}
               </View>
             </Card>
 
@@ -341,21 +352,23 @@ export function SshScreen() {
           </>
         ) : null}
 
-        <Card testID="ssh-disabled-ops">
-          <View style={{ gap: theme.spacing['2'] }}>
-            <Text
-              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-            >
-              {t('toolbox.ssh.disabledOps')}
-            </Text>
-            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
-              {t('toolbox.ssh.disabledNote')}
-            </Text>
-            {disabledOperation(t('toolbox.ssh.changePort'), 'ssh-op-port')}
-            {disabledOperation(t('toolbox.ssh.disablePubkey'), 'ssh-op-pubkey')}
-            {disabledOperation(t('toolbox.ssh.editConfig'), 'ssh-op-config')}
-          </View>
-        </Card>
+        {data != null && data.isExist ? (
+          <Card testID="ssh-disabled-ops">
+            <View style={{ gap: theme.spacing['2'] }}>
+              <Text
+                style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
+              >
+                {t('toolbox.ssh.disabledOps')}
+              </Text>
+              <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                {t('toolbox.ssh.disabledNote')}
+              </Text>
+              {disabledOperation(t('toolbox.ssh.changePort'), 'ssh-op-port')}
+              {disabledOperation(t('toolbox.ssh.disablePubkey'), 'ssh-op-pubkey')}
+              {disabledOperation(t('toolbox.ssh.editConfig'), 'ssh-op-config')}
+            </View>
+          </Card>
+        ) : null}
 
         <Card testID="ssh-logins">
           <View style={{ gap: theme.spacing['2'] }}>
@@ -442,6 +455,21 @@ export function SshScreen() {
                     {item.date}
                   </Text>
                 </View>
+                {item.status === 'Failed' && isValidIp(item.address) ? (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Button
+                      label={t('toolbox.ssh.ban')}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/toolbox/fail2ban',
+                          params: { addIp: item.address, serverId },
+                        })
+                      }
+                      testID={`ssh-ban-${item.address}`}
+                      variant="ghost"
+                    />
+                  </View>
+                ) : null}
               </View>
             ))}
 

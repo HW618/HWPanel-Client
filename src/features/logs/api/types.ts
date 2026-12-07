@@ -44,7 +44,10 @@ export interface SshLoginLog {
   authMode: string;
   port: string;
   status: string;
+  /** Display time (`dateStr`), e.g. `2026 Dec 2 00:11:57`. */
   date: string;
+  /** Raw panel `date` (ISO) used for time-window filters; empty when absent. */
+  dateIso: string;
 }
 
 export interface PanelLogPage<T> {

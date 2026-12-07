@@ -146,6 +146,7 @@ describe('Fail2banScreen', () => {
     fireEvent.press(screen.getByTestId('fail2ban-add'));
     fireEvent.changeText(screen.getByTestId('fail2ban-ip-input'), '198.51.100.7');
     fireEvent.press(screen.getByTestId('fail2ban-add-confirm'));
+    fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
 
     await waitFor(() =>
       expect(mockSet).toHaveBeenCalledWith(expect.anything(), 'ignore', [
@@ -153,6 +154,19 @@ describe('Fail2banScreen', () => {
         '198.51.100.7',
       ]),
     );
+  });
+
+  it('does not write when the add confirmation is cancelled', async () => {
+    renderScreen();
+    await screen.findByTestId('fail2ban-row-203.0.113.9');
+
+    fireEvent.press(screen.getByTestId('fail2ban-add'));
+    fireEvent.changeText(screen.getByTestId('fail2ban-ip-input'), '198.51.100.7');
+    fireEvent.press(screen.getByTestId('fail2ban-add-confirm'));
+    fireEvent.press(await screen.findByTestId('danger-confirm-cancel'));
+
+    expect(mockSet).not.toHaveBeenCalled();
+    expect(screen.getByTestId('fail2ban-add-sheet')).toBeOnTheScreen();
   });
 
   it('rejects an invalid address without writing', async () => {
@@ -209,6 +223,26 @@ describe('Fail2banScreen', () => {
 
     fireEvent.press(await screen.findByTestId('fail2ban-service-start'));
     await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'start'));
+  });
+
+  it('restarts an active service without stopping first', async () => {
+    renderScreen();
+    await screen.findByTestId('fail2ban-row-203.0.113.9');
+
+    fireEvent.press(screen.getByTestId('fail2ban-service-restart'));
+
+    await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'restart'));
+  });
+
+  it('toggles autostart through enable and disable', async () => {
+    renderScreen();
+    await screen.findByTestId('fail2ban-row-203.0.113.9');
+
+    fireEvent(screen.getByTestId('fail2ban-auto-start-switch'), 'valueChange', false);
+    await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'disable'));
+
+    fireEvent(screen.getByTestId('fail2ban-auto-start-switch'), 'valueChange', true);
+    await waitFor(() => expect(mockOperate).toHaveBeenCalledWith(expect.anything(), 'enable'));
   });
 
   it('prefills the blacklist sheet with an IP handed off from logs', async () => {

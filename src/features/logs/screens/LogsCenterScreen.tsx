@@ -9,10 +9,12 @@ import { useTranslation } from '@/core/i18n';
 import type { StatusClass } from '@/core/logs/filter';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import { Button, Card, FilterChipRail, Toast, textStyle } from '@/core/ui';import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
+import { Button, Card, FilterChipRail, Toast, textStyle } from '@/core/ui';
+import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
+import { BatchBanSheet } from '@/features/toolbox/fail2ban/components/BatchBanSheet';
 import { useWebsites } from '@/features/websites/hooks/useWebsites';
 
 import type { LogSourceId, SiteLogType } from '../api/types';
@@ -64,6 +66,7 @@ export function LogsCenterScreen() {
   const [keyword, setKeyword] = useState('');
   const [statusClass, setStatusClass] = useState<StatusClass | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'danger' } | null>(null);
 
   useFocusEffect(
@@ -86,6 +89,7 @@ export function LogsCenterScreen() {
     setKeyword('');
     setStatusClass(null);
     setSelectedSiteId(null);
+    setBatchOpen(false);
   }, [serverId]);
 
   useEffect(() => {
@@ -247,11 +251,28 @@ export function LogsCenterScreen() {
         {source === 'ssh-login' && center.sshFailures.length > 0 ? (
           <Card testID="logs-ssh-failures">
             <View style={{ gap: theme.spacing['2'] }}>
-              <Text
-                style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                }}
               >
-                {t('logs.sshFailures.title')}
-              </Text>
+                <Text
+                  style={{
+                    ...textStyle(theme, 'sectionTitle'),
+                    color: theme.color['text.primary'],
+                  }}
+                >
+                  {t('logs.sshFailures.title')}
+                </Text>
+                <Button
+                  label={t('logs.sshFailures.batch')}
+                  onPress={() => setBatchOpen(true)}
+                  testID="logs-batch-ban"
+                  variant="secondary"
+                />
+              </View>
               <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                 {t('logs.sshFailures.body')}
               </Text>
@@ -303,6 +324,12 @@ export function LogsCenterScreen() {
           })}
         </Text>
       </ScrollView>
+
+      <BatchBanSheet
+        onClose={() => setBatchOpen(false)}
+        serverId={serverId}
+        visible={batchOpen}
+      />
 
       <SwitchServerSheet
         currentId={serverId}

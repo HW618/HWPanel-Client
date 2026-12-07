@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
@@ -14,6 +14,7 @@ import type { Fail2banListKind, Fail2banServiceOperation } from '../api/types';
 
 export function useFail2ban(serverId: string, enabled: boolean) {
   const { session } = useServerSession(serverId);
+  const queryClient = useQueryClient();
   const ready = enabled && session != null;
 
   const base = useQuery({
@@ -57,6 +58,17 @@ export function useFail2ban(serverId: string, enabled: boolean) {
     staleTime: 15_000,
   });
 
+  // A stopped or missing service cannot serve lists; never keep showing the
+  // previous read after the service state says they are unavailable.
+  const listsUnavailable = base.data != null && (!base.data.isExist || !base.data.isActive);
+  useEffect(() => {
+    if (!listsUnavailable) {
+      return;
+    }
+    queryClient.removeQueries({ queryKey: fail2banKeys.list(serverId, 'banned') });
+    queryClient.removeQueries({ queryKey: fail2banKeys.list(serverId, 'ignore') });
+  }, [listsUnavailable, queryClient, serverId]);
+
   return { banned, base, ignore };
 }
 
@@ -75,15 +87,20 @@ export function useFail2banWrites(serverId: string) {
   const { session } = useServerSession(serverId);
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [pendingOperation, setPendingOperation] = useState<Fail2banServiceOperation | null>(null);
   const running = useRef(false);
 
   const run = useCallback(
-    async (task: () => Promise<Fail2banWriteResult>): Promise<Fail2banWriteResult> => {
+    async (
+      task: () => Promise<Fail2banWriteResult>,
+      operation: Fail2banServiceOperation | null = null,
+    ): Promise<Fail2banWriteResult> => {
       if (session == null || running.current) {
         return { error: null, ok: false };
       }
       running.current = true;
       setPending(true);
+      setPendingOperation(operation);
       try {
         return await task();
       } catch (error) {
@@ -91,6 +108,7 @@ export function useFail2banWrites(serverId: string) {
       } finally {
         running.current = false;
         setPending(false);
+        setPendingOperation(null);
       }
     },
     [session],
@@ -116,11 +134,20 @@ export function useFail2banWrites(serverId: string) {
         await operateFail2banService(session!, operation);
         const base = await fetchFail2banBase(session!);
         queryClient.setQueryData(fail2banKeys.base(serverId), base);
-        const expectedActive = operation !== 'stop';
-        return { ok: true, stale: base.isActive !== expectedActive };
-      }),
+        // A stopped service cannot answer `search`; drop cached lists so a
+        // restart always starts from a fresh read rather than stale rows.
+        if (operation === 'stop' && !base.isActive) {
+          queryClient.removeQueries({ queryKey: fail2banKeys.list(serverId, 'banned') });
+          queryClient.removeQueries({ queryKey: fail2banKeys.list(serverId, 'ignore') });
+        }
+        const stale =
+          operation === 'enable' || operation === 'disable'
+            ? base.isEnable !== (operation === 'enable')
+            : base.isActive !== (operation !== 'stop');
+        return { ok: true, stale };
+      }, operation),
     [queryClient, run, serverId, session],
   );
 
-  return { operate, pending, replaceList };
+  return { operate, pending, pendingOperation, replaceList };
 }

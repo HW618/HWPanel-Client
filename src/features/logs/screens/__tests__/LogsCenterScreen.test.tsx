@@ -8,6 +8,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { i18n } from '@/core/i18n';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { DangerConfirmProvider } from '@/core/ui';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as logsApi from '../../api/logs';
@@ -54,6 +55,14 @@ jest.mock('@/features/websites/api/websites', () => ({
   ...jest.requireActual('@/features/websites/api/websites'),
   fetchWebsites: jest.fn(),
 }));
+
+jest.mock('@/features/toolbox/fail2ban/components/BatchBanSheet', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    BatchBanSheet: ({ visible }: { visible: boolean }) =>
+      visible ? <Text testID="batch-ban-sheet">sheet</Text> : null,
+  };
+});
 
 const mockListServers = registryApi.listServers as jest.Mock;
 const mockGetServer = registryApi.getServer as jest.Mock;
@@ -118,9 +127,11 @@ function renderScreen() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <LogsCenterScreen />
-        </QueryClientProvider>
+        <DangerConfirmProvider>
+          <QueryClientProvider client={queryClient}>
+            <LogsCenterScreen />
+          </QueryClientProvider>
+        </DangerConfirmProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -221,6 +232,33 @@ describe('LogsCenterScreen', () => {
       pathname: '/toolbox/fail2ban',
       params: { addIp: '203.0.113.42', serverId: 'srv-1' },
     });
+  });
+
+  it('opens the batch ban sheet from the SSH failures card', async () => {
+    mockSsh.mockResolvedValue({
+      items: [
+        {
+          address: '203.0.113.42',
+          area: '',
+          authMode: 'password',
+          date: '2026-12-02 10:00:00',
+          id: '1',
+          port: '22',
+          status: 'Failed',
+          user: 'admin',
+        },
+      ],
+      total: 1,
+    });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('logs-stream')).toBeOnTheScreen());
+
+    fireEvent.press(screen.getByTestId('logs-source-ssh-login'));
+    await screen.findByTestId('logs-ssh-failures');
+
+    expect(screen.queryByTestId('batch-ban-sheet')).toBeNull();
+    fireEvent.press(screen.getByTestId('logs-batch-ban'));
+    expect(await screen.findByTestId('batch-ban-sheet')).toBeOnTheScreen();
   });
 
   it('surfaces a permission failure instead of claiming there are no records', async () => {

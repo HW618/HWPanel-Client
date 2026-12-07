@@ -176,6 +176,13 @@ describe('SshScreen', () => {
       /open \/etc\/ssh\/sshd_config/,
     );
     expect(screen.queryByTestId('ssh-auth')).toBeNull();
+    expect(screen.queryByTestId('ssh-auto-start')).toBeNull();
+    expect(screen.queryByTestId('ssh-port')).toBeNull();
+    expect(screen.queryByTestId('ssh-listen-address')).toBeNull();
+    expect(screen.queryByTestId('ssh-current-user')).toBeNull();
+    expect(screen.queryByTestId('ssh-service-start')).toBeNull();
+    expect(screen.queryByTestId('ssh-service-stop')).toBeNull();
+    expect(screen.queryByTestId('ssh-disabled-ops')).toBeNull();
   });
 
   it('renders recent login rows and links to the log centre', async () => {
@@ -203,6 +210,32 @@ describe('SshScreen', () => {
     expect(mockPush).toHaveBeenCalledWith({
       params: { serverId: 'srv-1', source: 'ssh-login' },
       pathname: '/(tabs)/logs',
+    });
+  });
+
+  it('hands a failed login source IP to the Fail2ban blacklist', async () => {
+    mockLogins.mockResolvedValue({
+      items: [
+        {
+          address: '203.0.113.42',
+          area: 'Public',
+          authMode: 'password',
+          date: '2026 Dec 2 00:11:57',
+          id: '1',
+          port: '54336',
+          status: 'Failed',
+          user: 'root',
+        },
+      ],
+      total: 1,
+    });
+    renderScreen();
+
+    fireEvent.press(await screen.findByTestId('ssh-ban-203.0.113.42'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { addIp: '203.0.113.42', serverId: 'srv-1' },
+      pathname: '/toolbox/fail2ban',
     });
   });
 

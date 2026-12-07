@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/core/theme';
@@ -11,10 +11,21 @@ export interface BottomSheetProps {
   onClose: () => void;
   title?: string;
   children: ReactNode;
+  /** Keeps the action row visible while the body scrolls. */
+  footer?: ReactNode;
+  scrollable?: boolean;
   testID?: string;
 }
 
-export function BottomSheet({ visible, onClose, title, children, testID }: BottomSheetProps) {
+export function BottomSheet({
+  visible,
+  onClose,
+  title,
+  children,
+  footer,
+  scrollable = false,
+  testID,
+}: BottomSheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -59,7 +70,30 @@ export function BottomSheet({ visible, onClose, title, children, testID }: Botto
               {title}
             </Text>
           ) : null}
-          {children}
+          {scrollable ? (
+            <ScrollView
+              contentContainerStyle={{ gap: theme.spacing['3'] }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              style={{ flexShrink: 1 }}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
+          {footer ? (
+            <View
+              style={{
+                borderTopColor: theme.color['border.hairline'],
+                borderTopWidth: theme.borderWidth.hairline,
+                marginTop: theme.spacing['3'],
+                paddingTop: theme.spacing['3'],
+              }}
+            >
+              {footer}
+            </View>
+          ) : null}
         </View>
       </View>
     </Modal>

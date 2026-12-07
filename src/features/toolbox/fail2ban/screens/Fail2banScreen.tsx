@@ -17,6 +17,7 @@ import {
   SegmentedControl,
   Skeleton,
   StatusChip,
+  Switch,
   TextField,
   Toast,
   textStyle,
@@ -31,7 +32,7 @@ import { SwitchServerSheet } from '@/features/servers/components/SwitchServerShe
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
-import type { Fail2banListKind } from '../api/types';
+import type { Fail2banListKind, Fail2banServiceOperation } from '../api/types';
 import { useFail2ban, useFail2banWrites } from '../hooks/useFail2ban';
 import { addIp, isValidIp, removeIp } from '../ip';
 
@@ -54,7 +55,7 @@ export function Fail2banScreen() {
   const { server } = useServerSession(serverId);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
   const { banned, base, ignore } = useFail2ban(serverId, true);
-  const { operate, pending, replaceList } = useFail2banWrites(serverId);
+  const { operate, pending, pendingOperation, replaceList } = useFail2banWrites(serverId);
 
   const [tab, setTab] = useState<Fail2banListKind>('banned');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -123,6 +124,16 @@ export function Fail2banScreen() {
       setDraftError(t('toolbox.fail2ban.ipOtherList'));
       return;
     }
+    const accepted = await confirm({
+      cancelLabel: t('toolbox.fail2ban.cancel'),
+      confirmLabel: t('toolbox.fail2ban.addConfirm'),
+      description: t('toolbox.fail2ban.addConfirmBody', { ip: value, list: listTitle }),
+      title: t('toolbox.fail2ban.addConfirmTitle', { list: listTitle }),
+      tone: 'warning',
+    });
+    if (accepted == null) {
+      return;
+    }
     const result = await replaceList(tab, addIp(ips, value));
     if (showResult(result)) {
       setSheetOpen(false);
@@ -146,7 +157,7 @@ export function Fail2banScreen() {
     showResult(await replaceList(tab, removeIp(ips, ip)));
   };
 
-  const askService = async (operation: 'start' | 'stop') => {
+  const askService = async (operation: Fail2banServiceOperation) => {
     if (operation === 'stop') {
       const result = await confirm({
         cancelLabel: t('toolbox.fail2ban.cancel'),
@@ -165,10 +176,10 @@ export function Fail2banScreen() {
       return;
     }
     if (write.stale) {
-      setToast({ message: t('toolbox.fail2ban.saveStale'), tone: 'warning' });
+      setToast({ message: t('toolbox.fail2ban.serviceStale'), tone: 'warning' });
       return;
     }
-    setToast({ message: t('toolbox.fail2ban.saved'), tone: 'success' });
+    setToast({ message: t('toolbox.fail2ban.serviceUpdated'), tone: 'success' });
   };
 
   const row = (label: string, value: string, testID: string) => (
@@ -326,7 +337,9 @@ export function Fail2banScreen() {
                   <>
                     {row(
                       t('toolbox.fail2ban.version'),
-                      info.version.length > 0 ? info.version : t('toolbox.fail2ban.none'),
+                      info.version.length > 0 && info.version !== '-'
+                        ? info.version
+                        : t('toolbox.fail2ban.none'),
                       'fail2ban-version',
                     )}
                     {row(
@@ -354,18 +367,66 @@ export function Fail2banScreen() {
                       info.banAction.length > 0 ? info.banAction : t('toolbox.fail2ban.none'),
                       'fail2ban-ban-action',
                     )}
-                    {info.isActive ? (
-                      <Button
+                    {row(
+                      t('toolbox.fail2ban.logPath'),
+                      info.logPath.length > 0 ? info.logPath : t('toolbox.fail2ban.none'),
+                      'fail2ban-log-path',
+                    )}
+                    <View
+                      style={{
+                        alignItems: 'center',
+                        borderTopColor: theme.color['border.hairline'],
+                        borderTopWidth: theme.borderWidth.hairline,
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        paddingTop: theme.spacing['2'],
+                      }}
+                      testID="fail2ban-auto-start"
+                    >
+                      <Text
+                        style={{ ...textStyle(theme, 'body'), color: theme.color['text.secondary'] }}
+                      >
+                        {t('toolbox.fail2ban.autoStart')}
+                      </Text>
+                      <Switch
+                        accessibilityLabel={t('toolbox.fail2ban.autoStart')}
                         disabled={pending}
-                        fullWidth
-                        label={t('toolbox.fail2ban.stop')}
-                        loading={pending}
-                        onPress={() => {
-                          void askService('stop');
+                        onValueChange={(next) => {
+                          void askService(next ? 'enable' : 'disable');
                         }}
-                        testID="fail2ban-service-stop"
-                        variant="secondary"
+                        testID="fail2ban-auto-start-switch"
+                        value={info.isEnable}
                       />
+                    </View>
+                    {info.isActive ? (
+                      <View style={{ flexDirection: 'row', gap: theme.spacing['3'] }}>
+                        <View style={{ flex: 1 }}>
+                          <Button
+                            disabled={pending}
+                            fullWidth
+                            label={t('toolbox.fail2ban.restart')}
+                            loading={pendingOperation === 'restart'}
+                            onPress={() => {
+                              void askService('restart');
+                            }}
+                            testID="fail2ban-service-restart"
+                            variant="secondary"
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Button
+                            disabled={pending}
+                            fullWidth
+                            label={t('toolbox.fail2ban.stop')}
+                            loading={pendingOperation === 'stop'}
+                            onPress={() => {
+                              void askService('stop');
+                            }}
+                            testID="fail2ban-service-stop"
+                            variant="danger"
+                          />
+                        </View>
+                      </View>
                     ) : (
                       <Button
                         disabled={pending}
@@ -429,7 +490,7 @@ export function Fail2banScreen() {
                         {listTitle}
                       </Text>
                       <Button
-                        disabled={pending}
+                        disabled={pending || banned.data == null || ignore.data == null}
                         label={t('toolbox.fail2ban.add')}
                         onPress={openAdd}
                         testID="fail2ban-add"
