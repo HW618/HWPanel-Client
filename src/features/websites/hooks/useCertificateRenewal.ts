@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
+import { i18n } from '@/core/i18n';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { fetchCertificate, renewCertificate } from '../api/websites';
@@ -27,6 +28,11 @@ export function useCertificateRenewal(
   const [submitting, setSubmitting] = useState(false);
   const busy = useRef(false);
 
+  // Never carry a previous panel/certificate result into this one.
+  useEffect(() => {
+    setState(INITIAL_RENEW_STATE);
+  }, [certificateId, serverId]);
+
   const poll = useCallback(async () => {
     if (session == null || certificateId <= 0) {
       return;
@@ -48,8 +54,10 @@ export function useCertificateRenewal(
       const message =
         error instanceof PanelRequestError
           ? error.panelError.message
-          : 'certificate refresh failed';
-      setState((current) => nextRenewState(current, { message, type: 'error' }, previousExpireDate));
+          : i18n.t('websites.certs.refreshFailed');
+      setState((current) =>
+        nextRenewState(current, { message, type: 'error' }, previousExpireDate),
+      );
     }
   }, [certificateId, previousExpireDate, session]);
 
@@ -67,8 +75,10 @@ export function useCertificateRenewal(
       const message =
         error instanceof PanelRequestError
           ? error.panelError.message
-          : 'certificate renewal failed';
-      setState((current) => nextRenewState(current, { message, type: 'error' }, previousExpireDate));
+          : i18n.t('websites.certs.renewFailed');
+      setState((current) =>
+        nextRenewState(current, { message, type: 'error' }, previousExpireDate),
+      );
     } finally {
       busy.current = false;
       setSubmitting(false);

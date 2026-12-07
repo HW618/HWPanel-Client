@@ -68,7 +68,9 @@ export function SelectField({
         testID={testID ? `${testID}-trigger` : undefined}
         style={{
           alignItems: 'center',
-          backgroundColor: disabled ? theme.color['bg.surfaceMuted'] : theme.color['bg.surfaceSoft'],
+          backgroundColor: disabled
+            ? theme.color['bg.surfaceMuted']
+            : theme.color['bg.surfaceSoft'],
           borderColor: error ? theme.color['status.danger'] : theme.color['border.hairline'],
           borderRadius: theme.radius.md,
           borderWidth: theme.borderWidth.hairline,

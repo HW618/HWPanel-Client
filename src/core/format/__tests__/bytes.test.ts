@@ -1,9 +1,4 @@
-import {
-  compareByteSizes,
-  formatCleanupSize,
-  formatGigabytes,
-  formatMegabytes,
-} from '../bytes';
+import { compareByteSizes, formatCleanupSize, formatGigabytes, formatMegabytes } from '../bytes';
 
 const GIB = 1024 ** 3;
 const MIB = 1024 ** 2;

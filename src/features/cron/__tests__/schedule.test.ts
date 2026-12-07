@@ -222,23 +222,38 @@ describe('cron content forms', () => {
     });
   });
 
-  it('updates URL content while preserving headers and unknown fields', () => {
-    const result = buildUrlContentUpdate(urlDetail(), {
-      name: 'health',
-      retryTimes: '2',
-      timeout: '45',
-      url: 'http://127.0.0.1/ready',
-    });
+  it('updates URL content and the schedule while preserving headers and unknown fields', () => {
+    const result = buildUrlContentUpdate(
+      urlDetail(),
+      {
+        name: 'health',
+        retryTimes: '2',
+        timeout: '45',
+        url: 'http://127.0.0.1/ready',
+      },
+      '0 5 * * *',
+    );
     expect(result).toEqual({
       ok: true,
       value: expect.objectContaining({
         retryTimes: 2,
         timeout: 45,
         unknownField: 'keep',
+        spec: '0 5 * * *',
         url: 'http://127.0.0.1/ready',
         urlItems: [{ header: 'probe', url: 'http://127.0.0.1/ready' }],
       }),
     });
+  });
+
+  it('refuses an invalid schedule on a content update', () => {
+    expect(
+      buildUrlContentUpdate(
+        urlDetail(),
+        { name: 'health', retryTimes: '0', timeout: '30', url: 'http://127.0.0.1/health' },
+        'not a schedule',
+      ),
+    ).toEqual({ error: 'invalidSpec', ok: false });
   });
 
   it('refuses URL edits when the panel has several targets', () => {
@@ -252,12 +267,16 @@ describe('cron content forms', () => {
       { header: '', url: 'http://b' },
     ];
     expect(
-      buildUrlContentUpdate(multiple, {
-        name: 'a',
-        retryTimes: '0',
-        timeout: '30',
-        url: 'http://a',
-      }),
+      buildUrlContentUpdate(
+        multiple,
+        {
+          name: 'a',
+          retryTimes: '0',
+          timeout: '30',
+          url: 'http://a',
+        },
+        '0 2 * * *',
+      ),
     ).toEqual({ error: 'multipleTargets', ok: false });
   });
 
@@ -283,28 +302,36 @@ describe('cron content forms', () => {
       },
     });
 
-    const updated = buildWebsiteContentUpdate(websiteDetail(), {
-      accountId: '1',
-      name: 'web backup',
-      retainCopies: '4',
-      website: 'demo.local',
-    });
+    const updated = buildWebsiteContentUpdate(
+      websiteDetail(),
+      {
+        accountId: '1',
+        name: 'web backup',
+        retainCopies: '4',
+        website: 'demo.local',
+      },
+      '0 6 * * *',
+    );
     expect(updated).toEqual({
       ok: true,
       value: expect.objectContaining({
         retainCopies: 4,
         unknownField: 'keep',
-        spec: '0 2 * * *',
+        spec: '0 6 * * *',
       }),
     });
 
     expect(
-      buildWebsiteContentUpdate(websiteDetail(), {
-        accountId: '1',
-        name: 'web backup',
-        retainCopies: '0',
-        website: 'demo.local',
-      }),
+      buildWebsiteContentUpdate(
+        websiteDetail(),
+        {
+          accountId: '1',
+          name: 'web backup',
+          retainCopies: '0',
+          website: 'demo.local',
+        },
+        '0 2 * * *',
+      ),
     ).toEqual({ error: 'invalidRetain', ok: false });
   });
 
@@ -313,12 +340,16 @@ describe('cron content forms', () => {
     multiple.sourceAccountIDs = '1,2';
     multiple.raw.sourceAccountIDs = '1,2';
     expect(
-      buildWebsiteContentUpdate(multiple, {
-        accountId: '1',
-        name: 'web backup',
-        retainCopies: '2',
-        website: 'demo.local',
-      }),
+      buildWebsiteContentUpdate(
+        multiple,
+        {
+          accountId: '1',
+          name: 'web backup',
+          retainCopies: '2',
+          website: 'demo.local',
+        },
+        '0 2 * * *',
+      ),
     ).toEqual({ error: 'multipleTargets', ok: false });
   });
 });

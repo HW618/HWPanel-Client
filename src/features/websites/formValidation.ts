@@ -12,13 +12,7 @@ import type {
  */
 
 export type WebsiteFormField =
-  | 'primaryDomain'
-  | 'remark'
-  | 'protocol'
-  | 'upstreamHost'
-  | 'upstreamPort'
-  | 'path'
-  | 'upstream';
+  'primaryDomain' | 'remark' | 'protocol' | 'upstreamHost' | 'upstreamPort' | 'path' | 'upstream';
 
 export type WebsiteIssueCode =
   | 'required'

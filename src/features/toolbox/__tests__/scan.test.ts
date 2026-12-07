@@ -106,10 +106,7 @@ describe('normalizeScan', () => {
   it('is stable against null lists and duplicate names', () => {
     const scan = normalizeScan(
       data({
-        systemClean: [
-          node({ name: 'same' }),
-          node({ name: 'same', size: 4096 }),
-        ],
+        systemClean: [node({ name: 'same' }), node({ name: 'same', size: 4096 })],
       }),
     );
 
@@ -151,7 +148,11 @@ describe('revalidateSelection', () => {
     );
 
     const selection = [item('keep', 100), item('grown', 200), item('gone', 300)];
-    const result = revalidateSelection(previous, current, selection.map((entry) => entry.key));
+    const result = revalidateSelection(
+      previous,
+      current,
+      selection.map((entry) => entry.key),
+    );
 
     expect(result.sent.map((entry) => entry.name)).toEqual(['keep']);
     expect(result.changed.map((entry) => entry.name)).toEqual(['grown', 'gone']);
@@ -238,10 +239,7 @@ describe('measureClean', () => {
       }),
     );
 
-    const result = measureClean(
-      [item('freed', 300), item('kept-in-use', 400)],
-      after,
-    );
+    const result = measureClean([item('freed', 300), item('kept-in-use', 400)], after);
 
     expect(result.expectedBytes).toBe(700);
     expect(result.freedBytes).toBe(300 + 300);

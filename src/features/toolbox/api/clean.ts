@@ -20,9 +20,7 @@ async function requestOrThrow<T>(
 /** Read-only scan; the response is normalised into safe/locked categories. */
 export async function scanToolbox(session: PanelSession): Promise<ToolboxScan> {
   return normalizeScan(
-    parseCleanData(
-      await requestOrThrow(session, { method: 'POST', path: '/toolbox/scan' }),
-    ),
+    parseCleanData(await requestOrThrow(session, { method: 'POST', path: '/toolbox/scan' })),
   );
 }
 

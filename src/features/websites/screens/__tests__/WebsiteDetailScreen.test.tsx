@@ -279,7 +279,7 @@ describe('WebsiteDetailScreen', () => {
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/website/[siteId]/rules/[ruleIndex]',
-      params: { ruleIndex: '1', serverId: 'srv-1', siteId: '4' },
+      params: { ruleIndex: '1', ruleName: 'api', serverId: 'srv-1', siteId: '4' },
     });
   });
 
@@ -304,18 +304,12 @@ describe('WebsiteDetailScreen', () => {
 
     fireEvent.press(screen.getByTestId('website-toggle-status'));
     expect(
-      await screen.findByText(
-        t('websites.actions.stopTitle', { domain: 'blog.example.com' }),
-      ),
+      await screen.findByText(t('websites.actions.stopTitle', { domain: 'blog.example.com' })),
     ).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
 
     await waitFor(() =>
-      expect(websiteApi.operateWebsite).toHaveBeenCalledWith(
-        expect.anything(),
-        4,
-        'stop',
-      ),
+      expect(websiteApi.operateWebsite).toHaveBeenCalledWith(expect.anything(), 4, 'stop'),
     );
     expect(await screen.findByText(t('websites.actions.stoppedToast'))).toBeOnTheScreen();
   });
@@ -345,9 +339,7 @@ describe('WebsiteDetailScreen', () => {
     fireEvent.press(screen.getByTestId('cert-option-2'));
     fireEvent.press(screen.getByTestId('website-bind-confirm'));
 
-    await waitFor(() =>
-      expect(mockBindCertificate).toHaveBeenCalledWith(expect.anything(), 4, 2),
-    );
+    await waitFor(() => expect(mockBindCertificate).toHaveBeenCalledWith(expect.anything(), 4, 2));
     expect(await screen.findByText(t('websites.https.enabledToast'))).toBeOnTheScreen();
   });
 

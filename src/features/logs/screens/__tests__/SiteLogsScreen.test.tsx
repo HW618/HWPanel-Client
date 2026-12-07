@@ -142,9 +142,7 @@ describe('SiteLogsScreen', () => {
     expect(await screen.findByTestId('logs-status-filter')).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId('logs-status-filter-5xx'));
-    await waitFor(() =>
-      expect(screen.queryByText(/GET \/ HTTP\/1\.1" 200 707/)).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText(/GET \/ HTTP\/1\.1" 200 707/)).toBeNull());
     expect(screen.getByText(/GET \/down/)).toBeOnTheScreen();
   });
 

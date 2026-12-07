@@ -30,10 +30,7 @@ describe('upcomingRunTimes', () => {
   });
 
   it('limits the preview to five entries', () => {
-    const times = Array.from(
-      { length: 8 },
-      (_, index) => `2026-12-02T0${index}:00:00Z`,
-    );
+    const times = Array.from({ length: 8 }, (_, index) => `2026-12-02T0${index}:00:00Z`);
     expect(upcomingRunTimes(times, NOW)).toHaveLength(5);
     expect(upcomingRunTimes(times, NOW, 2)).toHaveLength(2);
   });

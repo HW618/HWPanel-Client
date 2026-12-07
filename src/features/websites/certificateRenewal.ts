@@ -64,8 +64,7 @@ export function nextRenewState(
         return { attempts: state.attempts + 1, phase: 'failed' };
       }
       if (isSettled(event.status)) {
-        const unchanged =
-          previousExpireDate.length > 0 && event.expireDate === previousExpireDate;
+        const unchanged = previousExpireDate.length > 0 && event.expireDate === previousExpireDate;
         return unchanged
           ? { attempts: state.attempts + 1, phase: 'pending' }
           : { attempts: state.attempts + 1, phase: 'confirmed' };

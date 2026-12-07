@@ -34,10 +34,7 @@ describe.each(MODES)('%s mode', (mode) => {
   });
 
   it('renders a user bubble without tool calls', () => {
-    renderWithTheme(
-      <ChatBubble role="user" testID="bubble" text="服务器现在负载高吗？" />,
-      mode,
-    );
+    renderWithTheme(<ChatBubble role="user" testID="bubble" text="服务器现在负载高吗？" />, mode);
 
     expect(screen.getByText('服务器现在负载高吗？')).toBeTruthy();
     expect(screen.queryByTestId('bubble-tool-0')).toBeNull();

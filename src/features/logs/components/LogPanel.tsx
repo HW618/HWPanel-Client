@@ -43,15 +43,7 @@ export interface LogPanelProps {
   testID?: string;
 }
 
-function RestrictedState({
-  body,
-  testID,
-  title,
-}: {
-  body: string;
-  testID: string;
-  title: string;
-}) {
+function RestrictedState({ body, testID, title }: { body: string; testID: string; title: string }) {
   const theme = useAppTheme();
   return (
     <Card testID={testID}>

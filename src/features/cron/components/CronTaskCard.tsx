@@ -152,9 +152,7 @@ export function CronTaskCard({
               variant="ghost"
             />
           ) : (
-            <Text
-              style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
               {t('cron.schedule.readonly')}
             </Text>
           )}

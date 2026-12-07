@@ -80,9 +80,7 @@ export function CronContentCard({ detail, targetName = '', testID }: CronContent
       <KeyValueCard rows={rows} testID={testID ?? 'schedule-content'} />
       {detail.type === 'shell' && detail.script.length > 0 ? (
         <Card testID="schedule-script">
-          <Text
-            style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-          >
+          <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
             {t('cron.schedule.script')}
           </Text>
           <Text

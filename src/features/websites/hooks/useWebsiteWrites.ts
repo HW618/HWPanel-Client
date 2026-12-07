@@ -18,9 +18,7 @@ import {
   updateProxyRule,
 } from '../api/websites';
 
-export type CreateWebsiteResult =
-  | { ok: true; id: number | null }
-  | { ok: false; error: unknown };
+export type CreateWebsiteResult = { ok: true; id: number | null } | { ok: false; error: unknown };
 
 export interface WriteResult {
   ok: boolean;

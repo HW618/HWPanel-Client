@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CronTranslate } from '@/core/cron/humanize';
 import { humanizeCron } from '@/core/cron/humanize';
+import { panelErrorMessage } from '@/core/errors/message';
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -23,6 +24,7 @@ import {
   type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 import { useWebsites } from '@/features/websites/hooks/useWebsites';
 
@@ -82,7 +84,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
-  const serverId = paramOf(params.serverId);
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const taskId = Number(paramOf(params.taskId));
   const { session } = useServerSession(serverId);
 
@@ -188,10 +190,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       }
       return result;
     }
-    const result = buildWebsiteCreateBody(
-      { accountId, name, retainCopies, website },
-      built.value,
-    );
+    const result = buildWebsiteCreateBody({ accountId, name, retainCopies, website }, built.value);
     if (!result.ok) {
       setProblem(result.error);
       return null;
@@ -245,8 +244,8 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         pathname: '/(tabs)/tasks/[taskId]',
         params: { serverId, taskId: String(created.id) },
       });
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(false);
     }
@@ -271,22 +270,28 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         return;
       }
       const allowed = CONTENT_KEYS[kind === 'website' ? 'website' : 'curl'];
-      const guardIgnore = [...allowed, 'spec'];
-      if (changedFields(snapshot.raw, fresh.raw, guardIgnore).length > 0) {
+      // `spec` is user-editable here, so an external change must still block.
+      if (changedFields(snapshot.raw, fresh.raw, allowed).length > 0) {
         setConflict(true);
         return;
       }
       const body =
         kind === 'curl'
-          ? buildUrlContentUpdate(fresh, { name, retryTimes, timeout, url })
-          : buildWebsiteContentUpdate(fresh, { accountId, name, retainCopies, website });
+          ? buildUrlContentUpdate(fresh, { name, retryTimes, timeout, url }, built.value)
+          : buildWebsiteContentUpdate(
+              fresh,
+              { accountId, name, retainCopies, website },
+              built.value,
+            );
       if (!body.ok) {
         setProblem(body.error);
         return;
       }
       await updateCronTask(session, body.value);
       const after = await fetchCronTaskDetail(session, fresh.id);
-      if (after == null || changedFields(fresh.raw, after.raw, guardIgnore).length > 0) {
+      // Our own write changes content + spec; anything else moving is a conflict.
+      const verifyIgnore = [...allowed, 'spec'];
+      if (after == null || changedFields(fresh.raw, after.raw, verifyIgnore).length > 0) {
         setVerifyFailed(true);
         await detailQuery.refetch();
         return;
@@ -296,8 +301,8 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       queryClient.setQueryData(cronKeys.detail(serverId, fresh.id), after);
       setToast({ message: t('cron.form.saved'), tone: 'success' });
       router.back();
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(false);
     }
@@ -356,8 +361,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       },
       { after: website, before: snapshot.website, label: t('cron.form.website') },
       {
-        after:
-          targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId,
+        after: targetsQuery.data?.find((item) => String(item.id) === accountId)?.name ?? accountId,
         before:
           targetsQuery.data?.find((item) => item.id === snapshot.downloadAccountID)?.name ??
           String(snapshot.downloadAccountID),
@@ -537,9 +541,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                   <>
                     <SelectField
                       disabled={pending || siteOptions.length === 0}
-                      hint={
-                        siteOptions.length === 0 ? t('cron.form.noSites') : undefined
-                      }
+                      hint={siteOptions.length === 0 ? t('cron.form.noSites') : undefined}
                       label={t('cron.form.website')}
                       onChange={setWebsite}
                       options={siteOptions}
@@ -550,9 +552,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                     />
                     <SelectField
                       disabled={pending}
-                      hint={
-                        accountOptions.length === 0 ? t('cron.form.noTargets') : undefined
-                      }
+                      hint={accountOptions.length === 0 ? t('cron.form.noTargets') : undefined}
                       label={t('cron.form.account')}
                       onChange={setAccountId}
                       options={accountOptions}

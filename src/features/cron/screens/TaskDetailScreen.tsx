@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CronTranslate } from '@/core/cron/humanize';
 import { useTranslation } from '@/core/i18n';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
+import { panelErrorMessage } from '@/core/errors/message';
 import { cronRunStatus, cronStatus } from '@/core/status';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import { deleteCronTask, runCronTask, setCronEnabled, stopCronRecord } from '../api/cron';
 import type { CronRecord, CronTask } from '../api/types';
@@ -55,7 +57,7 @@ export function TaskDetailScreen() {
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
 
-  const serverId = paramOf(params.serverId);
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const cronjobId = Number(paramOf(params.taskId));
   const [focused, setFocused] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -131,8 +133,8 @@ export function TaskDetailScreen() {
       setToast({ message: t('cron.toast.runStarted'), tone: 'success' });
       setSelectedId(null);
       await refresh();
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(null);
     }
@@ -151,8 +153,8 @@ export function TaskDetailScreen() {
       await stopCronRecord(session, target.id);
       setToast({ message: t('cron.toast.stopped'), tone: 'success' });
       await refresh();
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(null);
     }
@@ -170,8 +172,8 @@ export function TaskDetailScreen() {
         tone: 'success',
       });
       await refreshList();
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(null);
     }
@@ -367,7 +369,7 @@ export function TaskDetailScreen() {
                     value={task.enabled}
                   />
                   <Button
-                    disabled={task.running}
+                    disabled={task.running || pending != null}
                     label={t('cron.actions.run')}
                     loading={pending === 'run'}
                     onPress={() => {
@@ -378,6 +380,7 @@ export function TaskDetailScreen() {
                   />
                   {latestRunning ? (
                     <Button
+                      disabled={pending != null}
                       label={t('cron.actions.stop')}
                       loading={pending === 'stop'}
                       onPress={() => {
@@ -388,6 +391,7 @@ export function TaskDetailScreen() {
                     />
                   ) : null}
                   <Button
+                    disabled={pending != null}
                     label={t('cron.actions.delete')}
                     loading={pending === 'delete'}
                     onPress={confirmDelete}

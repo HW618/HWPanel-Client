@@ -153,9 +153,7 @@ describe('AiSettingsScreen', () => {
 
     fireEvent.press(screen.getByTestId('ai-test-model'));
     expect(await screen.findByTestId('ai-model-ok')).toBeTruthy();
-    expect(mockChat).toHaveBeenCalledWith(
-      expect.objectContaining({ maxTokens: 1, modelId: 'm1' }),
-    );
+    expect(mockChat).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 1, modelId: 'm1' }));
   });
 
   it('tests MCP and lists the returned tools', async () => {
@@ -185,7 +183,9 @@ describe('AiSettingsScreen', () => {
     await screen.findByTestId('ai-clear-key');
     fireEvent.press(screen.getByTestId('ai-clear-key'));
 
-    await waitFor(() => expect(screen.getAllByText(t('ai.clearKeyTitle')).length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(screen.getAllByText(t('ai.clearKeyTitle')).length).toBeGreaterThan(0),
+    );
     expect(mockDeleteKey).not.toHaveBeenCalled();
 
     fireEvent.press(screen.getByTestId('danger-confirm-confirm'));

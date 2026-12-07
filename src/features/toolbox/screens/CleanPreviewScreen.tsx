@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatCleanupSize } from '@/core/format/bytes';
+import { panelErrorMessage } from '@/core/errors/message';
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -39,15 +40,21 @@ export function CleanPreviewScreen() {
   const serverId = useActiveServerId(paramOf(params.serverId));
   const { session } = useServerSession(serverId);
 
-  const scan = useToolboxStore((state) => state.scan);
+  const storeServerId = useToolboxStore((state) => state.serverId);
+  const storedScan = useToolboxStore((state) => state.scan);
   const selectedKeys = useToolboxStore((state) => state.selectedKeys);
   const finishClean = useToolboxStore((state) => state.finishClean);
+
+  // Never clean with another panel's scan/session pair.
+  const scoped = storeServerId === serverId;
+  const scan = scoped ? storedScan : null;
+  const scopedKeys = useMemo(() => (scoped ? selectedKeys : []), [scoped, selectedKeys]);
 
   const [acknowledged, setAcknowledged] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selected = selectedItemsOf(scan, selectedKeys);
+  const selected = selectedItemsOf(scan, scopedKeys);
   const expectedBytes = selected.reduce((sum, item) => sum + item.size, 0);
   const sizeText = formatCleanupSize(expectedBytes);
 
@@ -61,19 +68,19 @@ export function CleanPreviewScreen() {
       // Rescan first: the panel deletes by name and does not verify identity,
       // so an item whose size changed since the preview is never sent.
       const fresh = await scanToolbox(session);
-      const { sent, changed } = revalidateSelection(scan, fresh, selectedKeys);
+      const { sent, changed } = revalidateSelection(scan, fresh, scopedKeys);
       if (sent.length > 0) {
         await cleanToolbox(session, sent);
       }
       // `/toolbox/clean` returns null; only a rescan knows what was freed.
       const after = await scanToolbox(session);
-      finishClean(after, { ...measureClean(sent, after), changed });
+      finishClean(serverId, after, { ...measureClean(sent, after), changed });
       router.replace({ pathname: '/toolbox/clean/result', params: { serverId } });
-    } catch {
+    } catch (error) {
       setCleaning(false);
-      setError(t('toolbox.cleanFailed'));
+      setError(panelErrorMessage(error, t('toolbox.cleanFailed')));
     }
-  }, [finishClean, router, scan, selected.length, selectedKeys, serverId, session, t]);
+  }, [finishClean, router, scan, scopedKeys, selected.length, serverId, session, t]);
 
   const askConfirm = () => {
     void confirm({
@@ -204,9 +211,7 @@ export function CleanPreviewScreen() {
                 >
                   {item.label}
                 </Text>
-                <Text
-                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                >
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                   {formatCleanupSize(item.size)}
                 </Text>
               </View>
@@ -222,9 +227,7 @@ export function CleanPreviewScreen() {
               onChange={setAcknowledged}
               testID="clean-preview-acknowledge"
             />
-            <Text
-              style={{ ...textStyle(theme, 'caption'), color: theme.color['status.danger'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['status.danger'] }}>
               {t('toolbox.dangerous')}
             </Text>
           </View>

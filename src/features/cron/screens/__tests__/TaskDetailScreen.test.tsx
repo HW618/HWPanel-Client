@@ -52,6 +52,7 @@ jest.mock('../../api/cron', () => ({
 }));
 
 const mockGetServer = registryApi.getServer as jest.Mock;
+const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchTasks = cronApi.fetchCronTasks as jest.Mock;
 const mockFetchRecords = cronApi.fetchCronRecords as jest.Mock;
@@ -126,6 +127,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockListServers.mockResolvedValue([server()]);
   mockGetServer.mockResolvedValue(server());
   mockOpenSession.mockResolvedValue({});
   mockFetchTasks.mockResolvedValue([task()]);

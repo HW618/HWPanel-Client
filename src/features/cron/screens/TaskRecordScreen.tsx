@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CronTranslate } from '@/core/cron/humanize';
+import { panelErrorMessage } from '@/core/errors/message';
 import { useTranslation } from '@/core/i18n';
 import { cronRunStatus } from '@/core/status';
 import { layoutConfig, useAppTheme } from '@/core/theme';
@@ -26,6 +27,7 @@ import {
   type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { cronKeys, fetchCronTaskDetail, runCronTask } from '../api/cron';
@@ -54,7 +56,7 @@ export function TaskRecordScreen() {
   const tr = t as unknown as CronTranslate;
   const insets = useSafeAreaInsets();
 
-  const serverId = paramOf(params.serverId);
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const taskId = Number(paramOf(params.taskId));
   const recordId = Number(paramOf(params.recordId));
   const { session } = useServerSession(serverId);
@@ -98,7 +100,9 @@ export function TaskRecordScreen() {
         title: t('cron.report.timelineExecuted'),
       },
       {
-        description: running ? t('cron.report.timelinePending') : t(`status.cronRun.${status.labelKey}`),
+        description: running
+          ? t('cron.report.timelinePending')
+          : t(`status.cronRun.${status.labelKey}`),
         state: failed ? 'error' : running ? 'pending' : finished ? 'done' : 'pending',
         title: t('cron.report.timelineFinished'),
       },
@@ -129,8 +133,8 @@ export function TaskRecordScreen() {
         pathname: '/(tabs)/tasks/[taskId]',
         params: { serverId, taskId: String(taskId) },
       });
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(false);
     }
@@ -260,7 +264,8 @@ export function TaskRecordScreen() {
               />
             ) : null}
 
-            {record.status === 'Success' && (record.result.length > 0 || record.message.length > 0) ? (
+            {record.status === 'Success' &&
+            (record.result.length > 0 || record.message.length > 0) ? (
               <Banner
                 message={record.result.length > 0 ? record.result : record.message}
                 testID="task-record-result"
@@ -274,10 +279,7 @@ export function TaskRecordScreen() {
             </Card>
 
             {detail != null ? (
-              <CronContentCard
-                detail={detail}
-                testID="task-record-content"
-              />
+              <CronContentCard detail={detail} testID="task-record-content" />
             ) : detailQuery.isError ? (
               <Text
                 style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
@@ -286,7 +288,9 @@ export function TaskRecordScreen() {
               </Text>
             ) : null}
 
-            <Text style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}>
+            <Text
+              style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+            >
               {t('cron.report.log')}
             </Text>
 

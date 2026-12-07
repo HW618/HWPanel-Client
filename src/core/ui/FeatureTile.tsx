@@ -61,9 +61,8 @@ export function FeatureTile({
       <View
         style={{
           alignItems: 'center',
-          backgroundColor: badge?.tone === 'warning'
-            ? theme.color['status.warningBg']
-            : theme.color['brand.soft'],
+          backgroundColor:
+            badge?.tone === 'warning' ? theme.color['status.warningBg'] : theme.color['brand.soft'],
           borderRadius: theme.radius.sm,
           height: theme.spacing['8'],
           justifyContent: 'center',

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +35,8 @@ const SOURCES = [
   { fieldKey: 'logs.fields.siteAccess', id: 'site-access', labelKey: 'logs.sources.siteAccess' },
 ] as const;
 
-type CenterSource = 'panel-ops' | 'panel-login' | 'runtime-core' | 'runtime-agent' | 'host' | 'ssh-login';
+type CenterSource =
+  'panel-ops' | 'panel-login' | 'runtime-core' | 'runtime-agent' | 'host' | 'ssh-login';
 
 function isSiteSource(source: LogSourceId): source is 'site-errors' | 'site-access' {
   return source === 'site-errors' || source === 'site-access';
@@ -51,7 +52,11 @@ function paramOf(value: string | string[] | undefined): string | undefined {
 
 /** Unified log centre: eight sources, never cross-source or cross-instance. */
 export function LogsCenterScreen() {
-  const params = useLocalSearchParams<{ serverId?: string | string[]; source?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    serverId?: string | string[];
+    source?: string | string[];
+  }>();
+  const router = useRouter();
   const serverId = useActiveServerId(paramOf(params.serverId));
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -254,18 +259,26 @@ export function LogsCenterScreen() {
 
       <SwitchServerSheet
         currentId={serverId}
-        onAdd={() => setSheetOpen(false)}
+        onAdd={() => {
+          setSheetOpen(false);
+          router.push('/servers/connect');
+        }}
         onClose={() => setSheetOpen(false)}
         onSelect={(nextId) => {
           setSheetOpen(false);
           setActiveServerId(nextId);
         }}
-        onViewAll={() => setSheetOpen(false)}
+        onViewAll={() => {
+          setSheetOpen(false);
+          router.push('/servers');
+        }}
         servers={servers}
         visible={sheetOpen}
       />
 
-      {toast != null ? <Toast message={toast.message} testID="logs-toast" tone={toast.tone} /> : null}
+      {toast != null ? (
+        <Toast message={toast.message} testID="logs-toast" tone={toast.tone} />
+      ) : null}
     </View>
   );
 }

@@ -137,7 +137,11 @@ interface AuthClassification {
   copyKey?: ErrorCopyKey;
 }
 
-function classifyAuthDetail(message: string): AuthClassification {
+function classifyAuthDetail(message: string, code?: number): AuthClassification {
+  // IP restrictions can arrive with 401/403 and must win over permission copy.
+  if (/ip[^\n]*(allow|white|denied|invalid|not|whitelist)|白名单|IP\s*不在/i.test(message)) {
+    return { kind: 'forbidden-ip' };
+  }
   const access = accessKindOf({ message });
   if (access != null) {
     return { kind: access };
@@ -164,8 +168,8 @@ function classifyAuthDetail(message: string): AuthClassification {
   if (/timestamp|time[^\n]*expired|clock|时间戳|时间[^\n]*过期/i.test(message)) {
     return { kind: 'clock-skew' };
   }
-  if (/ip[^\n]*(allow|white|denied|invalid|not|whitelist)|白名单|IP\s*不在/i.test(message)) {
-    return { kind: 'forbidden-ip' };
+  if (code === 403) {
+    return { kind: 'permission' };
   }
   return { kind: 'auth' };
 }
@@ -184,6 +188,17 @@ export function errorFromEnvelope(envelope: PanelEnvelope<unknown>, status: numb
     });
   }
 
+  // 401/403 first: an "IP access denied" 401 is forbidden-ip, not permission.
+  if (envelope.code === 401 || envelope.code === 403) {
+    const detail = classifyAuthDetail(envelope.message, envelope.code);
+    return createPanelError({
+      kind: detail.kind,
+      status,
+      copyKey: detail.copyKey ?? (detail.kind === 'auth' ? 'authSessionExpired' : undefined),
+      upstreamMessage: envelope.message,
+    });
+  }
+
   // Permission / unsupported must not be reported as an expired session
   // (contracts/domain/errors.md §2, roadmap R1).
   const access = accessKindOf({
@@ -195,16 +210,6 @@ export function errorFromEnvelope(envelope: PanelEnvelope<unknown>, status: numb
     return createPanelError({
       kind: access,
       status,
-      upstreamMessage: envelope.message,
-    });
-  }
-
-  if (envelope.code === 401 || envelope.code === 403) {
-    const detail = classifyAuthDetail(envelope.message);
-    return createPanelError({
-      kind: detail.kind,
-      status,
-      copyKey: detail.copyKey ?? (detail.kind === 'auth' ? 'authSessionExpired' : undefined),
       upstreamMessage: envelope.message,
     });
   }

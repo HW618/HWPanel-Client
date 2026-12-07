@@ -23,10 +23,7 @@
   ],
   "sliceRoutes": {
     "R2": ["/(tabs)/website/new", "/(tabs)/website/[siteId]/rules/[ruleIndex]"],
-    "R3": [
-      "/(tabs)/website/[siteId]/domains",
-      "/(tabs)/website/certificates/[certId]"
-    ],
+    "R3": ["/(tabs)/website/[siteId]/domains", "/(tabs)/website/certificates/[certId]"],
     "R4": ["/(tabs)/logs", "/(tabs)/website/[siteId]/logs"],
     "R5": [
       "/(tabs)/tasks/new",

@@ -128,6 +128,7 @@ beforeEach(() => {
     lastRun: null,
     scan: scan(),
     selectedKeys: [ITEM_KEY],
+    serverId: 'srv-1',
     status: 'results',
   });
   mockGetServer.mockResolvedValue(server());
@@ -143,9 +144,7 @@ describe('CleanPreviewScreen', () => {
     await ready();
 
     expect(screen.getByTestId('clean-preview-items')).toBeTruthy();
-    expect(
-      screen.getByText(t('toolbox.previewTotal', { count: 1, size: '2.0 GB' })),
-    ).toBeTruthy();
+    expect(screen.getByText(t('toolbox.previewTotal', { count: 1, size: '2.0 GB' }))).toBeTruthy();
     expect(screen.getByTestId('clean-preview-confirm')).toBeDisabled();
   });
 
@@ -163,10 +162,9 @@ describe('CleanPreviewScreen', () => {
     fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
 
     await waitFor(() => expect(mockClean).toHaveBeenCalledTimes(1));
-    expect(mockClean).toHaveBeenCalledWith(
-      expect.anything(),
-      [expect.objectContaining({ name: 'upgrade.tar.gz', size: 2 * 1024 ** 3 })],
-    );
+    expect(mockClean).toHaveBeenCalledWith(expect.anything(), [
+      expect.objectContaining({ name: 'upgrade.tar.gz', size: 2 * 1024 ** 3 }),
+    ]);
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith({
         params: { serverId: 'srv-1' },
@@ -197,9 +195,7 @@ describe('CleanPreviewScreen', () => {
       systemLogClean: null,
       uploadClean: null,
     };
-    mockScan
-      .mockResolvedValueOnce(normalizeScan(changedData))
-      .mockResolvedValueOnce(emptyScan());
+    mockScan.mockResolvedValueOnce(normalizeScan(changedData)).mockResolvedValueOnce(emptyScan());
     renderScreen();
     await ready();
 

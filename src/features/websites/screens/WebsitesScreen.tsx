@@ -63,16 +63,10 @@ function CertificateCard({
     days == null ? 'neutral' : days < 0 ? 'danger' : days <= 30 ? 'warning' : 'success';
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      testID={`cert-card-${certificate.id}`}
-    >
+    <Pressable accessibilityRole="button" onPress={onPress} testID={`cert-card-${certificate.id}`}>
       <Card>
         <View style={{ gap: theme.spacing['2'] }}>
-          <View
-            style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}
-          >
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}>
             <Text
               numberOfLines={1}
               style={{
@@ -134,7 +128,8 @@ export function WebsitesScreen() {
   );
 
   const { list, listQuery, refresh } = useWebsites(serverId, focused);
-  const certificates = useCertificates(serverId, focused && segment === 'certificates');
+  // Load certificates with the page so the tab count is correct before switching.
+  const certificates = useCertificates(serverId, focused);
   const certificateCount = certificates.certificates.length;
   const openCertificate = useCallback(
     (certificateId: number) => {
@@ -269,10 +264,7 @@ export function WebsitesScreen() {
           {(
             [
               ['sites', t('websites.tabs.sites', { count: list.length })],
-              [
-                'certificates',
-                t('websites.tabs.certificates', { count: certificateCount }),
-              ],
+              ['certificates', t('websites.tabs.certificates', { count: certificateCount })],
             ] as const
           ).map(([value, label]) => {
             const selected = segment === value;
@@ -283,9 +275,7 @@ export function WebsitesScreen() {
                 key={value}
                 onPress={() => setSegment(value)}
                 style={{
-                  borderBottomColor: selected
-                    ? theme.color['brand.primary']
-                    : 'transparent',
+                  borderBottomColor: selected ? theme.color['brand.primary'] : 'transparent',
                   borderBottomWidth: theme.borderWidth.focus,
                   minHeight: layoutConfig.touchTargetMin,
                   paddingVertical: theme.spacing['2'],

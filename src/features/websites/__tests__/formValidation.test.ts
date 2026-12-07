@@ -124,36 +124,67 @@ describe('validateCreateWebsite', () => {
   });
 
   it('reports domain, duplicate, remark and port issues separately', () => {
-    expect(issueOf(validateCreateWebsite({ ...base, primaryDomain: '' }, new Set()), 'primaryDomain')?.code).toBe('required');
-    expect(issueOf(validateCreateWebsite({ ...base, primaryDomain: 'bad' }, new Set()), 'primaryDomain')?.code).toBe('domainFormat');
     expect(
-      issueOf(validateCreateWebsite({ ...base, primaryDomain: 'demo.local' }, new Set(['demo.local'])), 'primaryDomain')?.code,
+      issueOf(validateCreateWebsite({ ...base, primaryDomain: '' }, new Set()), 'primaryDomain')
+        ?.code,
+    ).toBe('required');
+    expect(
+      issueOf(validateCreateWebsite({ ...base, primaryDomain: 'bad' }, new Set()), 'primaryDomain')
+        ?.code,
+    ).toBe('domainFormat');
+    expect(
+      issueOf(
+        validateCreateWebsite({ ...base, primaryDomain: 'demo.local' }, new Set(['demo.local'])),
+        'primaryDomain',
+      )?.code,
     ).toBe('duplicateDomain');
-    expect(issueOf(validateCreateWebsite({ ...base, remark: 'x'.repeat(31) }, new Set()), 'remark')?.code).toBe('remarkTooLong');
-    expect(issueOf(validateCreateWebsite({ ...base, upstreamHost: ' ' }, new Set()), 'upstreamHost')?.code).toBe('required');
-    expect(issueOf(validateCreateWebsite({ ...base, upstreamPort: 0 }, new Set()), 'upstreamPort')?.code).toBe('portRange');
-    expect(issueOf(validateCreateWebsite({ ...base, upstreamPort: 70000 }, new Set()), 'upstreamPort')?.code).toBe('portRange');
+    expect(
+      issueOf(validateCreateWebsite({ ...base, remark: 'x'.repeat(31) }, new Set()), 'remark')
+        ?.code,
+    ).toBe('remarkTooLong');
+    expect(
+      issueOf(validateCreateWebsite({ ...base, upstreamHost: ' ' }, new Set()), 'upstreamHost')
+        ?.code,
+    ).toBe('required');
+    expect(
+      issueOf(validateCreateWebsite({ ...base, upstreamPort: 0 }, new Set()), 'upstreamPort')?.code,
+    ).toBe('portRange');
+    expect(
+      issueOf(validateCreateWebsite({ ...base, upstreamPort: 70000 }, new Set()), 'upstreamPort')
+        ?.code,
+    ).toBe('portRange');
   });
 });
 
 describe('validateProxyRule', () => {
   it('accepts a simple rule', () => {
-    expect(validateProxyRule({ path: '/api', upstream: 'http://127.0.0.1:9090' }, ['/'])).toEqual([]);
+    expect(validateProxyRule({ path: '/api', upstream: 'http://127.0.0.1:9090' }, ['/'])).toEqual(
+      [],
+    );
   });
 
   it('reports path format and conflicts, excluding the current path', () => {
-    expect(issueOf(validateProxyRule({ path: 'api', upstream: 'http://a:1' }, []), 'path')?.code).toBe('pathFormat');
-    expect(issueOf(validateProxyRule({ path: '/a b', upstream: 'http://a:1' }, []), 'path')?.code).toBe('pathFormat');
+    expect(
+      issueOf(validateProxyRule({ path: 'api', upstream: 'http://a:1' }, []), 'path')?.code,
+    ).toBe('pathFormat');
+    expect(
+      issueOf(validateProxyRule({ path: '/a b', upstream: 'http://a:1' }, []), 'path')?.code,
+    ).toBe('pathFormat');
     expect(
       issueOf(validateProxyRule({ path: '/api', upstream: 'http://a:1' }, ['/api']), 'path')?.code,
     ).toBe('pathConflict');
     expect(
-      issueOf(validateProxyRule({ path: '/api', upstream: 'http://a:1' }, ['/api'], '/api'), 'path'),
+      issueOf(
+        validateProxyRule({ path: '/api', upstream: 'http://a:1' }, ['/api'], '/api'),
+        'path',
+      ),
     ).toBeUndefined();
   });
 
   it('requires a full upstream URL', () => {
-    expect(issueOf(validateProxyRule({ path: '/', upstream: '127.0.0.1:80' }, []), 'upstream')?.code).toBe('upstreamFormat');
+    expect(
+      issueOf(validateProxyRule({ path: '/', upstream: '127.0.0.1:80' }, []), 'upstream')?.code,
+    ).toBe('upstreamFormat');
   });
 });
 
@@ -227,7 +258,9 @@ describe('rule editability and ordering', () => {
 
 describe('classifyWebsiteWriteMessage', () => {
   it('separates duplicate alias, invalid domain and rule conflicts', () => {
-    expect(classifyWebsiteWriteMessage('Internal server error: Alias already exists')).toBe('aliasExists');
+    expect(classifyWebsiteWriteMessage('Internal server error: Alias already exists')).toBe(
+      'aliasExists',
+    );
     expect(classifyWebsiteWriteMessage('Invalid domain format: bad domain')).toBe('domainInvalid');
     expect(classifyWebsiteWriteMessage('ErrNameIsExist')).toBe('ruleConflict');
     expect(classifyWebsiteWriteMessage('boom')).toBe('unknown');

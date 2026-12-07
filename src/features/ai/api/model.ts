@@ -177,7 +177,9 @@ export async function chatCompletion(request: ModelRequest): Promise<AiReply> {
     }
 
     const choices =
-      typeof payload === 'object' && payload !== null && Array.isArray((payload as { choices?: unknown }).choices)
+      typeof payload === 'object' &&
+      payload !== null &&
+      Array.isArray((payload as { choices?: unknown }).choices)
         ? ((payload as { choices: unknown[] }).choices ?? [])
         : [];
     const first = choices[0];
@@ -187,7 +189,7 @@ export async function chatCompletion(request: ModelRequest): Promise<AiReply> {
     const message =
       typeof (first as { message?: unknown }).message === 'object' &&
       (first as { message?: unknown }).message !== null
-        ? ((first as { message: { content?: unknown; tool_calls?: unknown } }).message)
+        ? (first as { message: { content?: unknown; tool_calls?: unknown } }).message
         : {};
 
     return {

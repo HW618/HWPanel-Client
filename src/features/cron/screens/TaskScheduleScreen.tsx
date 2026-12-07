@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CronTranslate } from '@/core/cron/humanize';
 import { humanizeCron } from '@/core/cron/humanize';
+import { panelErrorMessage } from '@/core/errors/message';
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -20,6 +21,7 @@ import {
   type Tone,
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { BACKUP_TARGETS_QUERY_KEY, fetchBackupTargets } from '../api/backups';
@@ -53,7 +55,7 @@ export function TaskScheduleScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
-  const serverId = paramOf(params.serverId);
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const taskId = Number(paramOf(params.taskId));
   const { session } = useServerSession(serverId);
 
@@ -128,10 +130,7 @@ export function TaskScheduleScreen() {
       }
       await updateCronTask(session, body.value);
       const after = await fetchCronTaskDetail(session, snapshot.id);
-      if (
-        after == null ||
-        changedFields(fresh.raw, after.raw, ['spec']).length > 0
-      ) {
+      if (after == null || changedFields(fresh.raw, after.raw, ['spec']).length > 0) {
         setVerifyFailed(true);
         await detailQuery.refetch();
         return;
@@ -142,21 +141,12 @@ export function TaskScheduleScreen() {
       setToast({ message: t('cron.schedule.saved'), tone: 'success' });
       queryClient.setQueryData(cronKeys.detail(serverId, snapshot.id), after);
       await queryClient.invalidateQueries({ queryKey: cronKeys.list(serverId) });
-    } catch {
-      setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+    } catch (error) {
+      setToast({ message: panelErrorMessage(error, t('cron.toast.failed')), tone: 'danger' });
     } finally {
       setPending(false);
     }
-  }, [
-    built,
-    detailQuery,
-    pending,
-    queryClient,
-    serverId,
-    session,
-    snapshot,
-    t,
-  ]);
+  }, [built, detailQuery, pending, queryClient, serverId, session, snapshot, t]);
 
   const error = detailQuery.error;
   const gone = detailQuery.isSuccess && detailQuery.data == null;
@@ -355,7 +345,10 @@ export function TaskScheduleScreen() {
 
                 {problem != null ? (
                   <Text
-                    style={{ ...textStyle(theme, 'caption'), color: theme.color['status.dangerText'] }}
+                    style={{
+                      ...textStyle(theme, 'caption'),
+                      color: theme.color['status.dangerText'],
+                    }}
                     testID="schedule-problem"
                   >
                     {t('cron.schedule.missing')}

@@ -42,10 +42,7 @@ export const FORBIDDEN_UI_COPY: readonly string[] = POLICY.forbiddenUiCopy;
 export const FORBIDDEN_IDENTIFIERS: readonly string[] = POLICY.forbiddenIdentifiers;
 
 /** Slice that owns a routed page, or null for the base MVP. */
-export function sliceOfRoute(
-  route: string,
-  policy: SlicedRoutePolicy = POLICY,
-): string | null {
+export function sliceOfRoute(route: string, policy: SlicedRoutePolicy = POLICY): string | null {
   for (const [slice, routes] of Object.entries(policy.sliceRoutes ?? {})) {
     if (routes.includes(route)) {
       return slice;

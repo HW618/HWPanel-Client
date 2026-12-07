@@ -56,9 +56,49 @@ describe('runReadOnlyAgent', () => {
     expect(mockCall).not.toHaveBeenCalled();
   });
 
+  it('does not answer when already stopped', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      runReadOnlyAgent({
+        apiKey: 'key',
+        instance,
+        model,
+        question: '负载高吗',
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockChat).not.toHaveBeenCalled();
+  });
+
+  it('discards partial output when stopped during a tool call', async () => {
+    const controller = new AbortController();
+    mockChat.mockResolvedValueOnce(
+      answer('', [{ arguments: '{}', id: 'c1', name: 'get_dashboard_info' }]),
+    );
+    mockCall.mockImplementation(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
+
+    await expect(
+      runReadOnlyAgent({
+        apiKey: 'key',
+        instance,
+        mcp: { endpoint: 'http://panel/mcp', sessionId: 's1', token: 't', tools: [tool] },
+        model,
+        question: '负载高吗',
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('executes one allow-listed tool and feeds the result back', async () => {
     mockChat
-      .mockResolvedValueOnce(answer('', [{ arguments: '{}', id: 'c1', name: 'get_dashboard_info' }]))
+      .mockResolvedValueOnce(
+        answer('', [{ arguments: '{}', id: 'c1', name: 'get_dashboard_info' }]),
+      )
       .mockResolvedValueOnce(answer('CPU 1%'));
     mockCall.mockResolvedValue({ sessionId: 's2', text: '{"cpu":1}' });
 
@@ -76,6 +116,7 @@ describe('runReadOnlyAgent', () => {
       's1',
       'get_dashboard_info',
       {},
+      undefined,
     );
     expect(result.text).toBe('CPU 1%');
     expect(result.toolExecutions).toEqual([
@@ -89,9 +130,7 @@ describe('runReadOnlyAgent', () => {
 
   it('refuses a tool outside the client allow-list', async () => {
     mockChat
-      .mockResolvedValueOnce(
-        answer('', [{ arguments: '{}', id: 'c1', name: 'create_website' }]),
-      )
+      .mockResolvedValueOnce(answer('', [{ arguments: '{}', id: 'c1', name: 'create_website' }]))
       .mockResolvedValueOnce(answer('不能执行写入'));
 
     const result = await runReadOnlyAgent({

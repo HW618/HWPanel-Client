@@ -134,7 +134,9 @@ export function CertificateDetailScreen() {
           </Text>
         </View>
 
-        {query.isLoading && cert == null ? <Skeleton height={220} radius={theme.radius.lg} /> : null}
+        {query.isLoading && cert == null ? (
+          <Skeleton height={220} radius={theme.radius.lg} />
+        ) : null}
 
         {error != null && cert == null ? (
           <ErrorState
@@ -166,7 +168,10 @@ export function CertificateDetailScreen() {
               <View style={{ gap: theme.spacing['3'] }}>
                 <Text
                   numberOfLines={1}
-                  style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+                  style={{
+                    ...textStyle(theme, 'sectionTitle'),
+                    color: theme.color['text.primary'],
+                  }}
                 >
                   {cert.primaryDomain}
                 </Text>

@@ -239,15 +239,19 @@ function urlPatch(
 export function buildUrlContentUpdate(
   detail: CronTaskDetail,
   input: UrlContentInput,
+  spec: string,
 ): BuildResult<Record<string, unknown>> {
   if (detail.type !== 'curl') {
     return { ok: false, error: 'unsupportedType' };
+  }
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
   }
   const patch = urlPatch(detail, input);
   if (!patch.ok) {
     return patch;
   }
-  return { ok: true, value: { ...detail.raw, ...patch.value } };
+  return { ok: true, value: { ...detail.raw, ...patch.value, spec } };
 }
 
 export function buildUrlCreateBody(
@@ -300,9 +304,7 @@ export interface WebsiteContentInput {
   retainCopies: string;
 }
 
-function websitePatch(
-  input: WebsiteContentInput,
-): BuildResult<Record<string, unknown>> {
+function websitePatch(input: WebsiteContentInput): BuildResult<Record<string, unknown>> {
   if (input.name.trim().length === 0) {
     return { ok: false, error: 'emptyName' };
   }
@@ -332,6 +334,7 @@ function websitePatch(
 export function buildWebsiteContentUpdate(
   detail: CronTaskDetail,
   input: WebsiteContentInput,
+  spec: string,
 ): BuildResult<Record<string, unknown>> {
   if (detail.type !== 'website') {
     return { ok: false, error: 'unsupportedType' };
@@ -339,11 +342,14 @@ export function buildWebsiteContentUpdate(
   if (detail.sourceAccountIDs.includes(',')) {
     return { ok: false, error: 'multipleTargets' };
   }
+  if (!isValidSpec(spec)) {
+    return { ok: false, error: 'invalidSpec' };
+  }
   const patch = websitePatch(input);
   if (!patch.ok) {
     return patch;
   }
-  return { ok: true, value: { ...detail.raw, ...patch.value } };
+  return { ok: true, value: { ...detail.raw, ...patch.value, spec } };
 }
 
 export function buildWebsiteCreateBody(

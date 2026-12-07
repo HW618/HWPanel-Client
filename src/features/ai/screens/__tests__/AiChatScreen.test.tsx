@@ -18,10 +18,14 @@ import * as sessionApi from '@/features/servers/api/session';
 const params = { serverId: 'srv-1' };
 const mockPush = jest.fn();
 
-jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => params,
-  useRouter: () => ({ back: jest.fn(), push: mockPush, replace: jest.fn() }),
-}));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react') as typeof import('react');
+  return {
+    useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+    useLocalSearchParams: () => params,
+    useRouter: () => ({ back: jest.fn(), push: mockPush, replace: jest.fn() }),
+  };
+});
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
   SERVERS_QUERY_KEY: ['servers', 'list'],

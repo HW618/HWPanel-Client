@@ -49,10 +49,7 @@ const samples: readonly (readonly [string, ReactElement])[] = [
     'FeatureRow',
     <FeatureRow key="row" icon={<Text>i</Text>} onPress={() => {}} title="Websites" />,
   ],
-  [
-    'FeatureTile',
-    <FeatureTile key="tile" icon={<Text>i</Text>} label="Logs" onPress={() => {}} />,
-  ],
+  ['FeatureTile', <FeatureTile key="tile" icon={<Text>i</Text>} label="Logs" onPress={() => {}} />],
 ];
 
 describe.each(MODES)('%s mode', (mode) => {

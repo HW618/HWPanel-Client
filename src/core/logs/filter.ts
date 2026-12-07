@@ -86,10 +86,7 @@ export function statusCodeOf(line: string): number | null {
  * Apply keyword and (access-log only) status-class filters to loaded lines.
  * Empty results are a valid "no match in loaded range", not an error.
  */
-export function filterLogLines(
-  lines: readonly string[],
-  options: LogFilterOptions = {},
-): string[] {
+export function filterLogLines(lines: readonly string[], options: LogFilterOptions = {}): string[] {
   const keyword = options.keyword?.trim() ?? '';
   const needle = options.caseSensitive ? keyword : keyword.toLowerCase();
   const classFilter = options.statusClass ?? null;
@@ -129,8 +126,7 @@ export function prependOlderLines(
   loaded: readonly string[],
   older: readonly string[],
 ): AppendedLog {
-  const boundary =
-    older.length > 0 && loaded.length > 0 && older[older.length - 1] === loaded[0];
+  const boundary = older.length > 0 && loaded.length > 0 && older[older.length - 1] === loaded[0];
   const fresh = boundary ? older.slice(0, -1) : [...older];
   return { appended: fresh.length, lines: [...fresh, ...loaded] };
 }

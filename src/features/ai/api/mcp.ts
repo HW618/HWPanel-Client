@@ -42,9 +42,16 @@ async function postRpc(
   sessionId: string,
   body: Record<string, unknown>,
   timeoutMs = 20_000,
+  signal?: AbortSignal,
 ): Promise<RpcResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted === true) {
+    controller.abort();
+  } else {
+    signal?.addEventListener('abort', onAbort);
+  }
   try {
     let response: Response;
     try {
@@ -84,7 +91,8 @@ async function postRpc(
     } catch {
       throw new McpError('protocol', 'MCP response is not JSON-RPC');
     }
-    const record = typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : {};
+    const record =
+      typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : {};
     if (record.error != null) {
       const error = record.error as { message?: unknown };
       throw new McpError(
@@ -95,6 +103,7 @@ async function postRpc(
     return { json, sessionId: nextSession };
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -106,29 +115,54 @@ function resultOf(json: unknown): Record<string, unknown> {
 }
 
 /** initialize + notifications/initialized + tools/list (streamable HTTP). */
-export async function mcpHandshake(endpoint: string, token: string): Promise<McpHandshake> {
-  const init = await postRpc(endpoint, token, '', {
-    id: 1,
-    method: 'initialize',
-    params: {
-      capabilities: {},
-      clientInfo: { name: 'HWPanel', version: '0.1.0' },
-      protocolVersion: '2024-11-05',
+export async function mcpHandshake(
+  endpoint: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<McpHandshake> {
+  const init = await postRpc(
+    endpoint,
+    token,
+    '',
+    {
+      id: 1,
+      method: 'initialize',
+      params: {
+        capabilities: {},
+        clientInfo: { name: 'HWPanel', version: '0.1.0' },
+        protocolVersion: '2024-11-05',
+      },
     },
-  });
+    20_000,
+    signal,
+  );
   const initResult = resultOf(init.json);
   const serverInfo = initResult.serverInfo as { name?: unknown } | undefined;
   const protocolVersion =
     typeof initResult.protocolVersion === 'string' ? initResult.protocolVersion : '';
   const sessionId = init.sessionId;
 
-  await postRpc(endpoint, token, sessionId, { method: 'notifications/initialized' });
+  await postRpc(
+    endpoint,
+    token,
+    sessionId,
+    { method: 'notifications/initialized' },
+    20_000,
+    signal,
+  );
 
-  const list = await postRpc(endpoint, token, sessionId, {
-    id: 2,
-    method: 'tools/list',
-    params: {},
-  });
+  const list = await postRpc(
+    endpoint,
+    token,
+    sessionId,
+    {
+      id: 2,
+      method: 'tools/list',
+      params: {},
+    },
+    20_000,
+    signal,
+  );
   const listResult = resultOf(list.json);
   const rawTools = Array.isArray(listResult.tools) ? listResult.tools : [];
   const tools: AiToolDefinition[] = [];
@@ -186,12 +220,20 @@ export async function mcpCallTool(
   sessionId: string,
   name: string,
   args: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<McpCallResult> {
-  const response = await postRpc(endpoint, token, sessionId, {
-    id: Date.now(),
-    method: 'tools/call',
-    params: { arguments: args, name },
-  });
+  const response = await postRpc(
+    endpoint,
+    token,
+    sessionId,
+    {
+      id: Date.now(),
+      method: 'tools/call',
+      params: { arguments: args, name },
+    },
+    20_000,
+    signal,
+  );
   const result = resultOf(response.json);
   if (result.isError === true) {
     const text = textOfContent(result.content);

@@ -27,14 +27,7 @@ export type FeatureCatalogKey =
  * `src/core/scope/policy.json`.
  */
 export type FeatureCatalogId =
-  | 'website'
-  | 'logs'
-  | 'tasks'
-  | 'containers'
-  | 'apps'
-  | 'toolbox'
-  | 'ssh'
-  | 'ai';
+  'website' | 'logs' | 'tasks' | 'containers' | 'apps' | 'toolbox' | 'ssh' | 'ai';
 
 export interface FeatureCatalogItem {
   id: FeatureCatalogId;

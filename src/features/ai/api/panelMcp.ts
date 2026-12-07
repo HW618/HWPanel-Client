@@ -21,9 +21,7 @@ function textOf(value: unknown): string {
 
 export function parsePanelMcpStatus(payload: unknown): PanelMcpStatus {
   const data =
-    typeof payload === 'object' && payload !== null
-      ? (payload as Record<string, unknown>)
-      : {};
+    typeof payload === 'object' && payload !== null ? (payload as Record<string, unknown>) : {};
   return {
     containerName: textOf(data.containerName),
     dockerImage: textOf(data.dockerImage),

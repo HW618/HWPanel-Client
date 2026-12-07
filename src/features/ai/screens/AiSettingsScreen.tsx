@@ -26,7 +26,7 @@ import { SwitchServerSheet } from '@/features/servers/components/SwitchServerShe
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
-import { mcpHandshake } from '../api/mcp';
+import { McpError, mcpHandshake } from '../api/mcp';
 import { ModelRequestError, chatCompletion } from '../api/model';
 import { fetchPanelMcpStatus } from '../api/panelMcp';
 import type { AiToolDefinition } from '../api/types';
@@ -95,6 +95,14 @@ export function AiSettingsScreen() {
 
   useEffect(() => {
     let active = true;
+    // Drop the previous panel's connection test results and drafts.
+    setTools(null);
+    setModelOk(null);
+    setMcpOk(null);
+    setModelError(null);
+    setMcpError(null);
+    setApiKey('');
+    setMcpToken('');
     void (async () => {
       const [model, key, mcp, token] = await Promise.all([
         loadModelSettings(),
@@ -158,6 +166,8 @@ export function AiSettingsScreen() {
         setApiKey('');
       }
       setToast({ message: t('ai.saved'), tone: 'success' });
+    } catch {
+      setModelError(t('ai.saveFailed'));
     } finally {
       setSavingModel(false);
     }
@@ -203,6 +213,8 @@ export function AiSettingsScreen() {
         setMcpToken('');
       }
       setToast({ message: t('ai.saved'), tone: 'success' });
+    } catch {
+      setMcpError(t('ai.saveFailed'));
     } finally {
       setSavingMcp(false);
     }
@@ -217,7 +229,8 @@ export function AiSettingsScreen() {
     }
     setTestingMcp(true);
     try {
-      const token = mcpToken.trim().length > 0 ? mcpToken.trim() : ((await loadMcpToken(serverId)) ?? '');
+      const token =
+        mcpToken.trim().length > 0 ? mcpToken.trim() : ((await loadMcpToken(serverId)) ?? '');
       const handshake = await mcpHandshake(mcpEndpoint.trim(), token);
       setTools(handshake.tools);
       setMcpOk(
@@ -226,8 +239,14 @@ export function AiSettingsScreen() {
           tools: handshake.tools.length,
         }),
       );
-    } catch {
-      setMcpError(t('ai.error.mcpAuth'));
+    } catch (error) {
+      if (error instanceof McpError && error.kind === 'auth') {
+        setMcpError(t('ai.error.mcpAuth'));
+      } else if (error instanceof McpError && error.kind === 'network') {
+        setMcpError(t('ai.error.mcpNetwork'));
+      } else {
+        setMcpError(t('ai.error.mcpProtocol'));
+      }
     } finally {
       setTestingMcp(false);
     }
@@ -328,9 +347,7 @@ export function AiSettingsScreen() {
 
         <Card testID="ai-model-card">
           <View style={{ gap: theme.spacing['3'] }}>
-            <Text
-              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
               {t('ai.modelSection')}
             </Text>
             <TextField
@@ -376,6 +393,7 @@ export function AiSettingsScreen() {
             <View style={{ flexDirection: 'row', gap: theme.spacing['3'] }}>
               <View style={{ flex: 1 }}>
                 <Button
+                  disabled={savingModel}
                   fullWidth
                   label={testingModel ? t('ai.testing') : t('ai.testModel')}
                   loading={testingModel}
@@ -388,6 +406,7 @@ export function AiSettingsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
+                  disabled={testingModel}
                   fullWidth
                   label={t('ai.saveModel')}
                   loading={savingModel}
@@ -412,9 +431,7 @@ export function AiSettingsScreen() {
 
         <Card testID="ai-mcp-card">
           <View style={{ gap: theme.spacing['3'] }}>
-            <Text
-              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
               {t('ai.mcpSection')}
             </Text>
 
@@ -504,17 +521,11 @@ export function AiSettingsScreen() {
 
             {tools != null ? (
               <View style={{ gap: theme.spacing['1'] }} testID="ai-mcp-tools">
-                <Text
-                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                >
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                   {t('ai.mcpTools')}
                 </Text>
-                <Text
-                  style={{ ...textStyle(theme, 'code'), color: theme.color['text.secondary'] }}
-                >
-                  {tools.length > 0
-                    ? tools.map((tool) => tool.name).join('\n')
-                    : t('ai.noTools')}
+                <Text style={{ ...textStyle(theme, 'code'), color: theme.color['text.secondary'] }}>
+                  {tools.length > 0 ? tools.map((tool) => tool.name).join('\n') : t('ai.noTools')}
                 </Text>
               </View>
             ) : null}
@@ -522,6 +533,7 @@ export function AiSettingsScreen() {
             <View style={{ flexDirection: 'row', gap: theme.spacing['3'] }}>
               <View style={{ flex: 1 }}>
                 <Button
+                  disabled={savingMcp}
                   fullWidth
                   label={testingMcp ? t('ai.testing') : t('ai.testMcp')}
                   loading={testingMcp}
@@ -534,6 +546,7 @@ export function AiSettingsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
+                  disabled={testingMcp}
                   fullWidth
                   label={t('ai.saveMcp')}
                   loading={savingMcp}
@@ -544,7 +557,6 @@ export function AiSettingsScreen() {
                 />
               </View>
             </View>
-
           </View>
         </Card>
 

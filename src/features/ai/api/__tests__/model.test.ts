@@ -24,7 +24,11 @@ describe('chatCompletion', () => {
             message: {
               content: 'ok',
               tool_calls: [
-                { function: { arguments: '{"a":1}', name: 'list_nodes' }, id: 'c1', type: 'function' },
+                {
+                  function: { arguments: '{"a":1}', name: 'list_nodes' },
+                  id: 'c1',
+                  type: 'function',
+                },
               ],
             },
           },
@@ -61,7 +65,10 @@ describe('chatCompletion', () => {
 
     const body = JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string);
     expect(body.tools).toEqual([
-      { function: { description: 'd', name: 'list_nodes', parameters: { type: 'object' } }, type: 'function' },
+      {
+        function: { description: 'd', name: 'list_nodes', parameters: { type: 'object' } },
+        type: 'function',
+      },
     ]);
   });
 

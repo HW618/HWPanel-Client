@@ -93,9 +93,7 @@ export async function fetchSshLoginLogs(
   );
 }
 
-export async function fetchSystemLogStatus(
-  session: PanelSession,
-): Promise<SystemLogStatus> {
+export async function fetchSystemLogStatus(session: PanelSession): Promise<SystemLogStatus> {
   return parseSystemLogStatus(
     await requestOrThrow(session, { method: 'GET', path: '/logs/system/status' }),
   );

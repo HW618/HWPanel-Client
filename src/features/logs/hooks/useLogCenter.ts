@@ -47,12 +47,7 @@ export interface LogCenterResult {
 }
 
 type CenterSource =
-  | 'panel-ops'
-  | 'panel-login'
-  | 'runtime-core'
-  | 'runtime-agent'
-  | 'host'
-  | 'ssh-login';
+  'panel-ops' | 'panel-login' | 'runtime-core' | 'runtime-agent' | 'host' | 'ssh-login';
 
 interface CenterPage {
   lines: string[];
@@ -123,12 +118,7 @@ export function useLogCenter(
         system: true,
       }));
     },
-    queryKey: [
-      ...logKeys.system(serverId, service, undefined),
-      'center',
-      source,
-      lineCount,
-    ],
+    queryKey: [...logKeys.system(serverId, service, undefined), 'center', source, lineCount],
     retry: false,
     staleTime: 0,
   });
@@ -149,7 +139,13 @@ export function useLogCenter(
     cursor: '',
   });
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderErrorState, setOlderErrorState] = useState<{
+    key: string;
+    error: unknown;
+  } | null>(null);
   const inFlight = useRef(false);
+
+  const olderError = olderErrorState?.key === scopeKey ? olderErrorState.error : null;
 
   const olderLines = useMemo(
     () => (olderState.key === scopeKey ? olderState.lines : []),
@@ -209,6 +205,9 @@ export function useLogCenter(
         setOlder((current) => prependOlderLines(current, older).lines);
         setPageState({ key: scopeKey, page: olderPage + 1 });
       }
+    } catch (error) {
+      // Surface the failure instead of leaving an unhandled rejection.
+      setOlderErrorState({ error, key: scopeKey });
     } finally {
       inFlight.current = false;
       setLoadingOlder(false);
@@ -236,6 +235,8 @@ export function useLogCenter(
     state = stateFromError(primary.error);
   } else if (statusQuery.error != null) {
     state = stateFromError(statusQuery.error);
+  } else if (olderError != null) {
+    state = stateFromError(olderError);
   } else if (primary.isLoading) {
     state = 'loading';
   } else if (system) {
@@ -254,6 +255,7 @@ export function useLogCenter(
     setOlderState({ key: scopeKey, lines: [] });
     setPageState({ key: scopeKey, page: 2 });
     setCursorState({ cursor: '', key: scopeKey });
+    setOlderErrorState(null);
     await primary.refetch();
     if (system) {
       await statusQuery.refetch();
@@ -322,16 +324,20 @@ export function useSiteLogs(
     page: null,
   });
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderErrorState, setOlderErrorState] = useState<{
+    key: string;
+    error: unknown;
+  } | null>(null);
   const inFlight = useRef(false);
+
+  const olderError = olderErrorState?.key === scopeKey ? olderErrorState.error : null;
 
   const olderLines = useMemo(
     () => (olderState.key === scopeKey ? olderState.lines : []),
     [olderState, scopeKey],
   );
   const currentPage =
-    (oldestState.key === scopeKey ? oldestState.page : null) ??
-    tailQuery.data?.pageNumber ??
-    null;
+    (oldestState.key === scopeKey ? oldestState.page : null) ?? tailQuery.data?.pageNumber ?? null;
 
   const tailLines = useMemo(() => {
     const page = tailQuery.data?.page;
@@ -354,12 +360,12 @@ export function useSiteLogs(
       const older = page.enable ? splitLogLines(page.content) : [];
       setOlderState((current) => ({
         key: scopeKey,
-        lines: prependOlderLines(
-          current.key === scopeKey ? current.lines : [],
-          older,
-        ).lines,
+        lines: prependOlderLines(current.key === scopeKey ? current.lines : [], older).lines,
       }));
       setOldestState({ key: scopeKey, page: currentPage - 1 });
+    } catch (error) {
+      // Surface the failure instead of leaving an unhandled rejection.
+      setOlderErrorState({ error, key: scopeKey });
     } finally {
       inFlight.current = false;
       setLoadingOlder(false);
@@ -369,6 +375,7 @@ export function useSiteLogs(
   const refresh = useCallback(async () => {
     setOlderState({ key: scopeKey, lines: [] });
     setOldestState({ key: scopeKey, page: null });
+    setOlderErrorState(null);
     await tailQuery.refetch();
   }, [scopeKey, tailQuery]);
 
@@ -377,6 +384,8 @@ export function useSiteLogs(
   let state: LogViewState;
   if (tailQuery.error != null) {
     state = stateFromError(tailQuery.error);
+  } else if (olderError != null) {
+    state = stateFromError(olderError);
   } else if (tailQuery.isLoading || tailQuery.data == null) {
     state = 'loading';
   } else {

@@ -31,10 +31,9 @@ export interface AccessSignal {
   message?: string;
 }
 
-const UNSUPPORTED_RE =
-  /unsupported|not\s+supported|not\s+implemented|version|版本|不支持|未实现/i;
+const UNSUPPORTED_RE = /unsupported|not\s+supported|not\s+implemented|不支持|未实现/i;
 const PERMISSION_RE =
-  /permission|forbidden|access\s+denied|denied|unauthori[sz]ed\s+role|无权限|没有权限|权限不足|拒绝访问/i;
+  /forbidden|access\s+denied|unauthori[sz]ed\s+role|无权限|没有权限|权限不足|拒绝访问/i;
 
 /**
  * Classify a panel response as permission / unsupported when it carries a

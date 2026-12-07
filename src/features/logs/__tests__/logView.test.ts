@@ -96,17 +96,15 @@ describe('log line formatting', () => {
       }),
     ).toBe('[2026-12-01 08:00:00] root@10.0.0.4:22 password (Success)');
 
-    expect(formatSystemLine({ message: 'started', priority: '6', service: 'docker', time: '08:00' })).toBe(
-      '[08:00] [6/docker] started',
-    );
+    expect(
+      formatSystemLine({ message: 'started', priority: '6', service: 'docker', time: '08:00' }),
+    ).toBe('[08:00] [6/docker] started');
   });
 });
 
 describe('loadSiteLogTail', () => {
   it('returns page 1 when the file fits in one page', async () => {
-    const result = await loadSiteLogTail(async () =>
-      page({ content: 'a\nb', end: true }),
-    );
+    const result = await loadSiteLogTail(async () => page({ content: 'a\nb', end: true }));
     expect(result.pageNumber).toBe(1);
     expect(result.page.content).toBe('a\nb');
     expect(result.truncated).toBe(false);

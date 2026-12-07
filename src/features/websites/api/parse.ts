@@ -201,8 +201,7 @@ export function parseProxyRules(payload: unknown): ProxyRule[] {
       proxyHost: textOf(item.proxyHost),
       proxyPass: textOf(item.proxyPass),
       proxySSLName: textOf(item.proxySSLName),
-      replaces:
-        Object.keys(replaces).length > 0 ? (replaces as Record<string, string>) : null,
+      replaces: Object.keys(replaces).length > 0 ? (replaces as Record<string, string>) : null,
       sni: boolOf(item.sni),
       sslVerify: boolOf(item.sslVerify),
     };

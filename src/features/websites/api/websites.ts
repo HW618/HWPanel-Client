@@ -130,7 +130,9 @@ export async function fetchWebsiteGroupId(session: PanelSession): Promise<number
   });
   if (Array.isArray(payload)) {
     const groups = payload
-      .map((raw) => (typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}))
+      .map((raw) =>
+        typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {},
+      )
       .map((group) => ({
         id: typeof group.id === 'number' ? group.id : 0,
         isDefault: group.isDefault === true,
@@ -201,7 +203,9 @@ export async function addWebsiteDomain(
 ): Promise<void> {
   await requestOrThrow(session, {
     body: {
-      domains: [{ allowFirewall: false, domain: domain.trim().toLowerCase(), port: 80, ssl: false }],
+      domains: [
+        { allowFirewall: false, domain: domain.trim().toLowerCase(), port: 80, ssl: false },
+      ],
       websiteID: websiteId,
     },
     method: 'POST',
@@ -210,10 +214,7 @@ export async function addWebsiteDomain(
 }
 
 /** R3: delete one non-primary domain by its panel id. */
-export async function deleteWebsiteDomain(
-  session: PanelSession,
-  domainId: number,
-): Promise<void> {
+export async function deleteWebsiteDomain(session: PanelSession, domainId: number): Promise<void> {
   await requestOrThrow(session, {
     body: { id: domainId },
     method: 'POST',
@@ -234,10 +235,7 @@ export async function operateWebsite(
   });
 }
 
-export async function fetchHttpsConfig(
-  session: PanelSession,
-  id: number,
-): Promise<HttpsConfig> {
+export async function fetchHttpsConfig(session: PanelSession, id: number): Promise<HttpsConfig> {
   return parseHttpsConfig(
     await requestOrThrow(session, { method: 'GET', path: `/websites/${id}/https` }),
   );
@@ -263,10 +261,7 @@ export async function bindWebsiteCertificate(
 }
 
 /** R3: turn HTTPS off for one site; the certificate itself is kept. */
-export async function disableWebsiteHttps(
-  session: PanelSession,
-  websiteId: number,
-): Promise<void> {
+export async function disableWebsiteHttps(session: PanelSession, websiteId: number): Promise<void> {
   await requestOrThrow(session, {
     body: {
       enable: false,

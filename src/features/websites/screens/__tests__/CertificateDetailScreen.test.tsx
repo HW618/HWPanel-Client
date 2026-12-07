@@ -105,9 +105,7 @@ describe('CertificateDetailScreen', () => {
 
     expect(await screen.findByText('blog.example.com')).toBeOnTheScreen();
     expect(screen.getByText('manual')).toBeOnTheScreen();
-    expect(
-      screen.getByText('blog.example.com, www.example.com'),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('blog.example.com, www.example.com')).toBeOnTheScreen();
     expect(screen.getByText('2026-12-11')).toBeOnTheScreen();
   });
 
@@ -118,9 +116,7 @@ describe('CertificateDetailScreen', () => {
     fireEvent.press(screen.getByTestId('cert-renew'));
 
     await waitFor(() => expect(mockRenew).toHaveBeenCalledWith(expect.anything(), 2));
-    expect(
-      await screen.findByText(t('websites.certs.renewAccepted')),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText(t('websites.certs.renewAccepted'))).toBeOnTheScreen();
     expect(screen.queryByText(t('websites.certs.renewConfirmed'))).toBeNull();
     expect(screen.getByTestId('cert-renew').props.accessibilityState.disabled).toBe(true);
   });

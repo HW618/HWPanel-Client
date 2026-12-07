@@ -107,10 +107,7 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
   mockFetchWebsites.mockResolvedValue([SITE]);
-  mockFetchDomains.mockResolvedValue([
-    entry(4, 'blog.example.com'),
-    entry(5, 'www.example.com'),
-  ]);
+  mockFetchDomains.mockResolvedValue([entry(4, 'blog.example.com'), entry(5, 'www.example.com')]);
   mockFetchHttps.mockResolvedValue({
     certificate: {
       autoRenew: false,
@@ -178,9 +175,7 @@ describe('DomainsScreen', () => {
     fireEvent.changeText(screen.getByTestId('domain-add-input'), 'www.example.com');
     fireEvent.press(screen.getByTestId('domain-add-submit'));
     expect(
-      screen.getByText(
-        t('websites.domains.errors.duplicate', { domain: 'www.example.com' }),
-      ),
+      screen.getByText(t('websites.domains.errors.duplicate', { domain: 'www.example.com' })),
     ).toBeOnTheScreen();
 
     fireEvent.changeText(screen.getByTestId('domain-add-input'), 'bad domain');
@@ -194,7 +189,9 @@ describe('DomainsScreen', () => {
     mockFetchDomains.mockImplementation(() => {
       reads += 1;
       return Promise.resolve(
-        reads === 1 ? [entry(4, 'blog.example.com'), entry(5, 'www.example.com')] : [entry(4, 'blog.example.com')],
+        reads === 1
+          ? [entry(4, 'blog.example.com'), entry(5, 'www.example.com')]
+          : [entry(4, 'blog.example.com')],
       );
     });
     renderScreen();
@@ -203,9 +200,7 @@ describe('DomainsScreen', () => {
     fireEvent.press(screen.getByTestId('domain-delete-5'));
 
     expect(
-      await screen.findByText(
-        t('websites.domains.deleteTitle', { domain: 'www.example.com' }),
-      ),
+      await screen.findByText(t('websites.domains.deleteTitle', { domain: 'www.example.com' })),
     ).toBeOnTheScreen();
     expect(screen.getByText(t('websites.domains.deleteBody'))).toBeOnTheScreen();
     expect(mockDelete).not.toHaveBeenCalled();

@@ -32,9 +32,7 @@ export function FormField({
 
   return (
     <View style={[{ gap: theme.spacing['2'] }, style]} testID={testID}>
-      <View
-        style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['1'] }}
-      >
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['1'] }}>
         <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.secondary'] }}>
           {label}
         </Text>

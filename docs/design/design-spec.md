@@ -167,9 +167,9 @@ HWPanel 采用 **iOS & Android 统一品牌设计语言**，在以下平台原�
 
 ## 8. 二期路线图原型（M1–M5）
 
-- 交互原型（同步快照）：[preview-roadmap.html](./preview-roadmap.html)；OpenDesign 项目 `hwpanel-mvp` 中为 `roadmap.html`。
+- OpenDesign 项目 `hwpanel-mvp` 的 `index.html` 是完整交互入口，对应 [主原型](./preview.html)。[功能页面](./preview-roadmap.html)可从主原型的快捷入口、全部功能或底部导航进入。
 - 页面、状态、字段、接口映射与验收清单：[roadmap-prototype.md](./roadmap-prototype.md)。
 - 实施切片、接口取证门禁与 PR 检查清单：[roadmap-implementation.md](../roadmap-implementation.md)。
-- 一期基线不变：`preview.html` 与 `screens/01–09` 仍是一期验收依据；二期原型只覆盖 [路线图](../roadmap.md) 的 M1–M5，不改变一期契约。
+- 一期页面验收参考 `screens/01–09` 和第 2 节。主原型同时展示[路线图](../roadmap.md)中的后续交互，产品范围和已发布能力以对应契约为准。
 - 范围与路由仍以 `docs/roadmap.md`、`contracts/local/routes.md`、`src/core/scope/policy.json` 为准。原型中的新路由、新文案（如 `/ai`、「AI 助手」「新建任务」）**尚未进入白名单**，对应切片必须先更新契约/范围策略并加回归用例。
 - 原型中的顶部「演示」胶囊只用于评审空态/错误态，不是产品功能；实现时由真实数据和错误分类驱动。

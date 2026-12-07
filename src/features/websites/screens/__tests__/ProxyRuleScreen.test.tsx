@@ -133,6 +133,7 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams.ruleIndex = '1';
+  delete mockParams.ruleName;
   mockListServers.mockResolvedValue([record()]);
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
@@ -207,6 +208,33 @@ describe('ProxyRuleScreen', () => {
     expect(await screen.findByTestId('proxy-rule-readonly')).toBeOnTheScreen();
     expect(screen.queryByTestId('proxy-rule-preview')).toBeNull();
     expect(screen.queryByTestId('proxy-rule-path-input')).toBeNull();
+  });
+
+  it('keeps the rule by name when a path edit changes its sort position', async () => {
+    mockParams.ruleIndex = '2';
+    mockParams.ruleName = 'api';
+    let reads = 0;
+    mockFetchProxyRules.mockImplementation(() => {
+      reads += 1;
+      return Promise.resolve(
+        reads === 1
+          ? [rootRule(), rule({ match: '/a', name: 'alpha' }), rule({ match: '/z', name: 'api' })]
+          : [rootRule(), rule({ match: '/a', name: 'alpha' }), rule({ match: '/0', name: 'api' })],
+      );
+    });
+
+    renderScreen();
+    expect(await screen.findByDisplayValue('/z')).toBeOnTheScreen();
+
+    fireEvent.changeText(screen.getByTestId('proxy-rule-path-input'), '/0');
+    fireEvent.press(screen.getByTestId('proxy-rule-preview'));
+    fireEvent.press(screen.getByTestId('proxy-rule-confirm'));
+
+    await waitFor(() => expect(mockUpdateProxyRule).toHaveBeenCalledTimes(1));
+    // Sorted order is now ['/', '/0', '/a']: index 2 is alpha, but the name
+    // still resolves to the saved api rule.
+    expect(await screen.findByDisplayValue('/0')).toBeOnTheScreen();
+    expect(screen.queryByDisplayValue('/a')).toBeNull();
   });
 
   it('shows a missing-rule state for out-of-range indexes', async () => {

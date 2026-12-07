@@ -42,9 +42,7 @@ export function useCronFailure(serverId: string, enabled: boolean) {
     }
     const records = recordsQuery.data ?? [];
     const record =
-      records.find(
-        (item) => item.status === 'Failed' && item.startTime === task.lastRecordTime,
-      ) ??
+      records.find((item) => item.status === 'Failed' && item.startTime === task.lastRecordTime) ??
       records.find((item) => item.status === 'Failed') ??
       null;
     return {

@@ -65,6 +65,13 @@ export class AgentError extends Error {
   }
 }
 
+/** Abort is not an answer: the caller must discard any partial output. */
+function abortError(): Error {
+  const error = new Error('agent aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
 function systemPrompt(instanceName: string): string {
   return [
     '你是 HWPanel 当前实例的只读运维问答。',
@@ -122,7 +129,14 @@ async function executeTool(
   }
 
   try {
-    const result = await mcpCallTool(mcp.endpoint, mcp.token, mcp.sessionId, call.name, args);
+    const result = await mcpCallTool(
+      mcp.endpoint,
+      mcp.token,
+      mcp.sessionId,
+      call.name,
+      args,
+      input.signal,
+    );
     executions.push({
       arguments: call.arguments,
       name: call.name,
@@ -138,6 +152,10 @@ async function executeTool(
     });
     return { ok: true, sessionId: result.sessionId, text: result.text };
   } catch (error) {
+    // A user-initiated stop must end the run, not be recorded as a failed tool.
+    if (input.signal?.aborted === true) {
+      throw abortError();
+    }
     if (error instanceof McpError && error.kind === 'auth') {
       throw new AgentError('mcp', 'MCP credential rejected');
     }
@@ -166,7 +184,9 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
   ];
   const executions: AiToolExecution[] = [];
   const allowed = new Set(
-    (input.mcp?.tools ?? []).map((tool) => tool.name).filter((name) => READ_ONLY_TOOL_ALLOWLIST.has(name)),
+    (input.mcp?.tools ?? [])
+      .map((tool) => tool.name)
+      .filter((name) => READ_ONLY_TOOL_ALLOWLIST.has(name)),
   );
   const tools = (input.mcp?.tools ?? []).filter((tool) => allowed.has(tool.name));
   const deadline = Date.now() + AGENT_TIMEOUT_MS;
@@ -175,7 +195,10 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
   let lastText = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    if (Date.now() > deadline || input.signal?.aborted === true) {
+    if (input.signal?.aborted === true) {
+      throw abortError();
+    }
+    if (Date.now() > deadline) {
       return { sessionId, text: lastText, toolExecutions: executions, truncated: true };
     }
     let reply;
@@ -196,6 +219,9 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
       throw error;
     }
     lastText = reply.content;
+    if (input.signal?.aborted) {
+      throw abortError();
+    }
 
     if (reply.toolCalls.length === 0 || input.mcp == null) {
       return { sessionId, text: reply.content, toolExecutions: executions, truncated: false };
@@ -223,5 +249,8 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
     }
   }
 
+  if (input.signal?.aborted) {
+    throw abortError();
+  }
   return { sessionId, text: lastText, toolExecutions: executions, truncated: true };
 }

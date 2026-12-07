@@ -111,7 +111,8 @@ export function SshScreen() {
         : data.isActive
           ? t('toolbox.ssh.running')
           : t('toolbox.ssh.stopped');
-  const statusTone = data == null ? 'warning' : !data.isExist ? 'danger' : data.isActive ? 'success' : 'warning';
+  const statusTone =
+    data == null ? 'warning' : !data.isExist ? 'danger' : data.isActive ? 'success' : 'warning';
 
   return (
     <View style={{ backgroundColor: theme.color['bg.canvas'], flex: 1 }}>
@@ -264,8 +265,16 @@ export function SshScreen() {
                     {t('toolbox.ssh.auth')}
                   </Text>
                   {row(t('toolbox.ssh.pubkey'), authText(data.pubkeyAuthentication), 'ssh-pubkey')}
-                  {row(t('toolbox.ssh.password'), authText(data.passwordAuthentication), 'ssh-password')}
-                  {row(t('toolbox.ssh.rootLogin'), authText(data.permitRootLogin), 'ssh-root-login')}
+                  {row(
+                    t('toolbox.ssh.password'),
+                    authText(data.passwordAuthentication),
+                    'ssh-password',
+                  )}
+                  {row(
+                    t('toolbox.ssh.rootLogin'),
+                    authText(data.permitRootLogin),
+                    'ssh-root-login',
+                  )}
                   {row(t('toolbox.ssh.useDns'), authText(data.useDNS), 'ssh-use-dns')}
                 </View>
               </Card>
@@ -275,9 +284,7 @@ export function SshScreen() {
 
         <Card testID="ssh-disabled-ops">
           <View style={{ gap: theme.spacing['2'] }}>
-            <Text
-              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
               {t('toolbox.ssh.disabledOps')}
             </Text>
             <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
@@ -292,9 +299,7 @@ export function SshScreen() {
 
         <Card testID="ssh-logins">
           <View style={{ gap: theme.spacing['2'] }}>
-            <Text
-              style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
-            >
+            <Text style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}>
               {t('toolbox.ssh.recent')}
             </Text>
 
@@ -332,7 +337,11 @@ export function SshScreen() {
                 testID="ssh-login-row"
               >
                 <View
-                  style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}
+                  style={{
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                  }}
                 >
                   <Text
                     numberOfLines={1}
@@ -357,7 +366,11 @@ export function SshScreen() {
                   </Text>
                 </View>
                 <View
-                  style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}
+                  style={{
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                  }}
                 >
                   <Text
                     numberOfLines={1}
@@ -371,7 +384,9 @@ export function SshScreen() {
                     {' · '}
                     {item.authMode || t('toolbox.ssh.none')}
                   </Text>
-                  <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}>
+                  <Text
+                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+                  >
                     {item.date}
                   </Text>
                 </View>

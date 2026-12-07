@@ -5,14 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import {
-  Banner,
-  Card,
-  EmptyState,
-  IconButton,
-  SegmentedControl,
-  textStyle,
-} from '@/core/ui';
+import { Banner, Card, EmptyState, IconButton, SegmentedControl, textStyle } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 
 import { listAudit, type AuditRecord } from '../audit';
@@ -42,9 +35,7 @@ export function AiAuditScreen() {
     }, []),
   );
 
-  const visible = (records ?? []).filter(
-    (record) => filter === 'all' || record.kind === filter,
-  );
+  const visible = (records ?? []).filter((record) => filter === 'all' || record.kind === filter);
 
   return (
     <View style={{ backgroundColor: theme.color['bg.canvas'], flex: 1 }}>

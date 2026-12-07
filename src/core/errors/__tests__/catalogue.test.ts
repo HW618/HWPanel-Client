@@ -118,6 +118,26 @@ describe('errorFromEnvelope', () => {
     expect(error.message).toContain('请升级面板');
   });
 
+  it('keeps an IP-denied 401 as forbidden-ip, not permission', () => {
+    const error = errorFromEnvelope({ code: 401, data: null, message: 'IP access denied' }, 200);
+    expect(error.kind).toBe('forbidden-ip');
+  });
+
+  it('keeps ordinary 500 errors out of permission/unsupported', () => {
+    const version = errorFromEnvelope(
+      { code: 500, data: null, message: 'openresty version 1.21 reload failed' },
+      200,
+    );
+    expect(version.kind).toBe('business');
+    expect(version.retryable).toBe(true);
+
+    const file = errorFromEnvelope(
+      { code: 500, data: null, message: 'permission denied: /var/log/nginx' },
+      200,
+    );
+    expect(file.kind).toBe('business');
+  });
+
   it('maps the real v2.5.1 API-Key messages to their specific copy', () => {
     const disabled = errorFromEnvelope(
       { code: 401, data: null, message: 'API access disabled' },

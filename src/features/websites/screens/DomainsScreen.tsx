@@ -127,9 +127,11 @@ export function DomainsScreen() {
       result.error instanceof PanelRequestError
         ? result.error.panelError.message
         : t('websites.create.errors.unknown');
-    setDraftError(/already used|已存在/i.test(message)
-      ? t('websites.domains.errors.duplicate', { domain: normalizeDomain(draft) })
-      : message);
+    setDraftError(
+      /already used|已存在/i.test(message)
+        ? t('websites.domains.errors.duplicate', { domain: normalizeDomain(draft) })
+        : message,
+    );
   };
 
   const askDelete = async (entry: WebsiteDomainEntry) => {
@@ -226,7 +228,9 @@ export function DomainsScreen() {
           />
         ) : null}
 
-        {query.isLoading && domains.length === 0 ? <Skeleton height={160} radius={theme.radius.lg} /> : null}
+        {query.isLoading && domains.length === 0 ? (
+          <Skeleton height={160} radius={theme.radius.lg} />
+        ) : null}
 
         {actionError != null ? (
           <Banner message={actionError} testID="domains-error" tone="danger" />
@@ -246,11 +250,16 @@ export function DomainsScreen() {
                 <View style={{ flex: 1, gap: theme.spacing['1'] }}>
                   <Text
                     numberOfLines={1}
-                    style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}
+                    style={{
+                      ...textStyle(theme, 'bodyMedium'),
+                      color: theme.color['text.primary'],
+                    }}
                   >
                     {entry.domain}
                   </Text>
-                  <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                  <Text
+                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                  >
                     {normalizeDomain(entry.domain) === normalizeDomain(primaryDomain)
                       ? t('websites.domains.primary')
                       : `${entry.port}`}
@@ -267,7 +276,9 @@ export function DomainsScreen() {
                     variant="secondary"
                   />
                 ) : (
-                  <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                  <Text
+                    style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                  >
                     {normalizeDomain(entry.domain) === normalizeDomain(primaryDomain)
                       ? t('websites.domains.protectedPrimary')
                       : t('websites.domains.protectedLast')}
@@ -280,7 +291,9 @@ export function DomainsScreen() {
 
         <Card>
           <View style={{ gap: theme.spacing['3'] }}>
-            <Text style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}>
+            <Text
+              style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+            >
               {t('websites.domains.add')}
             </Text>
             <TextField
@@ -306,7 +319,9 @@ export function DomainsScreen() {
 
         <Card testID="domains-coverage">
           <View style={{ gap: theme.spacing['2'] }}>
-            <Text style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}>
+            <Text
+              style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+            >
               {t('websites.domains.coverageTitle')}
             </Text>
             {coverage.length === 0 || https?.certificate == null ? (

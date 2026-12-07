@@ -52,6 +52,7 @@ jest.mock('../../api/backups', () => ({
 }));
 
 const mockGetServer = registryApi.getServer as jest.Mock;
+const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockCreate = cronApi.createCronTask as jest.Mock;
 const mockDetail = cronApi.fetchCronTaskDetail as jest.Mock;
@@ -118,10 +119,11 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockListServers.mockResolvedValue([server()]);
   delete params.taskId;
   mockGetServer.mockResolvedValue(server());
   mockOpenSession.mockResolvedValue({});
-  mockNext.mockResolvedValue(['2026-12-02 03:00:00']);
+  mockNext.mockResolvedValue(['2099-12-02 03:00:00']);
   mockCreate.mockResolvedValue(undefined);
   mockUpdate.mockResolvedValue(undefined);
 });
@@ -164,7 +166,7 @@ describe('TaskFormScreen', () => {
     });
 
     renderScreen();
-    await screen.findByText('2026-12-02 03:00');
+    await screen.findByText('2099-12-02 03:00');
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'http://127.0.0.1/health');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -191,7 +193,7 @@ describe('TaskFormScreen', () => {
 
   it('does not submit an invalid URL', async () => {
     renderScreen();
-    await screen.findByText('2026-12-02 03:00');
+    await screen.findByText('2099-12-02 03:00');
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'not-a-url');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -211,7 +213,9 @@ describe('TaskFormScreen', () => {
 
     renderScreen();
     await waitFor(() =>
-      expect(screen.getByTestId('task-form-url-input')).toHaveDisplayValue('http://127.0.0.1/health'),
+      expect(screen.getByTestId('task-form-url-input')).toHaveDisplayValue(
+        'http://127.0.0.1/health',
+      ),
     );
     fireEvent.changeText(screen.getByTestId('task-form-retry-input'), '3');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -224,6 +228,37 @@ describe('TaskFormScreen', () => {
           unknownField: 'keep',
           urlItems: [{ header: 'probe', url: 'http://127.0.0.1/health' }],
         }),
+      ),
+    );
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('includes the edited schedule in the content update instead of dropping it', async () => {
+    params.taskId = '7';
+    const base = urlDetail();
+    let current: Record<string, unknown> & { spec: string } = {
+      ...base,
+      raw: { ...(base.raw as Record<string, unknown>), spec: '0 3 * * *' },
+      spec: '0 3 * * *',
+    };
+    mockDetail.mockImplementation(async () => current);
+    mockUpdate.mockImplementation(async (_session, body: Record<string, unknown>) => {
+      current = { ...current, raw: body, spec: String(body.spec) };
+    });
+
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('task-form-url-input')).toHaveDisplayValue(
+        'http://127.0.0.1/health',
+      ),
+    );
+    fireEvent.changeText(screen.getByTestId('task-form-schedule-editor-hour-input'), '4');
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ spec: '0 4 * * *' }),
       ),
     );
     await waitFor(() => expect(mockBack).toHaveBeenCalled());

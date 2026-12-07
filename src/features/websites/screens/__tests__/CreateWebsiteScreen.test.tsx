@@ -186,11 +186,7 @@ describe('CreateWebsiteScreen', () => {
     fireEvent.press(screen.getByTestId('website-create-preview'));
     fireEvent.press(screen.getByTestId('website-create-confirm'));
 
-    expect(
-      await screen.findByTestId('website-create-sheet-error'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getAllByText(t('websites.create.errors.aliasExists')).length,
-    ).toBeGreaterThan(0);
+    expect(await screen.findByTestId('website-create-sheet-error')).toBeOnTheScreen();
+    expect(screen.getAllByText(t('websites.create.errors.aliasExists')).length).toBeGreaterThan(0);
   });
 });

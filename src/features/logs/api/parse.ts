@@ -30,7 +30,10 @@ function itemsOf(payload: unknown): unknown[] {
 
 function pageOf<T>(raw: unknown, map: (record: UnknownRecord) => T): PanelLogPage<T> {
   const payload = recordOf(raw);
-  return { items: itemsOf(payload).map((item) => map(recordOf(item))), total: numOf(payload.total) };
+  return {
+    items: itemsOf(payload).map((item) => map(recordOf(item))),
+    total: numOf(payload.total),
+  };
 }
 
 /**
@@ -119,5 +122,7 @@ export function parseSiteLogPage(payload: unknown): SiteLogPage {
 }
 
 export function parseStringList(payload: unknown): string[] {
-  return Array.isArray(payload) ? payload.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(payload)
+    ? payload.filter((item): item is string => typeof item === 'string')
+    : [];
 }

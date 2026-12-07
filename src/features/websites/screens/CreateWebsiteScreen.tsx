@@ -151,9 +151,9 @@ export function CreateWebsiteScreen() {
       result.error instanceof PanelRequestError
         ? result.error.panelError.message
         : t('websites.create.errors.unknown');
-    switch (result.error instanceof PanelRequestError
-      ? classifyWebsiteWriteMessage(message)
-      : 'unknown') {
+    switch (
+      result.error instanceof PanelRequestError ? classifyWebsiteWriteMessage(message) : 'unknown'
+    ) {
       case 'aliasExists':
         setSubmitError(t('websites.create.errors.aliasExists'));
         break;
@@ -284,11 +284,7 @@ export function CreateWebsiteScreen() {
                 tone="info"
               />
               {submitError ? (
-                <Banner
-                  message={submitError}
-                  testID="website-create-error"
-                  tone="danger"
-                />
+                <Banner message={submitError} testID="website-create-error" tone="danger" />
               ) : null}
             </View>
           </Card>
@@ -364,7 +360,9 @@ export function CreateWebsiteScreen() {
             </Card>
           </View>
           <Banner message={t('websites.create.effective')} tone="info" />
-          {submitError ? <Banner message={submitError} testID="website-create-sheet-error" tone="danger" /> : null}
+          {submitError ? (
+            <Banner message={submitError} testID="website-create-sheet-error" tone="danger" />
+          ) : null}
           <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
             <Button
               disabled={pending}

@@ -113,12 +113,8 @@ describe('SshScreen', () => {
     expect(screen.getByTestId('ssh-listen-address')).toHaveTextContent(
       new RegExp(t('toolbox.ssh.notSpecified')),
     );
-    expect(screen.getByTestId('ssh-pubkey')).toHaveTextContent(
-      new RegExp(t('toolbox.ssh.on')),
-    );
-    expect(screen.getByTestId('ssh-root-login')).toHaveTextContent(
-      new RegExp(t('toolbox.ssh.on')),
-    );
+    expect(screen.getByTestId('ssh-pubkey')).toHaveTextContent(new RegExp(t('toolbox.ssh.on')));
+    expect(screen.getByTestId('ssh-root-login')).toHaveTextContent(new RegExp(t('toolbox.ssh.on')));
 
     expect(await screen.findByTestId('ssh-logins-empty')).toBeTruthy();
     expect(screen.getByTestId('ssh-op-port')).toBeDisabled();
@@ -141,9 +137,7 @@ describe('SshScreen', () => {
       t('toolbox.ssh.unavailable'),
     );
     expect(screen.getByTestId('ssh-missing')).toBeTruthy();
-    expect(screen.getByTestId('ssh-message')).toHaveTextContent(
-      /open \/etc\/ssh\/sshd_config/,
-    );
+    expect(screen.getByTestId('ssh-message')).toHaveTextContent(/open \/etc\/ssh\/sshd_config/);
     expect(screen.queryByTestId('ssh-auth')).toBeNull();
   });
 

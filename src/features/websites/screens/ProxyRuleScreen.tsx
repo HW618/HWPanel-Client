@@ -50,6 +50,7 @@ export function ProxyRuleScreen() {
     serverId?: string | string[];
     siteId?: string | string[];
     ruleIndex?: string | string[];
+    ruleName?: string | string[];
   }>();
   const router = useRouter();
   const theme = useAppTheme();
@@ -60,6 +61,7 @@ export function ProxyRuleScreen() {
   const serverId = useActiveServerId(paramOf(params.serverId));
   const siteId = Number(paramOf(params.siteId) ?? '0');
   const index = Number(paramOf(params.ruleIndex) ?? '0');
+  const wantedName = paramOf(params.ruleName) ?? '';
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -72,7 +74,16 @@ export function ProxyRuleScreen() {
   const { query, refresh, rules } = useProxyRules(serverId, siteId, focused);
   const { pending, saveRule } = useWebsiteWrites(serverId, siteId);
   const sorted = useMemo(() => sortProxyRules(rules), [rules]);
-  const rule = Number.isInteger(index) ? sorted[index] : undefined;
+  // `rule.name` is stable across match edits; the sort index is not.
+  const rule = useMemo(() => {
+    if (wantedName.length > 0) {
+      const named = sorted.find((item) => item.name === wantedName);
+      if (named != null) {
+        return named;
+      }
+    }
+    return Number.isInteger(index) ? sorted[index] : undefined;
+  }, [index, sorted, wantedName]);
   const editable = rule != null && isProxyRuleEditable(rule);
   const site = list.find((item) => item.id === siteId);
 
@@ -138,9 +149,9 @@ export function ProxyRuleScreen() {
       result.error instanceof PanelRequestError
         ? result.error.panelError.message
         : t('websites.create.errors.unknown');
-    switch (result.error instanceof PanelRequestError
-      ? classifyWebsiteWriteMessage(message)
-      : 'unknown') {
+    switch (
+      result.error instanceof PanelRequestError ? classifyWebsiteWriteMessage(message) : 'unknown'
+    ) {
       case 'ruleConflict':
         setSaveError(t('websites.create.errors.ruleConflict'));
         break;

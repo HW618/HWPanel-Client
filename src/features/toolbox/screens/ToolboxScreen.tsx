@@ -5,6 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatCleanupSize } from '@/core/format/bytes';
+import { panelErrorMessage } from '@/core/errors/message';
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
@@ -46,6 +47,7 @@ export function ToolboxScreen() {
   const { server, session, sessionQuery } = useServerSession(serverId);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
 
+  const storeServerId = useToolboxStore((state) => state.serverId);
   const status = useToolboxStore((state) => state.status);
   const scan = useToolboxStore((state) => state.scan);
   const selectedKeys = useToolboxStore((state) => state.selectedKeys);
@@ -53,6 +55,12 @@ export function ToolboxScreen() {
   const failScan = useToolboxStore((state) => state.failScan);
   const setScan = useToolboxStore((state) => state.setScan);
   const toggle = useToolboxStore((state) => state.toggle);
+
+  // Only the panel that produced the scan may show or act on it.
+  const scoped = storeServerId === serverId;
+  const visibleStatus = scoped ? status : 'idle';
+  const visibleScan = scoped ? scan : null;
+  const visibleSelectedKeys = scoped ? selectedKeys : [];
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState(false);
@@ -71,17 +79,20 @@ export function ToolboxScreen() {
       return;
     }
     setError(false);
-    beginScan();
+    beginScan(serverId);
     try {
-      setScan(await scanToolbox(session));
-    } catch {
+      setScan(serverId, await scanToolbox(session));
+    } catch (error) {
       setError(true);
-      failScan();
-      setToast({ message: t('toolbox.scanError'), tone: 'danger' });
+      failScan(serverId);
+      setToast({
+        message: panelErrorMessage(error, t('toolbox.scanError')),
+        tone: 'danger',
+      });
     }
-  }, [beginScan, failScan, session, setScan, t]);
+  }, [beginScan, failScan, serverId, session, setScan, t]);
 
-  const selected = selectedItemsOf(scan, selectedKeys);
+  const selected = selectedItemsOf(visibleScan, visibleSelectedKeys);
   const selectedSize = selected.reduce((sum, item) => sum + item.size, 0);
   const selectedCount = selected.length;
 
@@ -147,7 +158,7 @@ export function ToolboxScreen() {
               }}
             >
               <Checkbox
-                checked={selectedKeys.includes(item.key)}
+                checked={visibleSelectedKeys.includes(item.key)}
                 label={t('toolbox.selectItem', { name: item.label })}
                 onChange={() => toggle(item.key)}
                 testID={`toolbox-item-${item.key}`}
@@ -203,6 +214,7 @@ export function ToolboxScreen() {
           <View style={{ flex: 1 }} />
           <IconButton
             accessibilityLabel={t('toolbox.refresh')}
+            disabled={visibleStatus === 'scanning'}
             icon={
               <RefreshIcon
                 color={theme.color['text.primary']}
@@ -240,7 +252,7 @@ export function ToolboxScreen() {
           />
         ) : null}
 
-        {status === 'idle' && !error ? (
+        {visibleStatus === 'idle' && !error ? (
           <Card testID="toolbox-idle">
             <View style={{ gap: theme.spacing['3'] }}>
               <Text style={{ ...textStyle(theme, 'body'), color: theme.color['text.secondary'] }}>
@@ -258,7 +270,7 @@ export function ToolboxScreen() {
           </Card>
         ) : null}
 
-        {status === 'scanning' ? (
+        {visibleStatus === 'scanning' ? (
           <View style={{ gap: theme.spacing['3'] }} testID="toolbox-scanning">
             <Text style={{ ...textStyle(theme, 'body'), color: theme.color['text.muted'] }}>
               {t('toolbox.scanning')}
@@ -268,7 +280,7 @@ export function ToolboxScreen() {
           </View>
         ) : null}
 
-        {status === 'results' && scan != null ? (
+        {visibleStatus === 'results' && visibleScan != null ? (
           <>
             <Card testID="toolbox-summary">
               <View style={{ gap: theme.spacing['1'] }}>
@@ -277,11 +289,11 @@ export function ToolboxScreen() {
                   testID="toolbox-summary-text"
                 >
                   {t('toolbox.summary', {
-                    count: scan.cleanableItems.length,
-                    size: formatCleanupSize(scan.cleanableSize),
+                    count: visibleScan.cleanableItems.length,
+                    size: formatCleanupSize(visibleScan.cleanableSize),
                   })}
                 </Text>
-                {scan.cleanableItems.length === 0 ? (
+                {visibleScan.cleanableItems.length === 0 ? (
                   <Text
                     style={{
                       ...textStyle(theme, 'caption'),
@@ -295,28 +307,29 @@ export function ToolboxScreen() {
               </View>
             </Card>
 
-            {scan.cleanable.map((category) => renderCategory(category, false))}
+            {visibleScan.cleanable.map((category) => renderCategory(category, false))}
 
-            {scan.locked.length > 0 ? (
+            {visibleScan.locked.length > 0 ? (
               <View style={{ gap: theme.spacing['2'] }} testID="toolbox-locked">
                 <Text
-                  style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}
+                  style={{
+                    ...textStyle(theme, 'sectionTitle'),
+                    color: theme.color['text.primary'],
+                  }}
                 >
                   {t('toolbox.locked')}
                 </Text>
-                <Text
-                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                >
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                   {t('toolbox.lockedNote')}
                 </Text>
-                {scan.locked.map((category) => renderCategory(category, true))}
+                {visibleScan.locked.map((category) => renderCategory(category, true))}
               </View>
             ) : null}
           </>
         ) : null}
       </ScrollView>
 
-      {status === 'results' && scan != null ? (
+      {visibleStatus === 'results' && visibleScan != null ? (
         <View
           style={{
             backgroundColor: theme.color['bg.surface'],

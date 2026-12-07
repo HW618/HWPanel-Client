@@ -261,9 +261,7 @@ export function OverviewScreen() {
                   size={theme.iconSize.lg}
                 />
               }
-              onPress={() =>
-                router.push({ pathname: '/features', params: { serverId } })
-              }
+              onPress={() => router.push({ pathname: '/features', params: { serverId } })}
               testID="overview-all-features-row"
               title={t('overview.allFeatures')}
             />

@@ -47,6 +47,7 @@ jest.mock('../../api/backups', () => ({
 }));
 
 const mockGetServer = registryApi.getServer as jest.Mock;
+const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockDetail = cronApi.fetchCronTaskDetail as jest.Mock;
 const mockUpdate = cronApi.updateCronTask as jest.Mock;
@@ -118,9 +119,10 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockListServers.mockResolvedValue([server()]);
   mockGetServer.mockResolvedValue(server());
   mockOpenSession.mockResolvedValue({});
-  mockNext.mockResolvedValue(['2026-12-02 04:00:00', '2026-12-03 04:00:00']);
+  mockNext.mockResolvedValue(['2099-12-02 04:00:00', '2099-12-03 04:00:00']);
 });
 
 describe('TaskScheduleScreen', () => {
@@ -137,9 +139,7 @@ describe('TaskScheduleScreen', () => {
     expect(screen.getByTestId('schedule-content')).toBeOnTheScreen();
 
     fireEvent.changeText(screen.getByTestId('schedule-editor-hour-input'), '4');
-    await waitFor(() =>
-      expect(screen.getByTestId('schedule-save')).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByTestId('schedule-save')).not.toBeDisabled());
     fireEvent.press(screen.getByTestId('schedule-save'));
 
     await waitFor(() =>

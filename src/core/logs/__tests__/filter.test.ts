@@ -67,13 +67,7 @@ describe('statusCodeOf', () => {
 });
 
 describe('filterLogLines', () => {
-  const lines = [
-    'GET /a 200',
-    'GET /b 302',
-    'POST /c 404',
-    'GET /d 500',
-    'Error: boom',
-  ];
+  const lines = ['GET /a 200', 'GET /b 302', 'POST /c 404', 'GET /d 500', 'Error: boom'];
 
   it('returns a copy when no filter is set', () => {
     const result = filterLogLines(lines);
@@ -89,9 +83,7 @@ describe('filterLogLines', () => {
 
   it('filters access-log status classes only when provided', () => {
     expect(filterLogLines(lines, { statusClass: '5xx' })).toEqual(['GET /d 500']);
-    expect(filterLogLines(lines, { statusClass: '4xx', keyword: 'post' })).toEqual([
-      'POST /c 404',
-    ]);
+    expect(filterLogLines(lines, { statusClass: '4xx', keyword: 'post' })).toEqual(['POST /c 404']);
   });
 });
 

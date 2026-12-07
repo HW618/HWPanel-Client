@@ -26,6 +26,7 @@ import {
 } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
+import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { CertificateSummary } from '../api/types';
 import { isProxyRuleEditable, normalizeDomain, sortProxyRules } from '../formValidation';
@@ -54,7 +55,7 @@ export function WebsiteDetailScreen() {
   const tr = t as unknown as WebsiteTranslate;
   const insets = useSafeAreaInsets();
 
-  const serverId = paramOf(params.serverId) ?? '';
+  const serverId = useActiveServerId(paramOf(params.serverId));
   const siteId = Number(paramOf(params.siteId) ?? '0');
   const [focused, setFocused] = useState(true);
 
@@ -88,9 +89,7 @@ export function WebsiteDetailScreen() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const domainForCert = normalizeDomain(
-    detail?.primaryDomain || summary?.primaryDomain || '',
-  );
+  const domainForCert = normalizeDomain(detail?.primaryDomain || summary?.primaryDomain || '');
   const matchingCertificates = useMemo(
     () =>
       certificates.certificates.filter((cert) =>
@@ -104,10 +103,10 @@ export function WebsiteDetailScreen() {
     const targetDomain = detail?.primaryDomain || summary?.primaryDomain || '';
     const result = await confirm({
       cancelLabel: t('websites.create.cancel'),
-      confirmLabel: starting ? t('websites.actions.startConfirm') : t('websites.actions.stopConfirm'),
-      description: starting
-        ? t('websites.actions.startBody')
-        : t('websites.actions.stopBody'),
+      confirmLabel: starting
+        ? t('websites.actions.startConfirm')
+        : t('websites.actions.stopConfirm'),
+      description: starting ? t('websites.actions.startBody') : t('websites.actions.stopBody'),
       title: starting
         ? t('websites.actions.startTitle', { domain: targetDomain })
         : t('websites.actions.stopTitle', { domain: targetDomain }),
@@ -174,9 +173,7 @@ export function WebsiteDetailScreen() {
     const written = await writes.disableHttps(siteId);
     if (written.ok) {
       setToast({
-        message: written.stale
-          ? t('websites.https.staleToast')
-          : t('websites.https.disabledToast'),
+        message: written.stale ? t('websites.https.staleToast') : t('websites.https.disabledToast'),
         tone: written.stale ? 'warning' : 'success',
       });
       await Promise.all([refresh(), httpsQuery.refetch()]);
@@ -407,9 +404,7 @@ export function WebsiteDetailScreen() {
                 variant="secondary"
               />
               <Button
-                label={
-                  running ? t('websites.actions.stop') : t('websites.actions.start')
-                }
+                label={running ? t('websites.actions.stop') : t('websites.actions.start')}
                 loading={writes.pending}
                 onPress={() => {
                   void runOperation();
@@ -445,12 +440,16 @@ export function WebsiteDetailScreen() {
                     {t('websites.detail.rulesTitle')}
                   </Text>
                   {proxy.query.isLoading && proxy.rules.length === 0 ? (
-                    <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    >
                       {t('websites.detail.rulesLoading')}
                     </Text>
                   ) : null}
                   {!proxy.query.isLoading && proxy.rules.length === 0 ? (
-                    <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                    >
                       {t('websites.detail.rulesEmpty')}
                     </Text>
                   ) : null}
@@ -463,6 +462,7 @@ export function WebsiteDetailScreen() {
                         router.push({
                           params: {
                             ruleIndex: String(index),
+                            ruleName: rule.name,
                             serverId,
                             siteId: String(siteId),
                           },
@@ -489,9 +489,7 @@ export function WebsiteDetailScreen() {
                             color: theme.color['text.primary'],
                           }}
                         >
-                          {rule.match === '/'
-                            ? t('websites.detail.ruleDefault')
-                            : rule.match}
+                          {rule.match === '/' ? t('websites.detail.ruleDefault') : rule.match}
                         </Text>
                         <Text
                           numberOfLines={1}
@@ -685,7 +683,9 @@ export function WebsiteDetailScreen() {
           {matchingCertificates.length === 0 ? (
             <Card>
               <View style={{ gap: theme.spacing['2'] }}>
-                <Text style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}>
+                <Text
+                  style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}
+                >
                   {t('websites.https.noCertTitle')}
                 </Text>
                 <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
@@ -720,10 +720,14 @@ export function WebsiteDetailScreen() {
                       >
                         {cert.primaryDomain}
                       </Text>
-                      <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                      <Text
+                        style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                      >
                         {t('websites.https.covers', { domains: cert.domains.join(', ') })}
                       </Text>
-                      <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                      <Text
+                        style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+                      >
                         {formatSslDate(cert.expireDate)}
                       </Text>
                     </View>

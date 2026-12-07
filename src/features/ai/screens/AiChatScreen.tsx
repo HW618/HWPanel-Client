@@ -1,20 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import {
-  Banner,
-  BottomSheet,
-  Button,
-  Card,
-  IconButton,
-  TextField,
-  textStyle,
-} from '@/core/ui';
+import { Banner, BottomSheet, Button, Card, IconButton, TextField, textStyle } from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
@@ -94,28 +86,38 @@ export function AiChatScreen() {
   const mcpRef = useRef<{ sessionId: string; tools: AiToolDefinition[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const [model, apiKey, mcp, token] = await Promise.all([
-        loadModelSettings(),
-        loadModelKey(),
-        loadMcpSettings(serverId),
-        loadMcpToken(serverId),
-      ]);
-      if (!active) {
-        return;
-      }
-      setConfig({
-        apiKey: apiKey ?? '',
-        mcp: { enabled: mcp?.enabled === true, endpoint: mcp?.endpoint ?? '', token: token ?? '' },
-        model,
-      });
-    })();
-    return () => {
-      active = false;
-    };
-  }, [serverId]);
+  // Reload on focus so returning from /ai/settings picks up new credentials.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void (async () => {
+        const [model, apiKey, mcp, token] = await Promise.all([
+          loadModelSettings(),
+          loadModelKey(),
+          loadMcpSettings(serverId),
+          loadMcpToken(serverId),
+        ]);
+        if (!active) {
+          return;
+        }
+        // Settings can change while the screen is in the background; drop the
+        // cached MCP session so the next question uses the saved endpoint/token.
+        mcpRef.current = null;
+        setConfig({
+          apiKey: apiKey ?? '',
+          mcp: {
+            enabled: mcp?.enabled === true,
+            endpoint: mcp?.endpoint ?? '',
+            token: token ?? '',
+          },
+          model,
+        });
+      })();
+      return () => {
+        active = false;
+      };
+    }, [serverId]),
+  );
 
   // Instance isolation: switching panels clears the conversation and consent.
   useEffect(() => {
@@ -161,31 +163,44 @@ export function AiChatScreen() {
         },
       ]);
 
-      let mcp: { endpoint: string; token: string; sessionId: string; tools: AiToolDefinition[] } | undefined;
-      if (config.mcp.enabled && config.mcp.endpoint.length > 0 && config.mcp.token.length > 0) {
-        try {
-          const cached = mcpRef.current;
-          const handshake = cached ?? (await mcpHandshake(config.mcp.endpoint, config.mcp.token));
-          mcpRef.current = handshake;
-          mcp = {
-            endpoint: config.mcp.endpoint,
-            sessionId: handshake.sessionId,
-            token: config.mcp.token,
-            tools: filterAllowedTools(handshake.tools),
-          };
-        } catch (mcpError) {
-          if (mcpError instanceof McpError && mcpError.kind === 'auth') {
-            setSending(false);
-            setError(t('ai.error.mcpAuth'));
-            return;
-          }
-          setWarning(t('ai.error.mcp'));
-        }
-      }
-
+      // Claim the abort handle before any network call so Stop/background/
+      // instance-switch also cancels the MCP handshake.
       const controller = new AbortController();
       abortRef.current = controller;
+
       try {
+        let mcp:
+          | { endpoint: string; token: string; sessionId: string; tools: AiToolDefinition[] }
+          | undefined;
+        if (config.mcp.enabled && config.mcp.endpoint.length > 0 && config.mcp.token.length > 0) {
+          try {
+            const cached = mcpRef.current;
+            const handshake =
+              cached ??
+              (await mcpHandshake(config.mcp.endpoint, config.mcp.token, controller.signal));
+            mcpRef.current = handshake;
+            mcp = {
+              endpoint: config.mcp.endpoint,
+              sessionId: handshake.sessionId,
+              token: config.mcp.token,
+              tools: filterAllowedTools(handshake.tools),
+            };
+          } catch (mcpError) {
+            if (controller.signal.aborted) {
+              return;
+            }
+            if (mcpError instanceof McpError && mcpError.kind === 'auth') {
+              setError(t('ai.error.mcpAuth'));
+              return;
+            }
+            setWarning(t('ai.error.mcp'));
+          }
+        }
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
         const output = await runReadOnlyAgent({
           apiKey: config.apiKey,
           instance: { id: serverId, name: server?.name ?? '' },
@@ -194,15 +209,17 @@ export function AiChatScreen() {
           question: text,
           signal: controller.signal,
         });
+        // Stop / background / instance switch: never append partial output.
+        if (controller.signal.aborted) {
+          return;
+        }
         if (mcp != null) {
           mcpRef.current = { sessionId: output.sessionId, tools: mcp.tools };
         }
         const now = new Date().toLocaleTimeString();
         const sources = output.toolExecutions
           .filter((execution) => execution.state === 'success')
-          .map((execution) =>
-            t('ai.source', { instance: server?.name ?? '', time: now }),
-          );
+          .map((execution) => t('ai.source', { instance: server?.name ?? '', time: now }));
         setEntries((current) => [
           ...current,
           {
@@ -212,11 +229,10 @@ export function AiChatScreen() {
             text: output.text,
             time: now,
             toolCalls: output.toolExecutions.map((execution) => ({
-              arguments: execution.arguments.slice(0, 160),
               name: execution.name,
+              params: execution.arguments.slice(0, 160),
               state: execution.state,
-              stateLabel:
-                execution.state === 'failed' ? t('ai.auditFailed') : t('ai.auditSuccess'),
+              stateLabel: execution.state === 'failed' ? t('ai.auditFailed') : t('ai.auditSuccess'),
             })),
             truncated: output.truncated,
           },
@@ -230,18 +246,16 @@ export function AiChatScreen() {
             setError(t('ai.error.mcpAuth'));
           } else {
             const kind = runError.message as
-              | 'auth'
-              | 'rate-limit'
-              | 'network'
-              | 'timeout'
-              | 'bad-response';
+              'auth' | 'rate-limit' | 'network' | 'timeout' | 'bad-response';
             setError(t(`ai.error.${kind}`));
           }
         } else {
           setError(t('ai.error.generic'));
         }
       } finally {
-        abortRef.current = null;
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
         setSending(false);
       }
     },
@@ -251,6 +265,14 @@ export function AiChatScreen() {
   const submit = (text: string) => {
     const trimmed = text.trim();
     if (trimmed.length === 0 || sending) {
+      return;
+    }
+    // Never ask for egress consent with an empty host/model configuration.
+    if (config == null) {
+      return;
+    }
+    if (config.model == null) {
+      setError(t('ai.setupBody'));
       return;
     }
     setQuestion('');
@@ -379,9 +401,7 @@ export function AiChatScreen() {
           </Card>
         ) : null}
 
-        {error != null ? (
-          <Banner message={error} testID="ai-chat-error" tone="danger" />
-        ) : null}
+        {error != null ? <Banner message={error} testID="ai-chat-error" tone="danger" /> : null}
         {warning != null ? (
           <Banner message={warning} testID="ai-chat-warning" tone="warning" />
         ) : null}

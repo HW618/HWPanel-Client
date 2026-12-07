@@ -70,9 +70,7 @@ export function FeatureRow({
         {icon}
       </View>
       <View style={{ flex: 1, gap: theme.spacing['1'] }}>
-        <View
-          style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}
-        >
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: theme.spacing['2'] }}>
           <Text
             numberOfLines={1}
             style={{ ...textStyle(theme, 'bodyMedium'), color: theme.color['text.primary'] }}

@@ -65,10 +65,7 @@ export async function loadMcpSettings(serverId: string): Promise<McpSettings | n
   }
 }
 
-export async function saveMcpSettings(
-  serverId: string,
-  settings: McpSettings,
-): Promise<void> {
+export async function saveMcpSettings(serverId: string, settings: McpSettings): Promise<void> {
   await Storage.setItem(`${MCP_KEY_PREFIX}${serverId}`, JSON.stringify(settings));
 }
 

@@ -133,7 +133,13 @@ async function readyToScan() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useToolboxStore.setState({ lastRun: null, scan: null, selectedKeys: [], status: 'idle' });
+  useToolboxStore.setState({
+    lastRun: null,
+    scan: null,
+    selectedKeys: [],
+    serverId: 'srv-1',
+    status: 'idle',
+  });
   mockGetServer.mockResolvedValue(server());
   mockListServers.mockResolvedValue([server()]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });
@@ -186,5 +192,20 @@ describe('ToolboxScreen', () => {
     expect(await screen.findByTestId('toolbox-error')).toBeTruthy();
     expect(useToolboxStore.getState().status).toBe('idle');
     expect(screen.getByText(t('toolbox.retry'))).toBeTruthy();
+  });
+
+  it("never shows another panel's scan results", async () => {
+    useToolboxStore.setState({
+      lastRun: null,
+      scan: scanData(),
+      selectedKeys: [],
+      serverId: 'srv-2',
+      status: 'results',
+    });
+    renderScreen();
+
+    expect(await readyToScan()).toBeTruthy();
+    expect(screen.queryByTestId('toolbox-summary-text')).toBeNull();
+    expect(screen.queryByTestId('toolbox-preview')).toBeNull();
   });
 });

@@ -145,9 +145,12 @@ describe('log parsers', () => {
   });
 
   it('parses site log pages, defaulting a missing content to empty', () => {
-    expect(
-      parseSiteLogPage({ content: null, enable: false, end: false, path: '' }),
-    ).toEqual({ content: '', enable: false, end: false, path: '' });
+    expect(parseSiteLogPage({ content: null, enable: false, end: false, path: '' })).toEqual({
+      content: '',
+      enable: false,
+      end: false,
+      path: '',
+    });
     expect(
       parseSiteLogPage({ content: 'line', enable: true, end: true, path: '/log/access.log' }),
     ).toEqual({ content: 'line', enable: true, end: true, path: '/log/access.log' });

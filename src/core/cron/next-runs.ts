@@ -23,11 +23,7 @@ function timeOf(value: string): number | null {
  * Keep the original panel strings (timezone included), sorted ascending,
  * de-duplicated, and limited to `limit` upcoming entries.
  */
-export function upcomingRunTimes(
-  times: readonly string[],
-  now = Date.now(),
-  limit = 5,
-): string[] {
+export function upcomingRunTimes(times: readonly string[], now = Date.now(), limit = 5): string[] {
   if (limit <= 0) {
     return [];
   }
@@ -41,17 +37,11 @@ export function upcomingRunTimes(
     seen.add(value);
     upcoming.push(value);
   }
-  return upcoming
-    .sort((a, b) => (timeOf(a) ?? 0) - (timeOf(b) ?? 0))
-    .slice(0, Math.floor(limit));
+  return upcoming.sort((a, b) => (timeOf(a) ?? 0) - (timeOf(b) ?? 0)).slice(0, Math.floor(limit));
 }
 
 /** Formatted next-run labels for the schedule preview. */
-export function formatNextRuns(
-  times: readonly string[],
-  now = Date.now(),
-  limit = 5,
-): string[] {
+export function formatNextRuns(times: readonly string[], now = Date.now(), limit = 5): string[] {
   return upcomingRunTimes(times, now, limit)
     .map(formatRunTime)
     .filter((label) => label.length > 0);

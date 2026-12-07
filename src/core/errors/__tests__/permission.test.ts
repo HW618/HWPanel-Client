@@ -21,6 +21,11 @@ describe('accessKindOf', () => {
     expect(accessKindOf({ code: 500, message: 'internal error' })).toBeNull();
     expect(accessKindOf({ message: '用户未登录' })).toBeNull();
   });
+
+  it('does not treat a bare version or filesystem denial as panel access errors', () => {
+    expect(accessKindOf({ code: 500, message: 'openresty version 1.21 reload failed' })).toBeNull();
+    expect(accessKindOf({ code: 500, message: 'permission denied: /var/log/nginx' })).toBeNull();
+  });
 });
 
 describe('ACCESS_COPY', () => {

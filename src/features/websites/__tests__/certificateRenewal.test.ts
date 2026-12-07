@@ -40,7 +40,11 @@ describe('certificate renewal state machine', () => {
   });
 
   it('keeps a ready certificate with an unchanged expiry pending, not confirmed', () => {
-    const state = nextRenewState(accepted(), { expireDate: OLD, status: 'ready', type: 'poll' }, OLD);
+    const state = nextRenewState(
+      accepted(),
+      { expireDate: OLD, status: 'ready', type: 'poll' },
+      OLD,
+    );
     expect(state.phase).toBe('pending');
   });
 

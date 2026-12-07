@@ -12,13 +12,7 @@ import type {
 
 /** The five restricted states must stay distinguishable (M2 acceptance). */
 export type LogViewState =
-  | 'loading'
-  | 'ready'
-  | 'empty'
-  | 'not-collected'
-  | 'no-permission'
-  | 'unsupported'
-  | 'unknown';
+  'loading' | 'ready' | 'empty' | 'not-collected' | 'no-permission' | 'unsupported' | 'unknown';
 
 export function stateFromError(error: unknown): LogViewState {
   if (error instanceof PanelRequestError) {

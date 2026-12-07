@@ -62,10 +62,7 @@ export function ChatBubble({
   const subtleColor = user ? theme.color['text.onBrand'] : theme.color['text.muted'];
 
   return (
-    <View
-      style={[{ alignItems: user ? 'flex-end' : 'flex-start' }, style]}
-      testID={testID}
-    >
+    <View style={[{ alignItems: user ? 'flex-end' : 'flex-start' }, style]} testID={testID}>
       <View
         style={{
           backgroundColor: bubbleBackground,
@@ -139,19 +136,14 @@ export function ChatBubble({
             }}
           >
             {sources.map((source) => (
-              <Text
-                key={source}
-                style={{ ...textStyle(theme, 'caption'), color: subtleColor }}
-              >
+              <Text key={source} style={{ ...textStyle(theme, 'caption'), color: subtleColor }}>
                 {source}
               </Text>
             ))}
           </View>
         ) : null}
 
-        {truncatedLabel ? (
-          <StatusChip label={truncatedLabel} tone="warning" />
-        ) : null}
+        {truncatedLabel ? <StatusChip label={truncatedLabel} tone="warning" /> : null}
 
         {time ? (
           <Text style={{ ...textStyle(theme, 'badge'), color: subtleColor }}>{time}</Text>

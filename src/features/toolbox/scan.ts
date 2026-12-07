@@ -155,10 +155,7 @@ export function revalidateSelection(
   return { changed, sent };
 }
 
-export function measureClean(
-  sent: readonly CleanItem[],
-  after: ToolboxScan,
-): CleanRunResult {
+export function measureClean(sent: readonly CleanItem[], after: ToolboxScan): CleanRunResult {
   const afterByKey = new Map(after.cleanableItems.map((item) => [item.key, item]));
   let freed = 0;
   const skipped: CleanItem[] = [];

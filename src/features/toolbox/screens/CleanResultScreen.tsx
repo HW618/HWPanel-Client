@@ -65,9 +65,15 @@ export function CleanResultScreen() {
   const serverId = useActiveServerId(paramOf(params.serverId));
   const { session } = useServerSession(serverId);
 
-  const lastRun = useToolboxStore((state) => state.lastRun);
-  const scan = useToolboxStore((state) => state.scan);
+  const storeServerId = useToolboxStore((state) => state.serverId);
+  const storedLastRun = useToolboxStore((state) => state.lastRun);
+  const storedScan = useToolboxStore((state) => state.scan);
   const setScan = useToolboxStore((state) => state.setScan);
+
+  // A result belongs to the panel that produced it.
+  const scoped = storeServerId === serverId;
+  const lastRun = scoped ? storedLastRun : null;
+  const scan = scoped ? storedScan : null;
 
   const [rescanning, setRescanning] = useState(false);
   const [error, setError] = useState(false);
@@ -83,7 +89,7 @@ export function CleanResultScreen() {
     setError(false);
     setRescanning(true);
     try {
-      setScan(await scanToolbox(session));
+      setScan(serverId, await scanToolbox(session));
       router.replace({ pathname: '/toolbox', params: { serverId } });
     } catch {
       setError(true);
@@ -167,9 +173,7 @@ export function CleanResultScreen() {
           <View style={{ gap: theme.spacing['3'] }}>
             <View style={{ flexDirection: 'row', gap: theme.spacing['3'] }}>
               <View style={{ flex: 1, gap: theme.spacing['1'] }}>
-                <Text
-                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                >
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                   {t('toolbox.resultExpected')}
                 </Text>
                 <Text
@@ -180,9 +184,7 @@ export function CleanResultScreen() {
                 </Text>
               </View>
               <View style={{ flex: 1, gap: theme.spacing['1'] }}>
-                <Text
-                  style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-                >
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                   {t('toolbox.resultActual')}
                 </Text>
                 <Text
@@ -208,7 +210,8 @@ export function CleanResultScreen() {
                 {t('toolbox.sent', { count: lastRun.sentCount })}
               </Text>
               <Text style={{ ...textStyle(theme, 'body'), color: theme.color['text.muted'] }}>
-                {t('toolbox.resultRemaining')} · {formatCleanupSize(scan?.cleanableSize ?? lastRun.remainingBytes)}
+                {t('toolbox.resultRemaining')} ·{' '}
+                {formatCleanupSize(scan?.cleanableSize ?? lastRun.remainingBytes)}
               </Text>
             </View>
 
@@ -230,7 +233,11 @@ export function CleanResultScreen() {
             </View>
           </Card>
         ) : (
-          <Banner message={t('toolbox.skippedNone')} testID="clean-result-skipped-none" tone="success" />
+          <Banner
+            message={t('toolbox.skippedNone')}
+            testID="clean-result-skipped-none"
+            tone="success"
+          />
         )}
 
         {lastRun.changed.length > 0 ? (
@@ -241,9 +248,7 @@ export function CleanResultScreen() {
               >
                 {t('toolbox.changedTitle')}
               </Text>
-              <Text
-                style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
-              >
+              <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
                 {t('toolbox.changed', { count: lastRun.changed.length })}
               </Text>
               <ItemRows items={lastRun.changed} testIDPrefix="clean-result-changed-item" />

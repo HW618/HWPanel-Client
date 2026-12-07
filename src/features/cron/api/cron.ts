@@ -10,8 +10,7 @@ export const cronKeys = {
   next: (serverId: string, spec: string) => [serverId, 'cron', 'next', spec] as const,
   records: (serverId: string, cronjobId: number) =>
     [serverId, 'cron', 'records', cronjobId] as const,
-  detail: (serverId: string, cronjobId: number) =>
-    [serverId, 'cron', 'detail', cronjobId] as const,
+  detail: (serverId: string, cronjobId: number) => [serverId, 'cron', 'detail', cronjobId] as const,
 };
 
 async function requestOrThrow<T>(
@@ -130,7 +129,6 @@ export async function fetchNextRuns(session: PanelSession, spec: string): Promis
   });
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
 }
-
 
 /** Full task object; its `raw` is replayed on update so unknown fields survive. */
 export async function fetchCronTaskDetail(
