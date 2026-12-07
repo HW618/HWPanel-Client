@@ -113,6 +113,12 @@ export const DEFAULT_QUICK_ENTRIES: readonly OptionalFeaturePageId[] = [
 /** The fixed overview/settings tabs plus at most three optional pages. */
 export const NAV_OPTIONAL_LIMIT = 3;
 
+/**
+ * The overview renders four configurable shortcuts; the fixed「全部功能」
+ * entry sits in the card header, so the shortcut row never exceeds four.
+ */
+export const QUICK_ENTRY_LIMIT = 4;
+
 export const TAB_ROOT_PATHS: ReadonlySet<string> = new Set(
   FEATURE_PAGES.map((page) => page.rootPath.replace('/(tabs)', '')),
 );

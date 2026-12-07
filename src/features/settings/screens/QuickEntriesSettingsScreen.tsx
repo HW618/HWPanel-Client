@@ -7,6 +7,7 @@ import { useTranslation } from '@/core/i18n';
 import {
   DEFAULT_QUICK_ENTRIES,
   OPTIONAL_FEATURE_PAGES,
+  QUICK_ENTRY_LIMIT,
   configuredQuickEntries,
   type OptionalFeaturePageId,
 } from '@/core/navigation/featurePages';
@@ -33,6 +34,7 @@ export function QuickEntriesSettingsScreen() {
 
   const preview = configuredQuickEntries(draft);
   const onlyOne = draft.length === 1;
+  const atLimit = draft.length >= QUICK_ENTRY_LIMIT;
 
   const toggle = (id: OptionalFeaturePageId) => {
     if (draft.includes(id)) {
@@ -40,6 +42,9 @@ export function QuickEntriesSettingsScreen() {
         return;
       }
       setDraft((current) => current.filter((item) => item !== id));
+      return;
+    }
+    if (atLimit) {
       return;
     }
     setDraft((current) => [...current, id]);
@@ -135,7 +140,7 @@ export function QuickEntriesSettingsScreen() {
                 </View>
                 <Switch
                   accessibilityLabel={t(page.labelKey)}
-                  disabled={enabled && onlyOne}
+                  disabled={enabled ? onlyOne : atLimit}
                   onValueChange={() => toggle(page.id)}
                   testID={`quick-option-${page.id}`}
                   value={enabled}
@@ -147,9 +152,20 @@ export function QuickEntriesSettingsScreen() {
             style={{
               ...textStyle(theme, 'caption'),
               color: theme.color['text.subtle'],
-              paddingBottom: theme.spacing['3'],
+              paddingBottom: theme.spacing['1'],
               paddingHorizontal: theme.spacing.cardPadding,
               paddingTop: theme.spacing['2'],
+            }}
+          >
+            {t('settings.quickEntries.limit')}
+          </Text>
+          <Text
+            style={{
+              ...textStyle(theme, 'caption'),
+              color: theme.color['text.subtle'],
+              paddingBottom: theme.spacing['3'],
+              paddingHorizontal: theme.spacing.cardPadding,
+              paddingTop: theme.spacing['1'],
             }}
           >
             {t('settings.quickEntries.atLeastOne')}

@@ -1207,6 +1207,7 @@ const zhCN = {
       count: '{{count}} 个入口',
       preview: '概览页预览',
       atLeastOne: '至少保留一个快捷入口',
+      limit: '最多选择 4 个。',
       save: '保存快捷入口',
       reset: '恢复默认',
     },
@@ -1724,7 +1725,6 @@ const zhCN = {
     },
     quick: {
       title: '快捷入口',
-      subtitle: '常用运维动作',
     },
     alerts: {
       title: '最近告警',

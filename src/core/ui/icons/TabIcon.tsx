@@ -10,6 +10,7 @@ export const TAB_ICON_NAMES = [
   'settings',
   'toolbox',
   'shield',
+  'all',
 ] as const;
 
 export type TabIconName = (typeof TAB_ICON_NAMES)[number];
@@ -104,6 +105,20 @@ export function TabIcon({ name, size, color }: TabIconProps) {
           d="M12 3.5 19 6v6c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6l7-2.5Z"
           {...strokeProps}
         />
+      ) : null}
+
+      {name === 'all' ? (
+        <>
+          <Rect x={4} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={4} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={4} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+        </>
       ) : null}
     </Svg>
   );
