@@ -29,6 +29,7 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 import { useWebsites } from '@/features/websites/hooks/useWebsites';
 
 import { BACKUP_TARGETS_QUERY_KEY, fetchBackupTargets } from '../api/backups';
+import { fetchCronAlertChannels } from '../api/alerts';
 import {
   createCronTask,
   cronKeys,
@@ -39,12 +40,14 @@ import {
   fetchDeviceUsers,
   updateCronTask,
 } from '../api/cron';
-import type { CronTaskDetail } from '../api/types';
+import type { CronTaskDetail, CronAlertTriggerMode } from '../api/types';
+import { CronAlertCard } from '../components/CronAlertCard';
 import { ScheduleEditor, scheduleErrorText } from '../components/ScheduleEditor';
 import { useCronNextRuns } from '../hooks/useCronRecords';
 import {
   buildCleanLogContentUpdate,
   buildCleanLogCreateBody,
+  buildCronAlertFields,
   buildScheduleSpec,
   buildShellContentUpdate,
   buildShellCreateBody,
@@ -54,6 +57,7 @@ import {
   buildWebsiteCreateBody,
   changedFields,
   defaultScheduleDraft,
+  normalizeAlertMethodIds,
   parseSchedule,
   type ScheduleDraft,
   type UrlItemInput,
@@ -67,9 +71,12 @@ type FormKind = 'curl' | 'website' | 'shell' | 'cleanLog';
 
 const EDITABLE_KINDS: readonly FormKind[] = ['curl', 'website', 'shell', 'cleanLog'];
 
+/** Alert fields are part of every create body and every allowed edit patch. */
+const ALERT_KEYS = ['alertCount', 'alertTitle', 'alertMethod', 'alertTriggerMode'] as const;
+
 const CONTENT_KEYS: Record<FormKind, readonly string[]> = {
-  cleanLog: ['name', 'scopes'],
-  curl: ['name', 'url', 'urlItems', 'timeout', 'retryTimes'],
+  cleanLog: ['name', 'scopes', ...ALERT_KEYS],
+  curl: ['name', 'url', 'urlItems', 'timeout', 'retryTimes', ...ALERT_KEYS],
   shell: [
     'name',
     'executor',
@@ -80,12 +87,33 @@ const CONTENT_KEYS: Record<FormKind, readonly string[]> = {
     'user',
     'timeout',
     'retryTimes',
+    ...ALERT_KEYS,
   ],
-  website: ['name', 'website', 'downloadAccountID', 'sourceAccountIDs', 'retainCopies'],
+  website: [
+    'name',
+    'website',
+    'downloadAccountID',
+    'sourceAccountIDs',
+    'retainCopies',
+    ...ALERT_KEYS,
+  ],
 };
 
 const HOST_EXECUTORS = ['bash', 'sh', 'python', 'python2', 'python3'] as const;
 const CONTAINER_COMMANDS = ['ash', 'bash', 'sh'] as const;
+
+const TYPE_LABEL_KEYS = {
+  cleanLog: 'cron.form.types.cleanLog',
+  curl: 'cron.form.types.url',
+  shell: 'cron.form.types.shell',
+  website: 'cron.form.types.website',
+} as const;
+
+const ALERT_MODE_LABEL_KEYS = {
+  both: 'cron.form.alert.modes.both',
+  failed: 'cron.form.alert.modes.failed',
+  success: 'cron.form.alert.modes.success',
+} as const;
 
 function lineCount(value: string): number {
   return value.length === 0 ? 0 : value.split('\n').length;
@@ -121,7 +149,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const taskId = Number(paramOf(params.taskId));
   const { session } = useServerSession(serverId);
 
-  const [kind, setKind] = useState<FormKind>('curl');
+  const [kind, setKind] = useState<FormKind>('shell');
   const [name, setName] = useState('');
   const [urlItems, setUrlItems] = useState<UrlItemInput[]>([{ header: '', url: '' }]);
   const [timeout, setTimeoutText] = useState('30');
@@ -135,6 +163,10 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const [containerName, setContainerName] = useState('');
   const [user, setUser] = useState('');
   const [script, setScript] = useState('');
+  const [alertEnabled, setAlertEnabled] = useState(false);
+  const [alertTriggerMode, setAlertTriggerMode] = useState<CronAlertTriggerMode>('failed');
+  const [alertChannelIds, setAlertChannelIds] = useState<string[]>([]);
+  const [alertCount, setAlertCount] = useState('3');
   const [draft, setDraft] = useState<ScheduleDraft>(defaultScheduleDraft);
   const [snapshot, setSnapshot] = useState<CronTaskDetail | null>(null);
   const [initialized, setInitialized] = useState(false);
@@ -185,6 +217,15 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     staleTime: 60_000,
   });
 
+  const alertChannelsQuery = useQuery({
+    enabled: session != null,
+    queryKey: cronKeys.alertChannels(serverId),
+    queryFn: () => fetchCronAlertChannels(session!),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const alertChannels = useMemo(() => alertChannelsQuery.data ?? [], [alertChannelsQuery.data]);
+
   useEffect(() => {
     if (mode !== 'edit' || initialized || detailQuery.data == null) {
       return;
@@ -209,9 +250,33 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     setContainerName(detail.containerName);
     setUser(detail.user);
     setScript(detail.script);
+    setAlertEnabled(detail.alertCount > 0);
+    setAlertTriggerMode(detail.alertTriggerMode);
+    setAlertChannelIds(
+      detail.alertMethod
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
+    );
+    setAlertCount(detail.alertCount > 0 ? String(detail.alertCount) : '3');
     setDraft(parseSchedule(detail.spec));
     setInitialized(true);
   }, [detailQuery.data, initialized, mode]);
+
+  // `load/info` may still carry legacy channel types (`mail`, `webhook`); map
+  // them to config ids once the channel list arrives.
+  useEffect(() => {
+    if (mode !== 'edit' || !initialized || alertChannels.length === 0) {
+      return;
+    }
+    setAlertChannelIds((current) => {
+      const normalized = normalizeAlertMethodIds(current, alertChannels);
+      return normalized.length === current.length &&
+        normalized.every((id, index) => id === current[index])
+        ? current
+        : normalized;
+    });
+  }, [alertChannels, initialized, mode]);
 
   useEffect(() => {
     if (!toast) {
@@ -246,9 +311,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   );
 
   const userOptions = useMemo(() => {
-    const source = inContainer
-      ? (containerUsersQuery.data ?? [])
-      : (usersQuery.data ?? []);
+    const source = inContainer ? (containerUsersQuery.data ?? []) : (usersQuery.data ?? []);
     const values = [...source];
     if (user.length > 0 && !values.includes(user)) {
       values.unshift(user);
@@ -291,8 +354,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     (snapshot != null && (snapshot.scriptMode === '' || snapshot.scriptMode === 'input'));
 
   const supportedType =
-    mode === 'create' ||
-    (snapshot != null && kindOf(snapshot.type) != null && shellScriptEditable);
+    mode === 'create' || (snapshot != null && kindOf(snapshot.type) != null && shellScriptEditable);
 
   const buildBody = (): ReturnType<typeof buildShellCreateBody> | null => {
     if (!built.ok) {
@@ -354,6 +416,24 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     }
   };
 
+  const withAlertFields = (value: Record<string, unknown>): Record<string, unknown> | null => {
+    const alert = buildCronAlertFields({
+      channelIds: alertChannelIds,
+      count: alertCount,
+      enabled: alertEnabled,
+      title: t('cron.form.alert.titleTemplate', {
+        name: name.trim(),
+        type: t(TYPE_LABEL_KEYS[kind]),
+      }),
+      triggerMode: alertTriggerMode,
+    });
+    if (!alert.ok) {
+      setProblem(alert.error);
+      return null;
+    }
+    return { ...value, ...alert.value };
+  };
+
   const saveCreate = async () => {
     if (session == null) {
       return;
@@ -365,11 +445,15 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     if (body == null || !body.ok) {
       return;
     }
+    const payload = withAlertFields(body.value);
+    if (payload == null) {
+      return;
+    }
     setPending(true);
     try {
-      await createCronTask(session, body.value);
-      const expectedName = String(body.value.name);
-      const expectedType = String(body.value.type);
+      await createCronTask(session, payload);
+      const expectedName = String(payload.name);
+      const expectedType = String(payload.type);
       const tasks = await fetchCronTasks(session);
       const created = tasks
         .filter((task) => task.name === expectedName && task.type === expectedType)
@@ -387,7 +471,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         return;
       }
       const keys = CONTENT_KEYS[kind];
-      const expected = Object.fromEntries(keys.map((key) => [key, body.value[key]]));
+      const expected = Object.fromEntries(keys.map((key) => [key, payload[key]]));
       const actual = Object.fromEntries(keys.map((key) => [key, detail.raw[key]]));
       if (changedFields(expected, actual).length > 0) {
         setVerifyFailed(true);
@@ -465,7 +549,11 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         setProblem(body.error);
         return;
       }
-      await updateCronTask(session, body.value);
+      const payload = withAlertFields(body.value);
+      if (payload == null) {
+        return;
+      }
+      await updateCronTask(session, payload);
       const after = await fetchCronTaskDetail(session, fresh.id);
       if (after == null || changedFields(fresh.raw, after.raw, guardIgnore).length > 0) {
         setVerifyFailed(true);
@@ -488,9 +576,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
   const gone = mode === 'edit' && detailQuery.isSuccess && detailQuery.data == null;
   const loading = mode === 'edit' && detailQuery.isPending && error == null;
 
-  const shellTarget = inContainer
-    ? `${containerName} · ${command}`
-    : executor;
+  const shellTarget = inContainer ? `${containerName} · ${command}` : executor;
   const scriptLines = lineCount(script);
 
   const updateUrlItem = (index: number, patch: Partial<UrlItemInput>) => {
@@ -517,6 +603,29 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         : first;
     },
     [t],
+  );
+
+  const summarizeAlert = useCallback(
+    (
+      enabled: boolean,
+      mode: CronAlertTriggerMode,
+      ids: readonly string[],
+      count: string,
+    ): string => {
+      if (!enabled) {
+        return t('cron.form.alert.off');
+      }
+      const names = alertChannels
+        .filter((channel) => ids.includes(String(channel.id)))
+        .map((channel) => channel.title || channel.type)
+        .join('、');
+      return t('cron.form.alert.summary', {
+        channels: names.length > 0 ? names : '—',
+        mode: t(ALERT_MODE_LABEL_KEYS[mode]),
+        times: count,
+      });
+    },
+    [alertChannels, t],
   );
 
   const diffRows = useMemo<DiffRow[]>(() => {
@@ -550,16 +659,29 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
           label: t('cron.form.script'),
         });
       }
+      rows.push({
+        after: summarizeAlert(alertEnabled, alertTriggerMode, alertChannelIds, alertCount),
+        before: '',
+        label: t('cron.form.alert.title'),
+      });
       return rows;
     }
     if (snapshot == null) {
       return [];
     }
+    const alertRow: DiffRow = {
+      after: summarizeAlert(alertEnabled, alertTriggerMode, alertChannelIds, alertCount),
+      before: summarizeAlert(
+        snapshot.alertCount > 0,
+        snapshot.alertTriggerMode,
+        snapshot.alertMethod.split(',').filter((item) => item.trim().length > 0),
+        String(snapshot.alertCount > 0 ? snapshot.alertCount : 3),
+      ),
+      label: t('cron.form.alert.title'),
+    };
     if (kind === 'curl') {
       const previousItems =
-        snapshot.urlItems.length > 0
-          ? snapshot.urlItems
-          : [{ header: '', url: snapshot.url }];
+        snapshot.urlItems.length > 0 ? snapshot.urlItems : [{ header: '', url: snapshot.url }];
       return [
         { after: name, before: snapshot.name, label: t('cron.form.name') },
         scheduleRow(humanizeCron(snapshot.spec, tr)),
@@ -574,6 +696,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
           before: String(snapshot.retryTimes),
           label: t('cron.form.retry'),
         },
+        alertRow,
       ];
     }
     if (kind === 'website') {
@@ -594,12 +717,14 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
           before: String(snapshot.retainCopies),
           label: t('cron.form.retain'),
         },
+        alertRow,
       ];
     }
     if (kind === 'shell') {
-      const beforeTarget = snapshot.containerName.length > 0
-        ? `${snapshot.containerName} · ${snapshot.command}`
-        : snapshot.executor;
+      const beforeTarget =
+        snapshot.containerName.length > 0
+          ? `${snapshot.containerName} · ${snapshot.command}`
+          : snapshot.executor;
       return [
         { after: name, before: snapshot.name, label: t('cron.form.name') },
         scheduleRow(humanizeCron(snapshot.spec, tr)),
@@ -609,8 +734,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
           label: inContainer ? t('cron.form.container') : t('cron.form.executor'),
         },
         {
-          after:
-            user.length > 0 ? user : t('cron.form.shellUserDefault'),
+          after: user.length > 0 ? user : t('cron.form.shellUserDefault'),
           before: snapshot.user.length > 0 ? snapshot.user : t('cron.form.shellUserDefault'),
           label: t('cron.form.shellUser'),
         },
@@ -619,6 +743,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
           before: t('cron.form.scriptLines', { count: lineCount(snapshot.script) }),
           label: t('cron.form.script'),
         },
+        alertRow,
       ];
     }
     return [
@@ -629,9 +754,14 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         before: t('cron.form.cleanLogWebsite'),
         label: t('cron.form.cleanLogScope'),
       },
+      alertRow,
     ];
   }, [
     accountId,
+    alertChannelIds,
+    alertCount,
+    alertEnabled,
+    alertTriggerMode,
     built,
     inContainer,
     kind,
@@ -642,6 +772,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     scriptLines,
     shellTarget,
     snapshot,
+    summarizeAlert,
     summarizeUrls,
     t,
     targetsQuery.data,
@@ -752,9 +883,9 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                         setKind(next);
                       }}
                       options={[
+                        { label: t('cron.form.types.shell'), value: 'shell' },
                         { label: t('cron.form.types.url'), value: 'curl' },
                         { label: t('cron.form.types.website'), value: 'website' },
-                        { label: t('cron.form.types.shell'), value: 'shell' },
                         { label: t('cron.form.types.cleanLog'), value: 'cleanLog' },
                       ]}
                       testID="task-form-type"
@@ -794,9 +925,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                           onChangeText={(value) => updateUrlItem(index, { header: value })}
                           placeholder={t('cron.form.urlHeaderPlaceholder')}
                           testID={
-                            index === 0
-                              ? 'task-form-url-header'
-                              : `task-form-url-header-${index}`
+                            index === 0 ? 'task-form-url-header' : `task-form-url-header-${index}`
                           }
                           value={item.header}
                         />
@@ -851,9 +980,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                   <>
                     <SelectField
                       disabled={pending || siteOptions.length === 0}
-                      hint={
-                        siteOptions.length === 0 ? t('cron.form.noSites') : undefined
-                      }
+                      hint={siteOptions.length === 0 ? t('cron.form.noSites') : undefined}
                       label={t('cron.form.website')}
                       onChange={setWebsite}
                       options={siteOptions}
@@ -864,9 +991,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                     />
                     <SelectField
                       disabled={pending}
-                      hint={
-                        accountOptions.length === 0 ? t('cron.form.noTargets') : undefined
-                      }
+                      hint={accountOptions.length === 0 ? t('cron.form.noTargets') : undefined}
                       label={t('cron.form.account')}
                       onChange={setAccountId}
                       options={accountOptions}
@@ -918,9 +1043,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                         <SelectField
                           disabled={pending || containerOptions.length === 0}
                           hint={
-                            containerOptions.length === 0
-                              ? t('cron.form.noContainers')
-                              : undefined
+                            containerOptions.length === 0 ? t('cron.form.noContainers') : undefined
                           }
                           label={t('cron.form.container')}
                           onChange={(value) => {
@@ -960,7 +1083,9 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                     <SelectField
                       disabled={pending}
                       hint={
-                        userOptions.length === 0 ? t('cron.form.noUsers') : t('cron.form.shellUserHint')
+                        userOptions.length === 0
+                          ? t('cron.form.noUsers')
+                          : t('cron.form.shellUserHint')
                       }
                       label={t('cron.form.shellUser')}
                       onChange={setUser}
@@ -1025,6 +1150,25 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
                 ) : null}
               </View>
             </Card>
+
+            <CronAlertCard
+              channels={alertChannels}
+              channelsError={alertChannelsQuery.isError}
+              channelsLoading={alertChannelsQuery.isPending}
+              count={alertCount}
+              disabled={pending}
+              enabled={alertEnabled}
+              onCountChange={setAlertCount}
+              onEnabledChange={setAlertEnabled}
+              onToggleChannel={(id) => {
+                setAlertChannelIds((current) =>
+                  current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+                );
+              }}
+              onTriggerModeChange={setAlertTriggerMode}
+              selectedIds={alertChannelIds}
+              triggerMode={alertTriggerMode}
+            />
 
             <Card testID="task-form-schedule">
               <View style={{ gap: theme.spacing['3'] }}>

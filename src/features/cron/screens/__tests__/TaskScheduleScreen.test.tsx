@@ -80,6 +80,10 @@ function detail(overrides: Record<string, unknown> = {}): CronTaskDetail {
     ...overrides,
   };
   return {
+    alertCount: 0,
+    alertMethod: '',
+    alertTitle: '',
+    alertTriggerMode: 'failed',
     command: '',
     containerName: '',
     dbName: '',
@@ -143,9 +147,7 @@ describe('TaskScheduleScreen', () => {
     expect(screen.getByTestId('schedule-content')).toBeOnTheScreen();
 
     fireEvent.changeText(screen.getByTestId('schedule-editor-hour-input'), '4');
-    await waitFor(() =>
-      expect(screen.getByTestId('schedule-save')).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByTestId('schedule-save')).not.toBeDisabled());
     fireEvent.press(screen.getByTestId('schedule-save'));
 
     await waitFor(() =>

@@ -5,7 +5,7 @@
  * from the exact `load/info` snapshot and verify that nothing else moved.
  */
 
-import type { CronTaskDetail } from './api/types';
+import type { CronAlertTriggerMode, CronTaskDetail } from './api/types';
 
 export type ScheduleMode = 'hourly' | 'daily' | 'weekly' | 'custom';
 
@@ -35,7 +35,9 @@ export type ScheduleError =
   | 'missingField'
   | 'missingContainer'
   | 'unsupportedType'
-  | 'multipleTargets';
+  | 'multipleTargets'
+  | 'invalidAlertCount'
+  | 'missingAlertChannel';
 
 export type BuildResult<T> = { ok: true; value: T } | { ok: false; error: ScheduleError };
 
@@ -51,6 +53,102 @@ function intIn(value: string, min: number, max: number): number | null {
 
 export function defaultScheduleDraft(): ScheduleDraft {
   return { custom: '', hour: '3', minute: '0', mode: 'daily', weekday: '1' };
+}
+
+export interface CronAlertInput {
+  enabled: boolean;
+  triggerMode: CronAlertTriggerMode;
+  channelIds: readonly string[];
+  /** 1–30 when enabled; ignored when disabled. */
+  count: string;
+  /** Client-generated title, e.g. 计划任务-Shell 脚本「nightly」执行告警. */
+  title: string;
+}
+
+/**
+ * Alert fields shared by every cronjob create/update body
+ * (`dto.CronjobOperate`: alertCount / alertTitle / alertMethod /
+ * alertTriggerMode). Disabled alerts send count 0 and blank title/method, which
+ * the panel accepts without requiring a channel.
+ */
+export function buildCronAlertFields(input: CronAlertInput): BuildResult<Record<string, unknown>> {
+  if (!input.enabled) {
+    return {
+      ok: true,
+      value: {
+        alertCount: 0,
+        alertMethod: '',
+        alertTitle: '',
+        alertTriggerMode: 'failed',
+      },
+    };
+  }
+  const count = intIn(input.count, 1, 30);
+  if (count == null) {
+    return { ok: false, error: 'invalidAlertCount' };
+  }
+  const method = input.channelIds
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0)
+    .join(',');
+  if (method.length === 0) {
+    return { ok: false, error: 'missingAlertChannel' };
+  }
+  const title = input.title.trim();
+  if (title.length === 0) {
+    return { ok: false, error: 'missingField' };
+  }
+  return {
+    ok: true,
+    value: {
+      alertCount: count,
+      alertMethod: method,
+      alertTitle: title,
+      alertTriggerMode: input.triggerMode,
+    },
+  };
+}
+
+/** Legacy panels stored a channel type (`mail`, `webhook`, …) instead of its id. */
+const LEGACY_ALERT_METHOD_TYPES: Record<string, string> = {
+  bark: 'bark',
+  custom: 'custom',
+  dingTalk: 'dingTalk',
+  email: 'email',
+  feiShu: 'feiShu',
+  mail: 'email',
+  sms: 'sms',
+  webhook: 'custom',
+  weCom: 'weCom',
+};
+
+/**
+ * Normalise `load/info.alertMethod` into config ids so existing alerts show as
+ * checked in the channel checklist.
+ */
+export function normalizeAlertMethodIds(
+  methods: readonly string[],
+  channels: readonly { id: number; type: string }[],
+): string[] {
+  const ids: string[] = [];
+  for (const raw of methods) {
+    const method = raw.trim();
+    if (method.length === 0) {
+      continue;
+    }
+    if (/^\d+$/.test(method)) {
+      if (channels.some((channel) => String(channel.id) === method)) {
+        ids.push(method);
+      }
+      continue;
+    }
+    const type = LEGACY_ALERT_METHOD_TYPES[method];
+    const match = channels.find((channel) => channel.type === type);
+    if (match != null) {
+      ids.push(String(match.id));
+    }
+  }
+  return Array.from(new Set(ids));
 }
 
 /** Recognise the shapes the editor can round-trip; everything else is custom. */
@@ -264,6 +362,10 @@ export function buildUrlCreateBody(
     return { ok: false, error: 'invalidSpec' };
   }
   const detail: CronTaskDetail = {
+    alertCount: 0,
+    alertMethod: '',
+    alertTitle: '',
+    alertTriggerMode: 'failed',
     command: '',
     containerName: '',
     dbName: '',
@@ -312,9 +414,7 @@ export interface WebsiteContentInput {
   retainCopies: string;
 }
 
-function websitePatch(
-  input: WebsiteContentInput,
-): BuildResult<Record<string, unknown>> {
+function websitePatch(input: WebsiteContentInput): BuildResult<Record<string, unknown>> {
   if (input.name.trim().length === 0) {
     return { ok: false, error: 'emptyName' };
   }
