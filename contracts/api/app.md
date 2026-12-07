@@ -26,7 +26,8 @@
 | ✅ | POST | `/apps/installed/op` | 启动 / 停止 / 重启 / 升级 / 卸载 |
 | ✅ | POST | `/apps/installed/update/versions` | 可升级版本列表 |
 | ✅ | GET | `/apps/installed/delete/check/:id` | 卸载前置检查 |
-| ⬜ | — | 任务日志 | **U3**：安装/升级的异步日志通道（WS 或轮询） |
+
+异步任务日志走 `/logs/tasks/*` 轮询，见 §4（U3 已结案）。
 
 未列入的（同步、配置修改、端口修改、忽略升级、私有仓库）**一期禁止调用**。
 
