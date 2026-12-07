@@ -14,6 +14,9 @@
   只读列表端点实机验证；容器 Shell 以 `containerName` + `command` + `user` 执行
 - 2026-12-03 / R5 / URL 访问支持多条 `urlItems` 与逐条 `header`（User-Agent）；
   顶层 `url` 为面板逗号拼接值
+- 2026-12-07 / R9 / 放开任务告警：按 `dto.CronjobOperate` 增加
+  `alertTriggerMode` / `alertMethod` / `alertTitle` / `alertCount`，渠道来自
+  `/alert/config/info`；新建默认类型改为 Shell
 
 ## 1. 端点
 
@@ -35,6 +38,7 @@
 | ✅ | GET | `/toolbox/device/users` | 宿主机执行用户列表（R5 Shell） |
 | ✅ | POST | `/containers/list` | 容器列表（R5 Shell，含已停止容器） |
 | ✅ | POST | `/containers/users` | 单个容器内的用户列表（R5 Shell；停止容器返回 `null`） |
+| ✅ | POST | `/alert/config/info` | **告警渠道**（R9；只取 `id/type/title/status`，丢弃 `config`） |
 
 未列入的（导入导出、分组、清理记录）**一期禁止调用**。没有「只改周期」的端点；
 `/cronjobs/update` 必须原样回传 `load/info` 的完整对象。
@@ -73,7 +77,14 @@ export interface CronTaskDetail {
   containerName: string; user: string; scopes: string[];
   downloadAccountID: number; sourceAccountIDs: string; retainCopies: number;
   timeout: number; retryTimes: number;
+  alertCount: number; alertTitle: string; alertMethod: string;
+  alertTriggerMode: 'failed' | 'success' | 'both';
   raw: Record<string, unknown>;  // 含客户端不认识字段，整单更新时不得丢弃
+}
+
+/** POST /alert/config/info 的一项；config 可能含凭据，客户端不保留。 */
+export interface CronAlertChannel {
+  id: number; type: string; title: string; status: 'Enable' | 'Disable';
 }
 ```
 
@@ -99,6 +110,9 @@ export interface CronTaskDetail {
 - `GET /toolbox/device/users` → `string[]`（仅用于选择，非强制）
 - `POST /containers/list` `{}` → `[{name,state}]`，包含 running/exited
 - `POST /containers/users` `{name}` → `string[]`；停止容器为 `null`，按空列表处理
+- `POST /alert/config/info` `{excludeTypes:[]}` → `[{id,type,title,status,config,…}]`；
+  客户端只保留 `status === 'Enable'` 且 `type !== 'common'` 的 `id/type/title`，
+  `config` 可能含密码/密钥，解析时直接丢弃
 
 「运行中」只能由 `lastRecordStatus` 推导，任务自身的 `status` 不会变成 `Running`。
 运行记录的日志整份返回，按 3 秒轮询刷新（状态离开 `Waiting`/`Running` 即停）。
@@ -123,6 +137,9 @@ export interface CronTaskDetail {
 | 网站备份（`website`） | `spec` | `name`、`website`、`downloadAccountID`、`sourceAccountIDs`、`retainCopies` |
 | 日志清理（`cleanLog`） | `spec` | `name`、`scopes`（固定 `['website']`） |
 
+所有可编辑类型的内容页还可修改告警字段：`alertCount`、`alertTitle`、
+`alertMethod`、`alertTriggerMode`（见 §3.1）。
+
 - URL 访问面板没有 method 字段，**只发 GET**；客户端不展示 GET/POST/HEAD。
 - URL 访问支持一个或多个 `urlItems`，每项可带 `header`（User-Agent）；顶层 `url`
   必须按面板格式提交为各项 URL 的逗号拼接，否则保存后的回读校验会失败。
@@ -135,9 +152,20 @@ export interface CronTaskDetail {
 - 日志清理只有网站日志一个范围；客户端不展示面板未提供的日志来源。
 - 创建接口无 id 返回，创建后必须重新搜索列表回读定位。
 
-**告警暂不开放**：面板的任务告警（`alertTriggerMode` / `alertMethod` / `alertTitle` /
-`alertCount`）依赖 Pro/xpack 的告警渠道配置，社区版创建页隐藏该区域。当前客户端不展示
-告警表单，创建/内容更新固定 `alertCount: 0`；取得 Pro 面板渠道端点证据后再单独放行。
+### 3.1 告警（R9）
+
+- 新建与内容编辑都提交 `dto.CronjobOperate` 的告警字段。关闭告警时提交
+  `alertCount: 0`、`alertTitle: ''`、`alertMethod: ''`、`alertTriggerMode: 'failed'`。
+- `alertTriggerMode` 只能是 `failed` / `success` / `both`（默认 `failed`）。
+- `alertMethod` 是 `/alert/config/info` 中启用渠道 `id` 的逗号拼接。面板在
+  `alertCount > 0` 时校验渠道归属与版本授权；社区版可能没有可用渠道，客户端读不到
+  渠道时禁用告警开关并提示前往 1Panel Web 端配置，不猜测渠道类型。
+- `alertCount` 取 1–30（与官方前端一致，默认 3）。`alertTitle` 由客户端按
+  `计划任务-{类型}「{名称}」执行告警` 生成；名称变化时同步更新。
+- 编辑时 `load/info` 的 `alertMethod` 可能是旧版渠道类型（`mail` / `webhook` 等）；
+  客户端在渠道列表到达后映射为对应 `id`，映射不到的历史值不提交。
+- 告警关闭后面板只把告警记录的 `send_count` 置 0，可能保留旧
+  `alertTitle` / `alertMethod`；客户端不回读校验这两个字段。
 
 ## 4. 人类可读周期（`humanSchedule`）
 

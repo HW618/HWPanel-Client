@@ -128,6 +128,10 @@ export function OverviewScreen() {
     [router, serverId],
   );
 
+  const openAllFeatures = useCallback(() => {
+    router.push({ pathname: '/features', params: { serverId } });
+  }, [router, serverId]);
+
   if (missing) {
     return (
       <View
@@ -250,26 +254,6 @@ export function OverviewScreen() {
           />
         </View>
 
-        <Card padded={false} testID="overview-all-features">
-          <View style={{ paddingHorizontal: theme.spacing.cardPadding }}>
-            <FeatureRow
-              description={t('overview.allFeaturesDesc')}
-              icon={
-                <TabIcon
-                  color={theme.color['brand.primary']}
-                  name="apps"
-                  size={theme.iconSize.lg}
-                />
-              }
-              onPress={() =>
-                router.push({ pathname: '/features', params: { serverId } })
-              }
-              testID="overview-all-features-row"
-              title={t('overview.allFeatures')}
-            />
-          </View>
-        </Card>
-
         {navTabs.length === 0 ? (
           <Banner
             message={t('overview.acceptanceHint')}
@@ -335,8 +319,30 @@ export function OverviewScreen() {
         ) : null}
 
         {overviewModules.quick ? (
-          <QuickEntriesCard entries={quickEntryPages} onOpen={openQuickEntry} />
-        ) : null}
+          <QuickEntriesCard
+            entries={quickEntryPages}
+            onOpen={openQuickEntry}
+            onOpenAll={openAllFeatures}
+          />
+        ) : (
+          <Card padded={false} testID="overview-all-features">
+            <View style={{ paddingHorizontal: theme.spacing.cardPadding }}>
+              <FeatureRow
+                description={t('overview.allFeaturesDesc')}
+                icon={
+                  <TabIcon
+                    color={theme.color['brand.primary']}
+                    name="all"
+                    size={theme.iconSize.lg}
+                  />
+                }
+                onPress={openAllFeatures}
+                testID="overview-all-features-row"
+                title={t('overview.allFeatures')}
+              />
+            </View>
+          </Card>
+        )}
 
         {snapshot != null && overviewModules.metrics ? (
           <View style={{ flexDirection: 'row', gap: theme.spacing.cardGap }}>

@@ -2,7 +2,7 @@
 
 - **版本**：v1.0 · 2026-12-01
 - **输入**：[路线图](./roadmap.md)、[二期原型规格](./design/roadmap-prototype.md)、[接口契约](../contracts/README.md)
-- **状态**：R0–R10 已实施；除 R9 外均已发布。R9 因 `mcp-1panel v2.0.1` 无 `bind_ssl` 保持禁用。
+- **状态**：R0–R10 已实施；除 R9 外均已发布。R9 因 `mcp-1panel v2.0.1` 无 `bind_ssl` 保持禁用（复核记录见 [R9 追踪](./evidence/roadmap/R9/bind-ssl-tracking.md)）。
 - **原则**：先取证、再改契约、再写代码；一个切片一个 `feat/<Txx-slug>` PR。
 
 ---

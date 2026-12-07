@@ -1,5 +1,7 @@
+// i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import {
   parseBackupTargets,
+  parseCronAlertChannels,
   parseCronRecords,
   parseCronTaskDetail,
   parseCronTasks,
@@ -108,6 +110,10 @@ describe('cron parsers', () => {
 
   it('keeps the complete detail object for lossless updates', () => {
     const detail = parseCronTaskDetail({
+      alertCount: 3,
+      alertMethod: '11,12',
+      alertTitle: '计划任务-网站备份「web backup」执行告警',
+      alertTriggerMode: 'both',
       downloadAccountID: 1,
       id: 2,
       name: 'web backup',
@@ -120,6 +126,10 @@ describe('cron parsers', () => {
     });
 
     expect(detail).toMatchObject({
+      alertCount: 3,
+      alertMethod: '11,12',
+      alertTitle: '计划任务-网站备份「web backup」执行告警',
+      alertTriggerMode: 'both',
       downloadAccountID: 1,
       id: 2,
       name: 'web backup',
@@ -157,5 +167,17 @@ describe('cron parsers', () => {
         ],
       }),
     ).toEqual([{ backupPath: '/opt/1panel/backup', id: 1, name: 'localhost', type: 'LOCAL' }]);
+  });
+
+  it('keeps only enabled non-common alert channels and drops their config', () => {
+    expect(
+      parseCronAlertChannels([
+        { config: '{"password":"secret"}', id: 1, status: 'Enable', title: '邮件', type: 'email' },
+        { id: 2, status: 'Disable', title: '短信', type: 'sms' },
+        { id: 3, status: 'Enable', title: '通用', type: 'common' },
+        { id: 0, status: 'Enable', title: '坏数据', type: 'email' },
+      ]),
+    ).toEqual([{ id: 1, title: '邮件', type: 'email' }]);
+    expect(parseCronAlertChannels(null)).toEqual([]);
   });
 });

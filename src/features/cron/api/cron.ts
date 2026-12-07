@@ -1,7 +1,13 @@
 import type { PanelSession } from '@/core/auth/PanelSession';
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 
-import { parseContainerOptions, parseCronRecords, parseCronTaskDetail, parseCronTasks, parseStringList } from './parse';
+import {
+  parseContainerOptions,
+  parseCronRecords,
+  parseCronTaskDetail,
+  parseCronTasks,
+  parseStringList,
+} from './parse';
 import type { CronContainerOption, CronRecord, CronTask, CronTaskDetail } from './types';
 
 export const cronKeys = {
@@ -10,8 +16,8 @@ export const cronKeys = {
   next: (serverId: string, spec: string) => [serverId, 'cron', 'next', spec] as const,
   records: (serverId: string, cronjobId: number) =>
     [serverId, 'cron', 'records', cronjobId] as const,
-  detail: (serverId: string, cronjobId: number) =>
-    [serverId, 'cron', 'detail', cronjobId] as const,
+  detail: (serverId: string, cronjobId: number) => [serverId, 'cron', 'detail', cronjobId] as const,
+  alertChannels: (serverId: string) => [serverId, 'cron', 'alert-channels'] as const,
   deviceUsers: (serverId: string) => [serverId, 'cron', 'device-users'] as const,
   containers: (serverId: string) => [serverId, 'cron', 'containers'] as const,
   containerUsers: (serverId: string, name: string) =>
@@ -135,7 +141,6 @@ export async function fetchNextRuns(session: PanelSession, spec: string): Promis
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
 }
 
-
 /** Full task object; its `raw` is replayed on update so unknown fields survive. */
 export async function fetchCronTaskDetail(
   session: PanelSession,
@@ -169,19 +174,14 @@ export async function fetchDeviceUsers(session: PanelSession): Promise<string[]>
 }
 
 /** Host and exited containers alike, matching the panel's own selector. */
-export async function fetchCronContainers(
-  session: PanelSession,
-): Promise<CronContainerOption[]> {
+export async function fetchCronContainers(session: PanelSession): Promise<CronContainerOption[]> {
   return parseContainerOptions(
     await requestOrThrow(session, { body: {}, method: 'POST', path: '/containers/list' }),
   );
 }
 
 /** Users inside one container; the panel returns null for a stopped container. */
-export async function fetchContainerUsers(
-  session: PanelSession,
-  name: string,
-): Promise<string[]> {
+export async function fetchContainerUsers(session: PanelSession, name: string): Promise<string[]> {
   return parseStringList(
     await requestOrThrow(session, {
       body: { name },

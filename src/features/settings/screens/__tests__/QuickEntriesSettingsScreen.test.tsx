@@ -69,4 +69,14 @@ describe('QuickEntriesSettingsScreen', () => {
     expect(useLayoutPreferencesStore.getState().quickEntries).toEqual(['website']);
     expect(screen.getByTestId('quick-entries-preview')).toHaveTextContent(/4 个入口/);
   });
+
+  it('caps configurable entries at four', () => {
+    renderScreen();
+
+    expect(screen.getByTestId('quick-option-logs')).toHaveProp('disabled', true);
+    fireEvent(screen.getByTestId('quick-option-logs'), 'valueChange', true);
+
+    expect(useLayoutPreferencesStore.getState().quickEntries).toEqual([...DEFAULT_QUICK_ENTRIES]);
+    expect(screen.getByText(t('settings.quickEntries.limit'))).toBeOnTheScreen();
+  });
 });

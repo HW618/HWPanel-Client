@@ -1,4 +1,6 @@
 import type {
+  CronAlertChannel,
+  CronAlertTriggerMode,
   CronBackupTarget,
   CronContainerOption,
   CronRecord,
@@ -91,6 +93,10 @@ function scopesOf(value: unknown): string[] {
     : [];
 }
 
+function alertTriggerModeOf(value: unknown): CronAlertTriggerMode {
+  return value === 'success' || value === 'both' ? value : 'failed';
+}
+
 /** Keep the whole object: updates must replay fields we do not model. */
 export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
   const raw = recordOf(payload);
@@ -99,6 +105,10 @@ export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
     return null;
   }
   return {
+    alertCount: numOf(raw.alertCount),
+    alertMethod: textOf(raw.alertMethod),
+    alertTitle: textOf(raw.alertTitle),
+    alertTriggerMode: alertTriggerModeOf(raw.alertTriggerMode),
     command: textOf(raw.command),
     containerName: textOf(raw.containerName),
     dbName: textOf(raw.dbName),
@@ -123,6 +133,22 @@ export function parseCronTaskDetail(payload: unknown): CronTaskDetail | null {
     user: textOf(raw.user),
     website: textOf(raw.website),
   };
+}
+
+/** Enabled, non-common channels from `POST /alert/config/info`. */
+export function parseCronAlertChannels(payload: unknown): CronAlertChannel[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
+  return payload.flatMap((raw) => {
+    const item = recordOf(raw);
+    const id = numOf(item.id);
+    const type = textOf(item.type);
+    if (id <= 0 || type.length === 0 || type === 'common' || textOf(item.status) !== 'Enable') {
+      return [];
+    }
+    return [{ id, title: textOf(item.title), type }];
+  });
 }
 
 /** `GET /toolbox/device/users` and `POST /containers/users` return string arrays. */

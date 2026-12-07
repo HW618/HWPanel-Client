@@ -1,7 +1,9 @@
+// i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import type { CronTaskDetail } from '../api/types';
 import {
   buildCleanLogContentUpdate,
   buildCleanLogCreateBody,
+  buildCronAlertFields,
   buildScheduleOnlyUpdate,
   buildScheduleSpec,
   buildShellContentUpdate,
@@ -12,6 +14,7 @@ import {
   buildWebsiteCreateBody,
   changedFields,
   isValidSpec,
+  normalizeAlertMethodIds,
   parseSchedule,
 } from '../schedule';
 
@@ -31,6 +34,10 @@ function detail(overrides: Partial<CronTaskDetail> = {}): CronTaskDetail {
     ...overrides.raw,
   };
   return {
+    alertCount: 0,
+    alertMethod: '',
+    alertTitle: '',
+    alertTriggerMode: 'failed',
     command: '',
     containerName: '',
     dbName: '',
@@ -229,10 +236,7 @@ describe('cron content forms', () => {
       timeout: '30',
     };
     expect(
-      buildUrlCreateBody(
-        { ...valid, items: [{ header: '', url: 'ftp://x' }] },
-        '0 3 * * *',
-      ),
+      buildUrlCreateBody({ ...valid, items: [{ header: '', url: 'ftp://x' }] }, '0 3 * * *'),
     ).toEqual({
       error: 'invalidUrl',
       ok: false,
@@ -447,10 +451,7 @@ describe('shell and cleanLog content', () => {
     });
 
     expect(
-      buildShellCreateBody(
-        { ...shellInput, containerName: 'web', inContainer: true },
-        '0 3 * * *',
-      ),
+      buildShellCreateBody({ ...shellInput, containerName: 'web', inContainer: true }, '0 3 * * *'),
     ).toEqual({ error: 'missingContainer', ok: false });
     expect(buildShellCreateBody({ ...shellInput, script: ' ' }, '0 3 * * *')).toEqual({
       error: 'emptyScript',
@@ -477,9 +478,10 @@ describe('shell and cleanLog content', () => {
 
     const library = detail();
     library.scriptMode = 'library';
-    expect(
-      buildShellContentUpdate(library, { ...shellInput, script: 'echo x' }),
-    ).toEqual({ error: 'unsupportedType', ok: false });
+    expect(buildShellContentUpdate(library, { ...shellInput, script: 'echo x' })).toEqual({
+      error: 'unsupportedType',
+      ok: false,
+    });
   });
 
   it('creates and updates log cleanup with the website scope only', () => {
@@ -508,5 +510,76 @@ describe('shell and cleanLog content', () => {
         unknownField: { keep: true },
       }),
     });
+  });
+});
+
+describe('cron alerts', () => {
+  it('builds alert fields only when enabled and validates count/channels', () => {
+    expect(
+      buildCronAlertFields({
+        channelIds: ['11', '12'],
+        count: '3',
+        enabled: true,
+        title: '计划任务-Shell 脚本「nightly」执行告警',
+        triggerMode: 'both',
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        alertCount: 3,
+        alertMethod: '11,12',
+        alertTitle: '计划任务-Shell 脚本「nightly」执行告警',
+        alertTriggerMode: 'both',
+      },
+    });
+
+    expect(
+      buildCronAlertFields({
+        channelIds: [],
+        count: '3',
+        enabled: false,
+        title: 'ignored',
+        triggerMode: 'success',
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        alertCount: 0,
+        alertMethod: '',
+        alertTitle: '',
+        alertTriggerMode: 'failed',
+      },
+    });
+
+    expect(
+      buildCronAlertFields({
+        channelIds: ['11'],
+        count: '0',
+        enabled: true,
+        title: 'x',
+        triggerMode: 'failed',
+      }),
+    ).toEqual({ error: 'invalidAlertCount', ok: false });
+    expect(
+      buildCronAlertFields({
+        channelIds: [],
+        count: '3',
+        enabled: true,
+        title: 'x',
+        triggerMode: 'failed',
+      }),
+    ).toEqual({ error: 'missingAlertChannel', ok: false });
+  });
+
+  it('normalizes legacy method types and drops channels that are gone', () => {
+    const channels = [
+      { id: 11, type: 'email' },
+      { id: 12, type: 'custom' },
+    ];
+    expect(normalizeAlertMethodIds(['mail', 'webhook', '99', 'sms'], channels)).toEqual([
+      '11',
+      '12',
+    ]);
+    expect(normalizeAlertMethodIds(['11', '11'], channels)).toEqual(['11']);
   });
 });

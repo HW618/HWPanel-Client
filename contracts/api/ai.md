@@ -81,3 +81,8 @@ v2.5.1 的 MCP 目录没有 `bind_ssl`（只有 `create_ssl`，语义是创建�
 镜像同样没有 `bind_ssl` 或 HTTPS 写入工具。R9 的「首次绑定证书」缺少可验证的
 工具与回读路径，因此 `/ai/write/[actionId]` 保持禁用，不实现推测性写入，
 也不绕过 MCP 直调面板 API。
+
+2026-12-07 复核 `1Panel-dev/mcp-1panel` 最新 `v2.0.1`（commit `5fdb418`）：
+README 已列出 `bind_ssl`，但同 tag 的 Go 源码没有注册该工具，运行时 `tools/list`
+也没有；文档与实现不一致，继续以运行时为准。复核步骤与解禁前置条件见
+[`docs/evidence/roadmap/R9/bind-ssl-tracking.md`](../../docs/evidence/roadmap/R9/bind-ssl-tracking.md)。

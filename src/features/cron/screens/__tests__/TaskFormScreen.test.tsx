@@ -9,6 +9,7 @@ import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as backupsApi from '../../api/backups';
+import * as alertsApi from '../../api/alerts';
 import * as cronApi from '../../api/cron';
 import { TaskFormScreen } from '../TaskFormScreen';
 
@@ -55,6 +56,10 @@ jest.mock('../../api/backups', () => ({
   fetchBackupTargets: jest.fn(),
 }));
 
+jest.mock('../../api/alerts', () => ({
+  fetchCronAlertChannels: jest.fn(),
+}));
+
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockCreate = cronApi.createCronTask as jest.Mock;
@@ -66,6 +71,7 @@ const mockTargets = backupsApi.fetchBackupTargets as jest.Mock;
 const mockDeviceUsers = cronApi.fetchDeviceUsers as jest.Mock;
 const mockContainers = cronApi.fetchCronContainers as jest.Mock;
 const mockContainerUsers = cronApi.fetchContainerUsers as jest.Mock;
+const mockAlertChannels = alertsApi.fetchCronAlertChannels as jest.Mock;
 const t = i18n.t.bind(i18n);
 
 function server(): ServerRecord {
@@ -82,6 +88,10 @@ function server(): ServerRecord {
 
 function urlDetail(): Record<string, unknown> {
   const raw = {
+    alertCount: 0,
+    alertMethod: '',
+    alertTitle: '',
+    alertTriggerMode: 'failed',
     executor: 'local',
     id: 7,
     name: 'health',
@@ -96,6 +106,10 @@ function urlDetail(): Record<string, unknown> {
   };
   return {
     ...raw,
+    alertCount: 0,
+    alertMethod: '',
+    alertTitle: '',
+    alertTriggerMode: 'failed',
     command: '',
     containerName: '',
     dbName: '',
@@ -140,6 +154,7 @@ beforeEach(() => {
   mockDeviceUsers.mockResolvedValue(['root']);
   mockContainers.mockResolvedValue([]);
   mockContainerUsers.mockResolvedValue([]);
+  mockAlertChannels.mockResolvedValue([]);
   mockTasks.mockResolvedValue([]);
   mockCreate.mockResolvedValue(undefined);
   mockUpdate.mockResolvedValue(undefined);
@@ -166,6 +181,10 @@ describe('TaskFormScreen', () => {
       name: 'health',
       spec: '0 3 * * *',
       raw: {
+        alertCount: 0,
+        alertMethod: '',
+        alertTitle: '',
+        alertTriggerMode: 'failed',
         id: 9,
         name: 'health',
         retainCopies: 1,
@@ -184,6 +203,7 @@ describe('TaskFormScreen', () => {
 
     renderScreen();
     await screen.findByText('2099-12-02 03:00');
+    fireEvent.press(screen.getByTestId('task-form-type-curl'));
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'http://127.0.0.1/health');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -211,6 +231,7 @@ describe('TaskFormScreen', () => {
   it('does not submit an invalid URL', async () => {
     renderScreen();
     await screen.findByText('2099-12-02 03:00');
+    fireEvent.press(screen.getByTestId('task-form-type-curl'));
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
     fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'not-a-url');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -230,7 +251,9 @@ describe('TaskFormScreen', () => {
 
     renderScreen();
     await waitFor(() =>
-      expect(screen.getByTestId('task-form-url-input')).toHaveDisplayValue('http://127.0.0.1/health'),
+      expect(screen.getByTestId('task-form-url-input')).toHaveDisplayValue(
+        'http://127.0.0.1/health',
+      ),
     );
     fireEvent.changeText(screen.getByTestId('task-form-retry-input'), '3');
     fireEvent.press(screen.getByTestId('task-form-save'));
@@ -254,10 +277,7 @@ describe('TaskFormScreen', () => {
 
     fireEvent.press(screen.getByTestId('task-form-type-shell'));
     fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'nightly shell');
-    fireEvent.changeText(
-      screen.getByTestId('task-form-script'),
-      'echo hello\nls -la',
-    );
+    fireEvent.changeText(screen.getByTestId('task-form-script'), 'echo hello\nls -la');
     fireEvent.press(screen.getByTestId('task-form-save'));
 
     await waitFor(() =>
@@ -277,6 +297,36 @@ describe('TaskFormScreen', () => {
       ),
     );
     await waitFor(() => expect(mockDeviceUsers).toHaveBeenCalled());
+  });
+
+  it('creates a shell task with alert settings from /alert/config/info', async () => {
+    mockAlertChannels.mockResolvedValue([{ id: 11, title: '邮件通知', type: 'email' }]);
+    renderScreen();
+    await screen.findByText('2099-12-02 03:00');
+
+    fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'alerted shell');
+    fireEvent.changeText(screen.getByTestId('task-form-script'), 'echo alert');
+    await waitFor(() => expect(screen.getByTestId('task-form-alert-toggle')).toBeEnabled());
+    fireEvent(screen.getByTestId('task-form-alert-toggle'), 'valueChange', true);
+    fireEvent.press(screen.getByTestId('task-form-alert-channel-11'));
+    fireEvent.changeText(screen.getByTestId('task-form-alert-count-input'), '5');
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          alertCount: 5,
+          alertMethod: '11',
+          alertTitle: t('cron.form.alert.titleTemplate', {
+            name: 'alerted shell',
+            type: t('cron.form.types.shell'),
+          }),
+          alertTriggerMode: 'failed',
+          type: 'shell',
+        }),
+      ),
+    );
   });
 
   it('creates a log cleanup task with the website scope and a default name', async () => {

@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import {
   type FeaturePageDefinition,
 } from '@/core/navigation/featurePages';
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
-import { appConfig, layoutConfig, useAppTheme } from '@/core/theme';
+import { appConfig, BLUR_INTENSITY, layoutConfig, useAppTheme } from '@/core/theme';
 
 import { TabIcon } from './icons/TabIcon';
 
@@ -32,10 +33,14 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
     return route == null ? [] : [{ index, page, route }];
   });
 
+  const blurTint = theme.mode === 'dark' ? 'dark' : 'light';
+
   return (
-    <View
-      // TODO(T02): swap the solid placeholder for BlurView once the expo-blur
-      // intensity is calibrated against blur.tabBar (src/core/theme/blur.ts).
+    <BlurView
+      testID="app-tab-bar"
+      intensity={BLUR_INTENSITY.tabBar}
+      tint={blurTint}
+      experimentalBlurMethod="dimezisBlurView"
       style={[
         styles.bar,
         {
@@ -80,7 +85,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
               }}
               style={[styles.item, { gap: theme.spacing['1'] }]}
             >
-              <TabIcon name={page.icon} size={theme.iconSize.lg} color={tint} />
+              <TabIcon name={page.icon} size={theme.iconSize.xl} color={tint} />
               <Text
                 numberOfLines={1}
                 style={[
@@ -109,7 +114,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
           );
         },
       )}
-    </View>
+    </BlurView>
   );
 }
 

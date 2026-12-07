@@ -36,6 +36,16 @@ export interface CronUrlItem {
   header: string;
 }
 
+/** Cronjob alert trigger mode (`dto.CronjobOperate.AlertTriggerMode`). */
+export type CronAlertTriggerMode = 'failed' | 'success' | 'both';
+
+/** One enabled channel from `POST /alert/config/info`; `config` is intentionally dropped. */
+export interface CronAlertChannel {
+  id: number;
+  type: string;
+  title: string;
+}
+
 /** Full object from `/cronjobs/load/info`; `raw` is replayed verbatim on update. */
 export interface CronTaskDetail {
   id: number;
@@ -62,6 +72,11 @@ export interface CronTaskDetail {
   retainCopies: number;
   timeout: number;
   retryTimes: number;
+  alertCount: number;
+  alertTitle: string;
+  /** Comma-separated alert config IDs; empty when alerts are off. */
+  alertMethod: string;
+  alertTriggerMode: CronAlertTriggerMode;
   raw: Record<string, unknown>;
 }
 
