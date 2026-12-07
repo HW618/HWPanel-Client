@@ -156,6 +156,32 @@ describe('Fail2banScreen', () => {
     );
   });
 
+  it('merges a concurrent blacklist entry instead of overwriting it', async () => {
+    renderScreen();
+    await screen.findByTestId('fail2ban-row-203.0.113.9');
+
+    // Another admin bans an address after this screen's cached read. The
+    // whole-list write must start from the fresh list, not the cache.
+    const current = lists();
+    current.banned.push('198.51.100.99');
+    mockList.mockImplementation((_session: unknown, kind: Fail2banListKind) =>
+      Promise.resolve([...current[kind]]),
+    );
+
+    fireEvent.press(screen.getByTestId('fail2ban-add'));
+    fireEvent.changeText(screen.getByTestId('fail2ban-ip-input'), '198.51.100.7');
+    fireEvent.press(screen.getByTestId('fail2ban-add-confirm'));
+    fireEvent.press(await screen.findByTestId('danger-confirm-confirm'));
+
+    await waitFor(() =>
+      expect(mockSet).toHaveBeenCalledWith(expect.anything(), 'banned', [
+        '203.0.113.9',
+        '198.51.100.99',
+        '198.51.100.7',
+      ]),
+    );
+  });
+
   it('does not write when the add confirmation is cancelled', async () => {
     renderScreen();
     await screen.findByTestId('fail2ban-row-203.0.113.9');

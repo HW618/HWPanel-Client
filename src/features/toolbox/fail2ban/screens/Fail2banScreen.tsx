@@ -33,6 +33,7 @@ import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/u
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import type { Fail2banListKind, Fail2banServiceOperation } from '../api/types';
+import { isIpInList } from '../batch';
 import { useFail2ban, useFail2banWrites } from '../hooks/useFail2ban';
 import { addIp, isValidIp, removeIp } from '../ip';
 
@@ -55,7 +56,7 @@ export function Fail2banScreen() {
   const { server } = useServerSession(serverId);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
   const { banned, base, ignore } = useFail2ban(serverId, true);
-  const { operate, pending, pendingOperation, replaceList } = useFail2banWrites(serverId);
+  const { changeList, operate, pending, pendingOperation } = useFail2banWrites(serverId);
 
   const [tab, setTab] = useState<Fail2banListKind>('banned');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -134,8 +135,24 @@ export function Fail2banScreen() {
     if (accepted == null) {
       return;
     }
-    const result = await replaceList(tab, addIp(ips, value));
-    if (showResult(result)) {
+    const write = await changeList(tab, (current, other) =>
+      isIpInList(value, other)
+        ? { skip: 'other-list' }
+        : isIpInList(value, current)
+          ? { skip: 'duplicate' }
+          : { next: addIp(current, value) },
+    );
+    if (write.skipped === 'other-list') {
+      setDraftError(t('toolbox.fail2ban.ipOtherList'));
+      void otherList.refetch();
+      return;
+    }
+    if (write.skipped === 'duplicate') {
+      setDraftError(t('toolbox.fail2ban.ipDuplicate'));
+      void list.refetch();
+      return;
+    }
+    if (showResult(write)) {
       setSheetOpen(false);
     }
   };
@@ -154,7 +171,16 @@ export function Fail2banScreen() {
     if (result == null) {
       return;
     }
-    showResult(await replaceList(tab, removeIp(ips, ip)));
+    const write = await changeList(tab, (current) => {
+      const next = removeIp(current, ip);
+      return next.length === current.length ? { skip: 'missing' } : { next };
+    });
+    if (write.skipped === 'missing') {
+      setToast({ message: t('toolbox.fail2ban.saveStale'), tone: 'warning' });
+      void list.refetch();
+      return;
+    }
+    showResult(write);
   };
 
   const askService = async (operation: Fail2banServiceOperation) => {

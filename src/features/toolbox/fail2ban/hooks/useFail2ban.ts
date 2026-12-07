@@ -77,11 +77,17 @@ export interface Fail2banWriteResult {
   /** Written, but the read-back does not match the requested list. */
   stale?: boolean;
   error?: unknown;
+  /** The fresh read made the requested change unnecessary or unsafe. */
+  skipped?: 'duplicate' | 'missing' | 'other-list';
 }
 
+export type Fail2banListChange =
+  { skip: 'duplicate' | 'missing' | 'other-list' } | { next: readonly string[] };
+
 /**
- * One in-flight write at a time. Both list writes replace the whole panel
- * list, so the caller passes the complete next list and we always read back.
+ * One in-flight write at a time. Every list write replaces the whole panel
+ * list, so `changeList` re-reads both lists immediately before writing and
+ * applies the caller's change to the fresh values. A read failure aborts.
  */
 export function useFail2banWrites(serverId: string) {
   const { session } = useServerSession(serverId);
@@ -114,13 +120,27 @@ export function useFail2banWrites(serverId: string) {
     [session],
   );
 
-  const replaceList = useCallback(
-    (kind: Fail2banListKind, ips: readonly string[]): Promise<Fail2banWriteResult> =>
+  const changeList = useCallback(
+    (
+      kind: Fail2banListKind,
+      change: (current: readonly string[], other: readonly string[]) => Fail2banListChange,
+    ): Promise<Fail2banWriteResult> =>
       run(async () => {
-        await setFail2banList(session!, kind, ips);
+        // Whole-list replacement: merge against a fresh read so a concurrent
+        // change is preserved instead of being overwritten by a stale cache.
+        const [current, other] = await Promise.all([
+          fetchFail2banList(session!, kind),
+          fetchFail2banList(session!, kind === 'banned' ? 'ignore' : 'banned'),
+        ]);
+        const outcome = change(current, other);
+        if ('skip' in outcome) {
+          return { error: null, ok: false, skipped: outcome.skip };
+        }
+        const next = [...outcome.next];
+        await setFail2banList(session!, kind, next);
         const fresh = await fetchFail2banList(session!, kind);
         queryClient.setQueryData(fail2banKeys.list(serverId, kind), fresh);
-        const expected = [...new Set(ips.map((ip) => ip.trim()).filter((ip) => ip.length > 0))];
+        const expected = [...new Set(next.map((ip) => ip.trim()).filter((ip) => ip.length > 0))];
         const stale =
           expected.length !== fresh.length || expected.some((ip) => !fresh.includes(ip));
         return { ok: true, stale };
@@ -149,5 +169,5 @@ export function useFail2banWrites(serverId: string) {
     [queryClient, run, serverId, session],
   );
 
-  return { operate, pending, pendingOperation, replaceList };
+  return { changeList, operate, pending, pendingOperation };
 }

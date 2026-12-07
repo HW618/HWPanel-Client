@@ -111,6 +111,7 @@ export function CreateWebsiteScreen() {
   const [certificateId, setCertificateId] = useState('');
   const [certError, setCertError] = useState<string | null>(null);
   const [createdSiteId, setCreatedSiteId] = useState<number | null>(null);
+  const [createdUnlocated, setCreatedUnlocated] = useState(false);
   const [issues, setIssues] = useState<WebsiteFormIssue[]>([]);
   const [preview, setPreview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -199,7 +200,9 @@ export function CreateWebsiteScreen() {
           pathname: '/(tabs)/website/[siteId]',
         });
       } else {
-        router.back();
+        // `POST /websites` succeeded; only the id read-back failed. Never
+        // navigate back silently as if nothing happened.
+        setCreatedUnlocated(true);
       }
       return;
     }
@@ -264,7 +267,30 @@ export function CreateWebsiteScreen() {
           </Text>
         </View>
 
-        {createdSiteId != null ? (
+        {createdUnlocated ? (
+          <Card testID="website-create-unlocated">
+            <View style={{ gap: theme.spacing['3'] }}>
+              <Text
+                style={{ ...textStyle(theme, 'cardTitle'), color: theme.color['text.primary'] }}
+              >
+                {t('websites.create.partialTitle')}
+              </Text>
+              <Banner
+                message={t('websites.create.createdUnlocated')}
+                testID="website-create-unlocated-banner"
+                tone="warning"
+              />
+              <Button
+                fullWidth
+                label={t('websites.create.goToList')}
+                onPress={() => {
+                  router.replace({ pathname: '/(tabs)/website', params: { serverId } });
+                }}
+                testID="website-create-go-to-list"
+              />
+            </View>
+          </Card>
+        ) : createdSiteId != null ? (
           <Card testID="website-create-partial">
             <View style={{ gap: theme.spacing['3'] }}>
               <Text
@@ -387,7 +413,7 @@ export function CreateWebsiteScreen() {
           </Card>
         )}
 
-        {createdSiteId == null ? (
+        {createdSiteId == null && !createdUnlocated ? (
           <Button
             disabled={listQuery.isLoading}
             fullWidth

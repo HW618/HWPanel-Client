@@ -202,6 +202,28 @@ describe('CreateWebsiteScreen', () => {
     );
   });
 
+  it('keeps a created site visible when the id read-back fails', async () => {
+    mockFindId.mockResolvedValue(null);
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'unlocated.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    expect(await screen.findByTestId('website-create-unlocated')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.create.createdUnlocated'))).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('website-create-go-to-list'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1' },
+      pathname: '/(tabs)/website',
+    });
+  });
+
   it('binds a selected certificate after creating the site', async () => {
     renderScreen();
     await screen.findByText(t('websites.create.title'));

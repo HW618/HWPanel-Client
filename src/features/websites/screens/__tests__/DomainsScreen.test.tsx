@@ -38,6 +38,7 @@ jest.mock('../../api/websites', () => ({
   addWebsiteDomain: jest.fn(),
   deleteWebsiteDomain: jest.fn(),
   fetchHttpsConfig: jest.fn(),
+  fetchWebsiteDetail: jest.fn(),
   fetchWebsiteDomainEntries: jest.fn(),
   fetchWebsites: jest.fn(),
 }));
@@ -46,6 +47,7 @@ const mockListServers = registryApi.listServers as jest.Mock;
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchWebsites = websiteApi.fetchWebsites as jest.Mock;
+const mockFetchDetail = websiteApi.fetchWebsiteDetail as jest.Mock;
 const mockFetchDomains = websiteApi.fetchWebsiteDomainEntries as jest.Mock;
 const mockFetchHttps = websiteApi.fetchHttpsConfig as jest.Mock;
 const mockAdd = websiteApi.addWebsiteDomain as jest.Mock;
@@ -107,6 +109,13 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
   mockFetchWebsites.mockResolvedValue([SITE]);
+  mockFetchDetail.mockResolvedValue({
+    ...SITE,
+    protocol: 'HTTP',
+    proxy: 'http://127.0.0.1:8080',
+    proxyType: 'tcp',
+    siteDir: '',
+  });
   mockFetchDomains.mockResolvedValue([
     entry(4, 'blog.example.com'),
     entry(5, 'www.example.com'),
@@ -215,5 +224,26 @@ describe('DomainsScreen', () => {
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(expect.anything(), 5));
     expect(await screen.findByText(t('websites.domains.deletedToast'))).toBeOnTheScreen();
     await waitFor(() => expect(screen.queryByTestId('domain-row-5')).toBeNull());
+  });
+
+  it('protects the primary row from the site detail even when the list fails', async () => {
+    mockFetchWebsites.mockRejectedValue(new Error('list failed'));
+    renderScreen();
+    await screen.findByTestId('domain-row-5');
+
+    expect(screen.queryByTestId('domain-delete-4')).toBeNull();
+    expect(screen.getByTestId('domain-delete-5')).toBeOnTheScreen();
+  });
+
+  it('pauses every delete when the primary domain cannot be confirmed', async () => {
+    mockFetchDetail.mockRejectedValue(new Error('detail failed'));
+    renderScreen();
+    await screen.findByTestId('domain-row-5');
+
+    expect(
+      await screen.findByText(t('websites.domains.primaryUnknownBody')),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('domain-delete-4')).toBeNull();
+    expect(screen.queryByTestId('domain-delete-5')).toBeNull();
   });
 });

@@ -1482,6 +1482,7 @@ const zhCN = {
       staleToast: '写入已提交，但回读未显示目标状态，请刷新后确认。',
       protectedPrimary: '主域名不可删除',
       protectedLast: '至少保留一个域名',
+      primaryUnknownBody: '暂时无法确认主域名，删除操作已暂停。请刷新后重试。',
       coverageTitle: '证书覆盖',
       covered: '已覆盖',
       uncovered: '未覆盖',
@@ -1603,6 +1604,8 @@ const zhCN = {
       partialTitle: '站点已创建',
       goToSite: '前往站点',
       certBindFailed: '站点已创建，但证书绑定失败：{{message}}',
+      createdUnlocated: '站点已创建，但未能立即定位到详情。请返回网站列表刷新后查看。',
+      goToList: '返回网站列表',
       rows: {
         domain: '主域名',
         upstream: '默认上游',
