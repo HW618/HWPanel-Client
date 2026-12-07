@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { formatNextRuns } from '@/core/cron/next-runs';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import {
@@ -47,6 +48,22 @@ export function useCronRecordLog(serverId: string, recordId: number, running: bo
   });
 
   return { logQuery, text: logQuery.data ?? '' };
+}
+
+/** Up to five upcoming runs for the schedule editor (display only). */
+export function useCronNextRuns(serverId: string, spec: string, enabled = true) {
+  const { session } = useServerSession(serverId);
+  const firstSpec = spec.split('&&')[0]?.trim() ?? '';
+
+  const nextQuery = useQuery({
+    queryKey: [...cronKeys.next(serverId, firstSpec), 'list'],
+    queryFn: () => fetchNextRuns(session!, firstSpec),
+    enabled: enabled && session != null && firstSpec.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  return { next: formatNextRuns(nextQuery.data ?? []), nextQuery };
 }
 
 /** First upcoming run from the panel scheduler (display only). */

@@ -6,7 +6,11 @@ export const TAB_ICON_NAMES = [
   'apps',
   'tasks',
   'website',
+  'logs',
   'settings',
+  'toolbox',
+  'shield',
+  'all',
 ] as const;
 
 export type TabIconName = (typeof TAB_ICON_NAMES)[number];
@@ -74,11 +78,46 @@ export function TabIcon({ name, size, color }: TabIconProps) {
         </>
       ) : null}
 
+      {name === 'logs' ? (
+        <>
+          <Rect x={4} y={4} width={16} height={16} rx={2.4} {...strokeProps} />
+          <Path d="M7.4 9h9.2M7.4 12h9.2M7.4 15h5.6" {...strokeProps} />
+        </>
+      ) : null}
+
       {name === 'settings' ? (
         <>
           <Path d="M4 7h10M18 7h2M4 17h2M10 17h10" {...strokeProps} />
           <Circle cx={16} cy={7} r={2} {...strokeProps} />
           <Circle cx={8} cy={17} r={2} {...strokeProps} />
+        </>
+      ) : null}
+
+      {name === 'toolbox' ? (
+        <Path
+          d="M20 5.5a4 4 0 0 1-5.3 5.3L6 19.5 4.5 18l8.7-8.7A4 4 0 0 1 18.5 4l-2.6 2.6 1.5 1.5L20 5.5Z"
+          {...strokeProps}
+        />
+      ) : null}
+
+      {name === 'shield' ? (
+        <Path
+          d="M12 3.5 19 6v6c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6l7-2.5Z"
+          {...strokeProps}
+        />
+      ) : null}
+
+      {name === 'all' ? (
+        <>
+          <Rect x={4} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={4} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={4} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={9.8} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={4} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={9.8} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
+          <Rect x={15.6} y={15.6} width={4.4} height={4.4} rx={1.1} {...strokeProps} />
         </>
       ) : null}
     </Svg>

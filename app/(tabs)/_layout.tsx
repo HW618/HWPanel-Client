@@ -17,6 +17,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="apps" options={{ title: t('tabs.apps') }} />
       <Tabs.Screen name="tasks" options={{ title: t('tabs.tasks') }} />
       <Tabs.Screen name="website" options={{ title: t('tabs.website') }} />
+      <Tabs.Screen name="logs" options={{ title: t('tabs.logs') }} />
       <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
     </Tabs>
   );

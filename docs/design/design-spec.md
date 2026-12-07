@@ -1,6 +1,6 @@
 # HWPanel 设计规范与双端适配指南（Design Spec）
 
-- **版本**：v1.1.0（动态导航与概览设置改版）
+- **版本**：v1.2.0（新增 M1–M5 路线图原型索引）
 - **Design Tokens 源**：[tokens.json](./tokens.json)
 - **页面结构定义**：[screens/](./screens/)（`01`–`09` 共 9 个核心屏幕与状态定义）
 - **交互预览**：OpenDesign 项目 `hwpanel-mvp` 及本地同步预览 [preview.html](./preview.html)
@@ -162,3 +162,14 @@ HWPanel 采用 **iOS & Android 统一品牌设计语言**，在以下平台原�
 2. **跨平台字重与阴影映射**：字重收敛为 `400 / 500 / 600 / 700`（移除 Android Roboto 缺失的 `650`）；字距改为数值型 `px`；阴影改为结构化对象（`offsetX/offsetY/blur/spread/color`）并附带 `$extensions.hwpanel.androidElevation`，供 React Native / Expo（iOS shadow 属性与 Android elevation）自动生成。
 3. **自动对比度门禁**：浅色与深色模式下，所有正文、次级文本与占位符/时间戳（`text.primary`、`text.secondary`、`text.muted`、`text.subtle`）在 `bg.surface` 与 `bg.canvas` 上均满足 **WCAG AA ≥ 4.5:1**（`text.subtle` 已在 v1.0.1 加深至浅色 `#666D7B` / 深色 `#8892A6`）。
 4. **预览同步约定**：`docs/design/preview.html` 仅供交互视觉评审参考；工程实现一律以 `docs/design/tokens.json` 自动生成的主题代码作为唯一真相源（Single Source of Truth）。
+
+---
+
+## 8. 二期路线图原型（M1–M5）
+
+- 交互原型（同步快照）：[preview-roadmap.html](./preview-roadmap.html)；OpenDesign 项目 `hwpanel-mvp` 中为 `roadmap.html`。
+- 页面、状态、字段、接口映射与验收清单：[roadmap-prototype.md](./roadmap-prototype.md)。
+- 实施切片、接口取证门禁与 PR 检查清单：[roadmap-implementation.md](../roadmap-implementation.md)。
+- 一期基线不变：`preview.html` 与 `screens/01–09` 仍是一期验收依据；二期原型只覆盖 [路线图](../roadmap.md) 的 M1–M5，不改变一期契约。
+- 范围与路由仍以 `docs/roadmap.md`、`contracts/local/routes.md`、`src/core/scope/policy.json` 为准。原型中的新路由、新文案（如 `/ai`、「AI 助手」「新建任务」）**尚未进入白名单**，对应切片必须先更新契约/范围策略并加回归用例。
+- 原型中的顶部「演示」胶囊只用于评审空态/错误态，不是产品功能；实现时由真实数据和错误分类驱动。

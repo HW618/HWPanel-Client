@@ -97,11 +97,25 @@ describe('errorFromEnvelope', () => {
     expect(error.message).toBe('当前设备 IP 不在面板白名单');
   });
 
-  it('classifies 401 / 403 as auth with a localised message', () => {
-    const error = errorFromEnvelope({ code: 401, data: null, message: 'unauthorized' }, 401);
-    expect(error.kind).toBe('auth');
-    expect(error.message).toContain('登录会话已过期');
-    expect(error.message).toContain('unauthorized');
+  it('classifies 401 as auth and 403 as permission', () => {
+    const expired = errorFromEnvelope({ code: 401, data: null, message: 'unauthorized' }, 401);
+    expect(expired.kind).toBe('auth');
+    expect(expired.message).toContain('登录会话已过期');
+    expect(expired.message).toContain('unauthorized');
+
+    const denied = errorFromEnvelope({ code: 403, data: null, message: 'forbidden' }, 200);
+    expect(denied.kind).toBe('permission');
+    expect(denied.message).toContain('当前凭据缺少该操作所需权限');
+    expect(denied.retryable).toBe(false);
+  });
+
+  it('classifies unsupported endpoints separately from permission', () => {
+    const error = errorFromEnvelope(
+      { code: 400, data: null, message: 'endpoint not supported on this version' },
+      200,
+    );
+    expect(error.kind).toBe('unsupported');
+    expect(error.message).toContain('请升级面板');
   });
 
   it('maps the real v2.5.1 API-Key messages to their specific copy', () => {

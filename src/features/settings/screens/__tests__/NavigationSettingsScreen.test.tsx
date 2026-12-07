@@ -65,6 +65,18 @@ describe('NavigationSettingsScreen', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  it('applies the overview/settings-only preset and saves it', () => {
+    useLayoutPreferencesStore.setState({ navTabs: ['website'] });
+    const { getByTestId } = renderScreen();
+
+    fireEvent.press(getByTestId('navigation-preset-minimal'));
+    expect(screen.getByTestId('navigation-preview')).toHaveTextContent(/2 个选项卡/);
+
+    fireEvent.press(getByTestId('navigation-save'));
+    expect(useLayoutPreferencesStore.getState().navTabs).toEqual([]);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
   it('resets the draft to the product defaults without saving immediately', () => {
     useLayoutPreferencesStore.setState({ navTabs: ['website'] });
     renderScreen();

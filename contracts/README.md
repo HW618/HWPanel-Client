@@ -28,7 +28,7 @@
 
 ```
 contracts/
-  api/        auth · monitor · container · compose · app · cron · website
+  api/        auth · monitor · container · compose · app · cron · website · logs · toolbox · ssh · ai
   domain/     errors · status-mapper · thresholds
   local/      server-registry · credential-vault · routes · tokens
 ```

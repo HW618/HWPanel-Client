@@ -1,3 +1,4 @@
+// i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import Storage from 'expo-sqlite/kv-store';
 
 import {
@@ -86,6 +87,19 @@ describe('layout preferences', () => {
       'hwpanel.prefs.layout',
       expect.stringContaining('"navTabs":["containers","apps","tasks"]'),
     );
+  });
+
+  it('caps quick entries at four', () => {
+    useLayoutPreferencesStore
+      .getState()
+      .setQuickEntries(['containers', 'apps', 'tasks', 'website', 'logs']);
+
+    expect(useLayoutPreferencesStore.getState().quickEntries).toEqual([
+      'containers',
+      'apps',
+      'tasks',
+      'website',
+    ]);
   });
 
   it('keeps at least one quick entry and one overview module', () => {

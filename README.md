@@ -6,6 +6,8 @@
 - [产品路线图：一期之后优先做什么](docs/roadmap.md)
 - 架构：`docs/architecture.md`
 - 任务切片：`docs/tasks.md`
+- 二期路线图原型：`docs/design/preview-roadmap.html`（规格 `docs/design/roadmap-prototype.md`）
+- 二期实施计划与取证门禁：`docs/roadmap-implementation.md`
 - 接口契约：`contracts/**`（唯一事实来源）
 - 工程约定：`AGENTS.md`
 

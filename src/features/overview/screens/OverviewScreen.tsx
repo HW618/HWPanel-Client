@@ -10,11 +10,22 @@ import { configuredQuickEntries, type OptionalFeaturePageId } from '@/core/navig
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import { useOverviewPollMs } from '@/core/preferences/preferences';
 import { layoutConfig, useAppTheme } from '@/core/theme';
-import { Button, Card, ErrorState, IconButton, Skeleton, textStyle } from '@/core/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  ErrorState,
+  FeatureRow,
+  IconButton,
+  Skeleton,
+  TabIcon,
+  textStyle,
+} from '@/core/ui';
 import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { StatusDot } from '@/core/ui/StatusDot';
 import { useContainers } from '@/features/containers/hooks/useContainers';
+import { useCronFailure } from '@/features/cron/hooks/useCronFailure';
 import { SERVERS_QUERY_KEY, listServers } from '@/features/servers/api/serverRegistry';
 import { setActiveServerId, useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 import { useWebsites } from '@/features/websites/hooks/useWebsites';
@@ -62,8 +73,11 @@ export function OverviewScreen() {
   const overviewMode = useLayoutPreferencesStore((state) => state.overviewMode);
   const overviewModules = useLayoutPreferencesStore((state) => state.overviewModules);
   const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
+  const navTabs = useLayoutPreferencesStore((state) => state.navTabs);
   const websites = useWebsites(serverId, focused && overviewModules.alerts);
   const containers = useContainers(serverId, focused && overviewModules.alerts);
+  const cron = useCronFailure(serverId, focused && overviewModules.alerts);
+  const cronFailure = cron.failure;
 
   const snapshot = overview.snapshotQuery.data;
   const rates = useTransferRates(serverId, snapshot);
@@ -113,6 +127,10 @@ export function OverviewScreen() {
     },
     [router, serverId],
   );
+
+  const openAllFeatures = useCallback(() => {
+    router.push({ pathname: '/features', params: { serverId } });
+  }, [router, serverId]);
 
   if (missing) {
     return (
@@ -236,6 +254,14 @@ export function OverviewScreen() {
           />
         </View>
 
+        {navTabs.length === 0 ? (
+          <Banner
+            message={t('overview.acceptanceHint')}
+            testID="overview-acceptance-hint"
+            tone="info"
+          />
+        ) : null}
+
         {overviewModules.host && host != null ? (
           <HostGreetingStrip
             hostname={host.hostname}
@@ -293,8 +319,30 @@ export function OverviewScreen() {
         ) : null}
 
         {overviewModules.quick ? (
-          <QuickEntriesCard entries={quickEntryPages} onOpen={openQuickEntry} />
-        ) : null}
+          <QuickEntriesCard
+            entries={quickEntryPages}
+            onOpen={openQuickEntry}
+            onOpenAll={openAllFeatures}
+          />
+        ) : (
+          <Card padded={false} testID="overview-all-features">
+            <View style={{ paddingHorizontal: theme.spacing.cardPadding }}>
+              <FeatureRow
+                description={t('overview.allFeaturesDesc')}
+                icon={
+                  <TabIcon
+                    color={theme.color['brand.primary']}
+                    name="all"
+                    size={theme.iconSize.lg}
+                  />
+                }
+                onPress={openAllFeatures}
+                testID="overview-all-features-row"
+                title={t('overview.allFeatures')}
+              />
+            </View>
+          </Card>
+        )}
 
         {snapshot != null && overviewModules.metrics ? (
           <View style={{ flexDirection: 'row', gap: theme.spacing.cardGap }}>
@@ -344,6 +392,32 @@ export function OverviewScreen() {
         {overviewModules.alerts ? (
           <RecentAlertsCard
             containers={containerList}
+            cronAlert={
+              cronFailure == null
+                ? null
+                : {
+                    message: cronFailure.message,
+                    onPress: () => {
+                      if (cronFailure.record != null) {
+                        router.push({
+                          pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+                          params: {
+                            serverId,
+                            taskId: String(cronFailure.task.id),
+                            recordId: String(cronFailure.record.id),
+                          },
+                        });
+                      } else {
+                        router.push({
+                          pathname: '/(tabs)/tasks/[taskId]',
+                          params: { serverId, taskId: String(cronFailure.task.id) },
+                        });
+                      }
+                    },
+                    taskName: cronFailure.task.name,
+                    time: cronFailure.task.lastRecordTime,
+                  }
+            }
             onOpenContainers={() =>
               router.push({ pathname: '/(tabs)/containers', params: { serverId } })
             }

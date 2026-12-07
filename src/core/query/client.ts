@@ -1,9 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
 /**
- * TODO(T06): add the per-server query partition when the first authenticated
- * feature lands. Every queryKey must start with `serverId`
- * (docs/architecture.md §3).
+ * App-wide query client defaults. Query keys are partitioned by `serverId` at
+ * each call site (docs/architecture.md §3); this client only sets defaults.
  */
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({

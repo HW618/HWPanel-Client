@@ -30,6 +30,7 @@ import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { deleteCronTask, runCronTask, setCronEnabled, stopCronRecord } from '../api/cron';
 import type { CronRecord, CronTask } from '../api/types';
 import { cronTypeLabel, formatCronDuration, scheduleText } from '../labels';
+import { canEditContent } from '../schedule';
 import { useCronNextRun, useCronRecordLog, useCronRecords } from '../hooks/useCronRecords';
 import { useCronTasks } from '../hooks/useCronTasks';
 
@@ -394,6 +395,40 @@ export function TaskDetailScreen() {
                     variant="danger"
                   />
                 </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing['2'] }}>
+                  <Button
+                    label={t('cron.schedule.title')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(tabs)/tasks/[taskId]/schedule',
+                        params: { serverId, taskId: String(task.id) },
+                      })
+                    }
+                    testID="task-detail-schedule"
+                    variant="secondary"
+                  />
+                  {canEditContent(task.type) ? (
+                    <Button
+                      label={t('cron.form.editTitle')}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/(tabs)/tasks/[taskId]/edit',
+                          params: { serverId, taskId: String(task.id) },
+                        })
+                      }
+                      testID="task-detail-content"
+                      variant="ghost"
+                    />
+                  ) : (
+                    <Text
+                      style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+                      testID="task-detail-content-readonly"
+                    >
+                      {t('cron.schedule.readonly')}
+                    </Text>
+                  )}
+                </View>
               </View>
             </Card>
 
@@ -511,6 +546,25 @@ export function TaskDetailScreen() {
               >
                 {t('cron.detail.logEmpty')}
               </Text>
+            ) : null}
+
+            {selected != null ? (
+              <Button
+                fullWidth
+                label={t('cron.detail.report')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+                    params: {
+                      serverId,
+                      taskId: String(cronjobId),
+                      recordId: String(selected.id),
+                    },
+                  })
+                }
+                testID="task-detail-report"
+                variant="secondary"
+              />
             ) : null}
           </>
         ) : null}

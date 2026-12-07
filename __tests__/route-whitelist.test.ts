@@ -25,6 +25,22 @@ function readWhitelist(): string[] {
 
 const whitelist = readWhitelist();
 
+/**
+ * Effective whitelist = contract table + routes of published roadmap slices
+ * (contracts/local/routes.md §5). Unpublished slice routes stay outside.
+ */
+function readPublishedSliceRoutes(): string[] {
+  const policy = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'src/core/scope/policy.json'), 'utf8'),
+  ) as {
+    publishedSlices: string[];
+    sliceRoutes: Record<string, string[]>;
+  };
+  return policy.publishedSlices.flatMap((slice) => policy.sliceRoutes[slice] ?? []);
+}
+
+const effectiveWhitelist = [...whitelist, ...readPublishedSliceRoutes()];
+
 function patternMatches(pattern: string, route: string): boolean {
   const expression = pattern
     .split('/')
@@ -44,8 +60,8 @@ function isWhitelisted(route: string): boolean {
   const normalized = normalizeRoute(route);
   // Group segments such as `/(tabs)` are containers, not leaf routes.
   return (
-    whitelist.some((pattern) => patternMatches(pattern, normalized)) ||
-    whitelist.some((pattern) => pattern.startsWith(`${normalized}/`))
+    effectiveWhitelist.some((pattern) => patternMatches(pattern, normalized)) ||
+    effectiveWhitelist.some((pattern) => pattern.startsWith(`${normalized}/`))
   );
 }
 
@@ -77,14 +93,15 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     expect(whitelist).toContain('/(tabs)/overview');
     expect(whitelist).toContain('/(tabs)/settings');
     expect(whitelist).toContain('/(tabs)/website');
-    expect(whitelist).toHaveLength(20);
+    expect(whitelist).toContain('/toolbox/disk-clean');
+    expect(whitelist).toContain('/toolbox/fail2ban');
+    expect(whitelist).toHaveLength(36);
   });
 
   it('rejects every Phase-2 path listed in the contract', () => {
     const banned = [
       '/terminal',
       '/files',
-      '/ai',
       '/websites/new',
       '/websites/abc/edit',
       '/containers/new',
@@ -95,6 +112,30 @@ describe('route whitelist (contracts/local/routes.md)', () => {
     for (const route of banned) {
       expect(isWhitelisted(route)).toBe(false);
     }
+  });
+
+  it('admits only the published slice routes (R2–R8, R10), not later milestones', () => {
+    expect(isWhitelisted('/(tabs)/website/new')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/4/rules/1')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/4/domains')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/certificates/2')).toBe(true);
+    expect(isWhitelisted('/(tabs)/logs')).toBe(true);
+    expect(isWhitelisted('/(tabs)/website/4/logs')).toBe(true);
+    expect(isWhitelisted('/(tabs)/tasks/1/schedule')).toBe(true);
+    expect(isWhitelisted('/(tabs)/tasks/1/edit')).toBe(true);
+    expect(isWhitelisted('/(tabs)/tasks/1/records/4')).toBe(true);
+    expect(isWhitelisted('/(tabs)/tasks/new')).toBe(true);
+    expect(isWhitelisted('/toolbox')).toBe(true);
+    expect(isWhitelisted('/toolbox/disk-clean')).toBe(true);
+    expect(isWhitelisted('/toolbox/clean/preview')).toBe(true);
+    expect(isWhitelisted('/toolbox/clean/result')).toBe(true);
+    expect(isWhitelisted('/toolbox/ssh')).toBe(true);
+    expect(isWhitelisted('/toolbox/fail2ban')).toBe(true);
+    expect(isWhitelisted('/ai')).toBe(true);
+    expect(isWhitelisted('/ai/settings')).toBe(true);
+    expect(isWhitelisted('/ai/audit')).toBe(true);
+    expect(isWhitelisted('/ai/write/1')).toBe(false);
+    expect(isWhitelisted('/features')).toBe(true);
   });
 
   it('registers no route file outside the whitelist', () => {

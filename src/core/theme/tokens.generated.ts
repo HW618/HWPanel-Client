@@ -270,6 +270,7 @@ export const iconSize = {
   sm: 16,
   md: 20,
   lg: 24,
+  xl: 28,
   empty: 32,
 } as const;
 export type IconSizeKey = keyof typeof iconSize;
@@ -387,7 +388,7 @@ export const motion = {
 export const layoutConfig = {
   touchTargetMin: 44,
   topBarHeight: 56,
-  tabBarHeight: 56,
+  tabBarHeight: 60,
   ringGaugeSize: 88,
   ringStrokeWidth: 6,
   safeArea: {

@@ -6,7 +6,7 @@ import { useAppTheme } from '@/core/theme';
 import { Card, StatusChip, textStyle } from '@/core/ui';
 
 import type { WebsiteSummary } from '../api/types';
-import { websiteTypeLabel, type WebsiteTranslate } from '../labels';
+import { formatSslDate, websiteTypeLabel, type WebsiteTranslate } from '../labels';
 
 export interface WebsiteCardProps {
   site: WebsiteSummary;
@@ -71,6 +71,16 @@ export function WebsiteCard({ site, onPress }: WebsiteCardProps) {
             style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
           >
             {site.alias.length > 0 ? site.alias : site.remark}
+          </Text>
+        ) : null}
+
+        {site.sslDaysLeft != null && site.sslExpireDate.length > 0 ? (
+          <Text
+            numberOfLines={1}
+            style={{ ...textStyle(theme, 'caption'), color: theme.color['text.subtle'] }}
+            testID={`website-ssl-expire-${site.id}`}
+          >
+            {t('websites.list.sslExpire', { date: formatSslDate(site.sslExpireDate) })}
           </Text>
         ) : null}
       </View>

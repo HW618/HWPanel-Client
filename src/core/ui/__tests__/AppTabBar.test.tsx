@@ -1,12 +1,14 @@
 // i18n-allow-cjk-file -- assertions exercise the zh-CN tab labels.
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BlurView } from 'expo-blur';
 import { usePathname } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_NAV_TABS } from '@/core/navigation/featurePages';
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
-import { ThemeProvider } from '@/core/theme';
+import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { BLUR_INTENSITY } from '@/core/theme/blur';
 
 import { AppTabBar } from '../AppTabBar';
 import { METRICS } from './helpers';
@@ -61,6 +63,7 @@ function renderBar(barProps = props()) {
 beforeEach(() => {
   mockUsePathname.mockReturnValue('/overview');
   useLayoutPreferencesStore.setState({ navTabs: [...DEFAULT_NAV_TABS] });
+  useThemeStore.setState({ mode: 'light' });
 });
 
 describe('AppTabBar', () => {
@@ -88,6 +91,17 @@ describe('AppTabBar', () => {
 
     expect(screen.getByText('应用')).toBeOnTheScreen();
     expect(screen.queryByText('网站')).toBeNull();
+  });
+
+  it('renders the glass tab bar with the calibrated blur', () => {
+    renderBar();
+
+    expect(screen.getByTestId('app-tab-bar')).toBeOnTheScreen();
+
+    const blur = screen.UNSAFE_getByType(BlurView);
+    expect(blur.props.intensity).toBe(BLUR_INTENSITY.tabBar);
+    expect(blur.props.tint).toBe('light');
+    expect(blur.props.experimentalBlurMethod).toBe('dimezisBlurView');
   });
 
   it('navigates to an unfocused tab and hides outside tab roots', () => {

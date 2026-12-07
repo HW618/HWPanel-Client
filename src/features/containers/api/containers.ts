@@ -4,6 +4,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import {
   parseContainerDetail,
   parseContainerItems,
+  parseContainerStates,
   parseListStats,
   parseStatusCounts,
 } from './parse';
@@ -66,14 +67,28 @@ export async function fetchContainerStatus(session: PanelSession): Promise<Conta
   return parseStatusCounts(outcome.data);
 }
 
+/**
+ * `/containers/info` carries the inspect fields but no `state` (verified against
+ * v2.5.1), so merge the authoritative name→state list into the detail. Without
+ * this the detail screen rendered every container as abnormal while the list
+ * showed it running.
+ */
 export async function fetchContainerDetail(
   session: PanelSession,
   name: string,
 ): Promise<ContainerDetail> {
-  return parseContainerDetail(
-    name,
-    await postOrThrow<unknown>(session, '/containers/info', { name }),
-  );
+  const [info, list] = await Promise.all([
+    postOrThrow<unknown>(session, '/containers/info', { name }),
+    session.request<unknown>({ body: {}, method: 'POST', path: '/containers/list' }),
+  ]);
+  const detail = parseContainerDetail(name, info);
+  if (list.ok) {
+    const state = parseContainerStates(list.data).get(name);
+    if (state != null && state.length > 0) {
+      detail.state = state;
+    }
+  }
+  return detail;
 }
 
 export async function operateContainer(

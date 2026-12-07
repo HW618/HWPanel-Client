@@ -79,6 +79,7 @@ function task(overrides: Partial<CronTask> = {}): CronTask {
     running: false,
     spec: '0 3 * * *',
     status: 'Enable',
+    target: '',
     type: 'shell',
     ...overrides,
   };
@@ -89,8 +90,10 @@ function recordItem(overrides: Partial<CronRecord> = {}): CronRecord {
     id: 77,
     intervalMs: 5000,
     message: '',
+    result: '',
     startTime: '2026-11-30 04:00:00',
     status: 'Waiting',
+    targetPath: '',
     taskId: 'task-77',
     ...overrides,
   };
@@ -260,6 +263,73 @@ describe('TasksScreen', () => {
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/tasks/[taskId]',
       params: { serverId: 'srv-1', taskId: '1' },
+    });
+  });
+
+  it('opens the schedule and the gated content editor from a card', async () => {
+    mockFetchTasks.mockResolvedValue([
+      task({ id: 3, name: 'nightly', type: 'curl' }),
+      task({ id: 4, name: 'backup', type: 'directory' }),
+    ]);
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('cron-schedule-3'));
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1', taskId: '3' },
+      pathname: '/(tabs)/tasks/[taskId]/schedule',
+    });
+
+    fireEvent.press(screen.getByTestId('cron-edit-3'));
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1', taskId: '3' },
+      pathname: '/(tabs)/tasks/[taskId]/edit',
+    });
+
+    expect(screen.queryByTestId('cron-edit-4')).toBeNull();
+    expect(screen.getAllByText(t('cron.schedule.readonly')).length).toBeGreaterThan(0);
+  });
+
+  it('links the latest failure banner to that exact record', async () => {
+    mockFetchTasks.mockResolvedValue([
+      task({
+        id: 5,
+        lastRecordStatus: 'Failed',
+        lastRecordTime: '2026-12-01 23:33:24',
+        name: 'failing',
+      }),
+    ]);
+    mockFetchRecords.mockResolvedValue([
+      recordItem({
+        id: 4,
+        message: 'stdout: boom',
+        startTime: '2026-12-01 23:33:24',
+        status: 'Failed',
+      }),
+    ]);
+    renderScreen();
+
+    expect(await screen.findByTestId('tasks-failure-banner')).toBeOnTheScreen();
+    expect(screen.getByText(/failing · 2026-12-01 23:33:24/)).toBeOnTheScreen();
+    expect(screen.getByText(/stdout: boom/)).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByText(t('cron.failure.action')));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { recordId: '4', serverId: 'srv-1', taskId: '5' },
+      pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+    });
+  });
+
+  it('opens the creation form from the plus button', async () => {
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('tasks-create'));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1' },
+      pathname: '/(tabs)/tasks/new',
     });
   });
 });

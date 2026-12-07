@@ -1,25 +1,62 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import policy from './policy.json';
+import policyFile from './policy.json';
+
+export interface SlicedRoutePolicy {
+  allowedRoutes: readonly string[];
+  /** Routes that only become legal once the owning slice is published. */
+  sliceRoutes?: Readonly<Record<string, readonly string[]>>;
+  publishedSlices?: readonly string[];
+  forbiddenRoutePatterns: readonly string[];
+  forbiddenUiCopy: readonly string[];
+  forbiddenIdentifiers: readonly string[];
+}
+
+const POLICY = policyFile as SlicedRoutePolicy;
 
 /**
- * MVP scope whitelist (contracts/local/routes.md, docs/prd.md AC-08).
- * `scripts/check-scope.mjs` reads the same `policy.json`, so the two cannot
- * drift apart.
+ * MVP whitelist plus the slices already published (contracts/local/routes.md).
+ * A slice listed in `sliceRoutes` stays forbidden until its id appears in
+ * `publishedSlices`, so one roadmap PR cannot quietly open another milestone.
  */
-export const ALLOWED_ROUTES: readonly string[] = policy.allowedRoutes;
+export function allowedRoutesFor(policy: SlicedRoutePolicy = POLICY): readonly string[] {
+  const published = new Set(policy.publishedSlices ?? []);
+  const sliceRoutes = Object.entries(policy.sliceRoutes ?? {})
+    .filter(([slice]) => published.has(slice))
+    .flatMap(([, routes]) => routes);
+  return Array.from(new Set([...policy.allowedRoutes, ...sliceRoutes]));
+}
+
+export const ALLOWED_ROUTES: readonly string[] = allowedRoutesFor(POLICY);
 
 /** Route shapes that must never be registered (AC-08). */
-export const FORBIDDEN_ROUTE_PATTERNS: readonly RegExp[] = policy.forbiddenRoutePatterns.map(
+export const FORBIDDEN_ROUTE_PATTERNS: readonly RegExp[] = POLICY.forbiddenRoutePatterns.map(
   (pattern) => new RegExp(pattern),
 );
 
 /** UI copy that would advertise an out-of-scope entry point. */
-export const FORBIDDEN_UI_COPY: readonly string[] = policy.forbiddenUiCopy;
+export const FORBIDDEN_UI_COPY: readonly string[] = POLICY.forbiddenUiCopy;
 
 /** Identifiers for modules that do not exist in the MVP. */
-export const FORBIDDEN_IDENTIFIERS: readonly string[] = policy.forbiddenIdentifiers;
+export const FORBIDDEN_IDENTIFIERS: readonly string[] = POLICY.forbiddenIdentifiers;
+
+/** Slice that owns a routed page, or null for the base MVP. */
+export function sliceOfRoute(
+  route: string,
+  policy: SlicedRoutePolicy = POLICY,
+): string | null {
+  for (const [slice, routes] of Object.entries(policy.sliceRoutes ?? {})) {
+    if (routes.includes(route)) {
+      return slice;
+    }
+  }
+  return null;
+}
+
+export function isPublishedSlice(slice: string, policy: SlicedRoutePolicy = POLICY): boolean {
+  return (policy.publishedSlices ?? []).includes(slice);
+}
 
 export interface SourceFile {
   path: string;
@@ -30,7 +67,11 @@ export function isAllowedRoute(route: string): boolean {
   return ALLOWED_ROUTES.includes(route);
 }
 
+/** A published slice route wins over the legacy forbidden shapes. */
 export function isForbiddenRoute(route: string): boolean {
+  if (isAllowedRoute(route)) {
+    return false;
+  }
   return FORBIDDEN_ROUTE_PATTERNS.some((pattern) => pattern.test(route));
 }
 
@@ -71,10 +112,20 @@ export function findRouteViolations(files: readonly SourceFile[]): Violation[] {
   const violations: Violation[] = [];
   for (const file of files) {
     for (const route of collectRouteLiterals(file.content)) {
+      if (isAllowedRoute(route)) {
+        continue;
+      }
       if (isForbiddenRoute(route)) {
         violations.push({ detail: `forbidden route ${route}`, file: file.path });
-      } else if (!isAllowedRoute(route)) {
-        violations.push({ detail: `route outside whitelist ${route}`, file: file.path });
+      } else {
+        const slice = sliceOfRoute(route);
+        violations.push({
+          detail:
+            slice == null
+              ? `route outside whitelist ${route}`
+              : `route belongs to unpublished slice ${slice}: ${route}`,
+          file: file.path,
+        });
       }
     }
   }

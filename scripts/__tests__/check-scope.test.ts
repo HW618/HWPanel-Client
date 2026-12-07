@@ -54,6 +54,16 @@ describe('check-scope', () => {
     expect(result.stderr).toContain('forbidden route /tasks/new');
   });
 
+  it('rejects pages owned by an unpublished roadmap slice', () => {
+    write(
+      'app/ai/write/[actionId].tsx',
+      'export default function Page() { return null; }\n',
+    );
+    const result = run(['--root', tmp]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('route belongs to unpublished slice R9');
+  });
+
   it('rejects excluded identifiers', () => {
     write('src/feature.ts', 'const webTerminal = 1;\n');
     const result = run(['--root', tmp]);

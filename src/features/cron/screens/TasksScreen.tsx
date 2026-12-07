@@ -9,6 +9,7 @@ import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { FeatureBackLink } from '@/core/navigation/FeatureBackLink';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
+  Banner,
   EmptyState,
   ErrorState,
   FilterChipRail,
@@ -20,6 +21,7 @@ import {
   useDangerConfirm,
   type Tone,
 } from '@/core/ui';
+import { PlusIcon } from '@/core/ui/icons/PlusIcon';
 import { RefreshIcon } from '@/core/ui/icons/RefreshIcon';
 import { ServerSwitchPill } from '@/features/servers/components/ServerSwitchPill';
 import { SwitchServerSheet } from '@/features/servers/components/SwitchServerSheet';
@@ -37,6 +39,7 @@ import {
 } from '../api/cron';
 import type { CronTask } from '../api/types';
 import { CronTaskCard, type CronPendingAction } from '../components/CronTaskCard';
+import { useCronFailure } from '../hooks/useCronFailure';
 import { useCronTasks } from '../hooks/useCronTasks';
 
 function paramOf(value: string | string[] | undefined): string | undefined {
@@ -47,6 +50,7 @@ const FILTER_KEYS = {
   all: 'cron.filters.all',
   disabled: 'cron.filters.disabled',
   enabled: 'cron.filters.enabled',
+  failed: 'cron.filters.failed',
   running: 'cron.filters.running',
 } as const;
 
@@ -92,9 +96,14 @@ export function TasksScreen() {
     search,
   );
 
+  const { failure } = useCronFailure(serverId, focused);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
 
   const tasks = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const failedCount = useMemo(
+    () => tasks.filter((task) => task.lastRecordStatus === 'Failed').length,
+    [tasks],
+  );
   const shown = useMemo(
     () =>
       tasks.filter((task) => {
@@ -106,6 +115,9 @@ export function TasksScreen() {
         }
         if (filter === 'disabled') {
           return !task.enabled && !task.running;
+        }
+        if (filter === 'failed') {
+          return task.lastRecordStatus === 'Failed';
         }
         return true;
       }),
@@ -271,6 +283,18 @@ export function TasksScreen() {
           />
           <View style={{ flex: 1 }} />
           <IconButton
+            accessibilityLabel={t('cron.form.createTitle')}
+            icon={
+              <PlusIcon
+                color={theme.color['text.primary']}
+                size={theme.iconSize.md}
+                strokeWidth={theme.borderWidth.iconStroke}
+              />
+            }
+            onPress={() => router.push({ pathname: '/(tabs)/tasks/new', params: { serverId } })}
+            testID="tasks-create"
+          />
+          <IconButton
             accessibilityLabel={t('cron.refresh')}
             disabled={refreshing}
             icon={
@@ -287,9 +311,17 @@ export function TasksScreen() {
           />
         </View>
 
-        <Text style={{ ...textStyle(theme, 'navTitle'), color: theme.color['text.primary'] }}>
-          {t('cron.title')}
-        </Text>
+        <View style={{ gap: theme.spacing['1'] }}>
+          <Text style={{ ...textStyle(theme, 'navTitle'), color: theme.color['text.primary'] }}>
+            {t('cron.title')}
+          </Text>
+          <Text
+            style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}
+            testID="tasks-summary"
+          >
+            {t('cron.list.summary', { count: tasks.length, failed: failedCount })}
+          </Text>
+        </View>
 
         <SearchPill
           onChangeText={setSearchDraft}
@@ -308,6 +340,36 @@ export function TasksScreen() {
           testID="tasks-filter"
           value={filter}
         />
+
+        {failure != null ? (
+          <Banner
+            actionLabel={t('cron.failure.action')}
+            message={`${t('cron.failure.message', {
+              name: failure.task.name,
+              time: failure.task.lastRecordTime,
+            })} · ${failure.record?.message ?? t('cron.failure.unknown')}`}
+            onAction={() => {
+              if (failure.record != null) {
+                router.push({
+                  pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+                  params: {
+                    serverId,
+                    taskId: String(failure.task.id),
+                    recordId: String(failure.record.id),
+                  },
+                });
+              } else {
+                router.push({
+                  pathname: '/(tabs)/tasks/[taskId]',
+                  params: { serverId, taskId: String(failure.task.id) },
+                });
+              }
+            }}
+            testID="tasks-failure-banner"
+            title={t('cron.failure.title')}
+            tone="danger"
+          />
+        ) : null}
 
         {error != null ? (
           <ErrorState
@@ -342,10 +404,22 @@ export function TasksScreen() {
           <CronTaskCard
             key={task.id}
             onDelete={() => confirmDelete(task)}
+            onEdit={() =>
+              router.push({
+                pathname: '/(tabs)/tasks/[taskId]/edit',
+                params: { serverId, taskId: String(task.id) },
+              })
+            }
             onHistory={() => openDetail(task)}
             onRun={() => {
               void runTask(task);
             }}
+            onSchedule={() =>
+              router.push({
+                pathname: '/(tabs)/tasks/[taskId]/schedule',
+                params: { serverId, taskId: String(task.id) },
+              })
+            }
             onStop={() => {
               void stopTask(task);
             }}

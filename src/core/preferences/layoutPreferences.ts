@@ -6,6 +6,7 @@ import {
   DEFAULT_QUICK_ENTRIES,
   NAV_OPTIONAL_LIMIT,
   OPTIONAL_FEATURE_PAGE_IDS,
+  QUICK_ENTRY_LIMIT,
   isOptionalFeaturePageId,
   type OptionalFeaturePageId,
 } from '@/core/navigation/featurePages';
@@ -75,7 +76,7 @@ function normalizeNavTabs(value: unknown): OptionalFeaturePageId[] {
 }
 
 function normalizeQuickEntries(value: unknown): OptionalFeaturePageId[] {
-  const entries = uniqueOptionalIds(value);
+  const entries = uniqueOptionalIds(value).slice(0, QUICK_ENTRY_LIMIT);
   return entries.length > 0 ? entries : [...DEFAULT_QUICK_ENTRIES];
 }
 

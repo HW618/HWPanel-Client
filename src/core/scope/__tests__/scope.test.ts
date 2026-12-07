@@ -4,14 +4,19 @@ import { join } from 'node:path';
 
 import {
   ALLOWED_ROUTES,
+  allowedRoutesFor,
   collectRouteLiterals,
   findCopyViolations,
   findIdentifierViolations,
   findRouteViolations,
+  isAllowedRoute,
   isForbiddenRoute,
+  isPublishedSlice,
   isRouteFile,
   routeFromFile,
+  sliceOfRoute,
   type SourceFile,
+  type SlicedRoutePolicy,
 } from '../policy';
 
 const ROOT = process.cwd();
@@ -80,6 +85,56 @@ describe('scope policy', () => {
       .sort();
 
     expect(routes).toEqual([...ALLOWED_ROUTES].sort());
+  });
+
+  it('keeps unpublished slice routes out of the whitelist', () => {
+    // R2–R8 and R10 are published; every later roadmap route must stay blocked.
+    expect(isAllowedRoute('/(tabs)/website/new')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/website/[siteId]/domains')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/website/certificates/[certId]')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/logs')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/website/[siteId]/logs')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/tasks/[taskId]/schedule')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/tasks/[taskId]/edit')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/tasks/[taskId]/records/[recordId]')).toBe(true);
+    expect(isAllowedRoute('/(tabs)/tasks/new')).toBe(true);
+    expect(isAllowedRoute('/toolbox')).toBe(true);
+    expect(isAllowedRoute('/toolbox/clean/preview')).toBe(true);
+    expect(isAllowedRoute('/toolbox/clean/result')).toBe(true);
+    expect(isAllowedRoute('/toolbox/ssh')).toBe(true);
+    expect(isAllowedRoute('/ai')).toBe(true);
+    expect(isAllowedRoute('/ai/settings')).toBe(true);
+    expect(isAllowedRoute('/ai/audit')).toBe(true);
+    expect(isAllowedRoute('/ai/write/[actionId]')).toBe(false);
+    expect(isAllowedRoute('/features')).toBe(true);
+    expect(isPublishedSlice('R2')).toBe(true);
+    expect(isPublishedSlice('R3')).toBe(true);
+    expect(isPublishedSlice('R4')).toBe(true);
+    expect(isPublishedSlice('R5')).toBe(true);
+    expect(isPublishedSlice('R6')).toBe(true);
+    expect(isPublishedSlice('R7')).toBe(true);
+    expect(isPublishedSlice('R8')).toBe(true);
+    expect(isPublishedSlice('R10')).toBe(true);
+    expect(isPublishedSlice('R9')).toBe(false);
+  });
+
+  it('merges only published slice routes', () => {
+    const policy: SlicedRoutePolicy = {
+      allowedRoutes: ['/base'],
+      forbiddenIdentifiers: [],
+      forbiddenRoutePatterns: [],
+      forbiddenUiCopy: [],
+      publishedSlices: ['R2'],
+      sliceRoutes: {
+        R2: ['/r2-page'],
+        R3: ['/r3-page'],
+      },
+    };
+
+    expect(allowedRoutesFor(policy)).toEqual(['/base', '/r2-page']);
+    expect(sliceOfRoute('/r2-page', policy)).toBe('R2');
+    expect(isPublishedSlice('R2', policy)).toBe(true);
+    expect(isPublishedSlice('R3', policy)).toBe(false);
   });
 
   it('navigates only to whitelisted routes', () => {
