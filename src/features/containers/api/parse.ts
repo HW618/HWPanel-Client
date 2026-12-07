@@ -84,6 +84,23 @@ export function parseContainerItems(data: unknown): ContainerSummary[] {
   return rows;
 }
 
+/** `POST /containers/list` → a name→state map used to complete the detail view. */
+export function parseContainerStates(data: unknown): Map<string, string> {
+  const states = new Map<string, string>();
+  for (const entry of list(data)) {
+    const item = record(entry);
+    if (item == null) {
+      continue;
+    }
+    const name = text(item, 'name');
+    if (name.length === 0) {
+      continue;
+    }
+    states.set(name, text(item, 'state'));
+  }
+  return states;
+}
+
 /** `GET /containers/list/stats` → per-name CPU/memory for the list badges. */
 export function parseListStats(data: unknown): Map<string, ContainerStats> {
   const stats = new Map<string, ContainerStats>();

@@ -88,15 +88,40 @@ describe('fetchContainerStatus', () => {
 });
 
 describe('fetchContainerDetail', () => {
-  it('posts the container name', async () => {
-    const session = sessionMock(() => ok({ image: 'nginx', name: 'web', env: [] }));
+  it('posts the container name and merges the authoritative state from /containers/list', async () => {
+    const session = sessionMock((path) => {
+      if (path === '/containers/list') {
+        return ok([
+          { name: 'web', state: 'running' },
+          { name: 'idle', state: 'exited' },
+        ]);
+      }
+      return ok({ env: [], image: 'nginx', name: 'web' });
+    });
 
     const detail = await fetchContainerDetail(session, 'web');
 
     expect(detail.name).toBe('web');
+    expect(detail.state).toBe('running');
     expect(session.request).toHaveBeenCalledWith(
       expect.objectContaining({ body: { name: 'web' }, method: 'POST', path: '/containers/info' }),
     );
+    expect(session.request).toHaveBeenCalledWith(
+      expect.objectContaining({ body: {}, method: 'POST', path: '/containers/list' }),
+    );
+  });
+
+  it('still returns the info payload when the state list fails', async () => {
+    const session = sessionMock((path) =>
+      path === '/containers/list'
+        ? { error: { kind: 'network', message: 'down', retryable: true }, ok: false as const }
+        : ok({ env: [], image: 'nginx', name: 'web' }),
+    );
+
+    const detail = await fetchContainerDetail(session, 'web');
+
+    expect(detail.name).toBe('web');
+    expect(detail.state).toBe('');
   });
 });
 

@@ -2,6 +2,7 @@ import type { ContainerDetail, ContainerPort } from '../types';
 import {
   parseContainerDetail,
   parseContainerItems,
+  parseContainerStates,
   parseListStats,
   parseStatusCounts,
 } from '../parse';
@@ -47,6 +48,24 @@ describe('parseContainerItems', () => {
     expect(parseContainerItems({ total: 0, items: null })).toEqual([]);
     expect(parseContainerItems(null)).toEqual([]);
     expect(parseContainerItems({ items: [item({ state: 'weird' })] })[0]?.state).toBe('weird');
+  });
+});
+
+describe('parseContainerStates', () => {
+  it('maps container name to the state used by the detail view', () => {
+    expect(
+      parseContainerStates([
+        { name: 'web', state: 'running' },
+        { name: 'idle', state: 'exited' },
+        { state: 'running' },
+      ]),
+    ).toEqual(
+      new Map([
+        ['web', 'running'],
+        ['idle', 'exited'],
+      ]),
+    );
+    expect(parseContainerStates(null)).toEqual(new Map());
   });
 });
 
