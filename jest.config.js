@@ -10,6 +10,7 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^expo-sqlite/kv-store$': '<rootDir>/jest/kvStoreMock.js',
   },
+  setupFilesAfterEnv: ['<rootDir>/jest/setup.ts'],
   testPathIgnorePatterns: ['/node_modules/', '/ios/', '/android/', '/.expo/'],
   testMatch: ['**/*.test.{ts,tsx,js,jsx}'],
   collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts'],

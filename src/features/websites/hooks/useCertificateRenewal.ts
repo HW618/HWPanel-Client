@@ -26,11 +26,15 @@ export function useCertificateRenewal(
   const [state, setState] = useState<RenewState>(INITIAL_RENEW_STATE);
   const [submitting, setSubmitting] = useState(false);
   const busy = useRef(false);
+  const polling = useRef(false);
 
   const poll = useCallback(async () => {
-    if (session == null || certificateId <= 0) {
+    // A slow poll must finish before the next tick starts: concurrent requests
+    // can resolve out of order and move a confirmed state back to issuing.
+    if (session == null || certificateId <= 0 || polling.current) {
       return;
     }
+    polling.current = true;
     try {
       const certificate = await fetchCertificate(session, certificateId);
       setState((current) =>
@@ -50,6 +54,8 @@ export function useCertificateRenewal(
           ? error.panelError.message
           : 'certificate refresh failed';
       setState((current) => nextRenewState(current, { message, type: 'error' }, previousExpireDate));
+    } finally {
+      polling.current = false;
     }
   }, [certificateId, previousExpireDate, session]);
 

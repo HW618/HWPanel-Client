@@ -224,6 +224,21 @@ describe('CreateWebsiteScreen', () => {
     });
   });
 
+  it('treats a throwing id read-back as created, not failed', async () => {
+    mockFindId.mockRejectedValue(new Error('read-back down'));
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'unlocated.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    expect(await screen.findByTestId('website-create-unlocated')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.create.createdUnlocated'))).toBeOnTheScreen();
+  });
+
   it('binds a selected certificate after creating the site', async () => {
     renderScreen();
     await screen.findByText(t('websites.create.title'));

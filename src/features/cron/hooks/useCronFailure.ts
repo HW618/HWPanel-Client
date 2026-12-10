@@ -18,8 +18,12 @@ export interface CronFailure {
  * Most recent failed task plus the exact record that failed (`startTime`
  * matches `lastRecordTime`). Never substitutes a different run silently.
  */
-export function useCronFailure(serverId: string, enabled: boolean) {
-  const { listQuery, session } = useCronTasks(serverId, enabled);
+export function useCronFailure(
+  serverId: string,
+  enabled: boolean,
+  pollMs?: number | false,
+) {
+  const { listQuery, session } = useCronTasks(serverId, enabled, '', pollMs);
 
   const task = useMemo(() => {
     const failed = (listQuery.data ?? [])

@@ -254,6 +254,19 @@ describe('TasksScreen', () => {
     expect(await screen.findByText(t('cron.toast.deleted'))).toBeOnTheScreen();
   });
 
+  it('surfaces a failed delete and keeps the dialog open', async () => {
+    mockDelete.mockRejectedValue(new Error('boom'));
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('cron-delete-1'));
+    expect(await screen.findByText(t('cron.confirm.deleteTitle'))).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+
+    expect(await screen.findByText(t('cron.toast.failed'))).toBeOnTheScreen();
+    expect(screen.getByText(t('cron.confirm.deleteTitle'))).toBeOnTheScreen();
+  });
+
   it('opens a task from its card', async () => {
     renderScreen();
     await screen.findByText('nightly');
@@ -311,7 +324,9 @@ describe('TasksScreen', () => {
 
     expect(await screen.findByTestId('tasks-failure-banner')).toBeOnTheScreen();
     expect(screen.getByText(/failing · 2026-12-01 23:33:24/)).toBeOnTheScreen();
-    expect(screen.getByText(/stdout: boom/)).toBeOnTheScreen();
+    // The banner renders as soon as the task list lands; its message comes from
+    // a second query that can resolve a tick later.
+    expect(await screen.findByText(/stdout: boom/)).toBeOnTheScreen();
 
     fireEvent.press(screen.getByText(t('cron.failure.action')));
 

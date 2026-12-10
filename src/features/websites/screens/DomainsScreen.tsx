@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +24,7 @@ import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { WebsiteDomainEntry } from '../api/types';
+import { websiteKeys } from '../api/websites';
 import {
   canDeleteDomain,
   knownDomains,
@@ -49,6 +51,7 @@ export function DomainsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
+  const queryClient = useQueryClient();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
   const siteId = Number(paramOf(params.siteId) ?? '0');
@@ -124,7 +127,11 @@ export function DomainsScreen() {
         message: result.stale ? t('websites.domains.staleToast') : t('websites.domains.addedToast'),
         tone: result.stale ? 'warning' : 'success',
       });
-      await Promise.all([refresh(), refreshList()]);
+      await Promise.all([
+        refresh(),
+        refreshList(),
+        queryClient.invalidateQueries({ queryKey: websiteKeys.domains(serverId, siteId) }),
+      ]);
       return;
     }
     const message =
@@ -156,7 +163,11 @@ export function DomainsScreen() {
           : t('websites.domains.deletedToast'),
         tone: removed.stale ? 'warning' : 'success',
       });
-      await Promise.all([refresh(), refreshList()]);
+      await Promise.all([
+        refresh(),
+        refreshList(),
+        queryClient.invalidateQueries({ queryKey: websiteKeys.domains(serverId, siteId) }),
+      ]);
       return;
     }
     setActionError(

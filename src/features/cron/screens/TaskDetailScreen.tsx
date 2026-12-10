@@ -194,6 +194,9 @@ export function TaskDetailScreen() {
           await deleteCronTask(session, task.id);
           setToast({ message: t('cron.toast.deleted'), tone: 'success' });
           router.back();
+        } catch (error) {
+          setToast({ message: t('cron.toast.failed'), tone: 'danger' });
+          throw error;
         } finally {
           setPending(null);
         }

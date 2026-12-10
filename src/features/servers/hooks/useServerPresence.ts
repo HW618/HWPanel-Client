@@ -44,7 +44,10 @@ export function useServerPresence(servers: readonly ServerRecord[], enabled: boo
       const targets = serversRef.current;
       await Promise.all(
         targets.map(async (server) => {
-          const online = await probeServer(server.endpoint);
+          const online = await probeServer(server.endpoint, {
+            allowSelfSigned: server.allowSelfSigned,
+            entrance: server.entrance,
+          });
           if (cancelled) {
             return;
           }

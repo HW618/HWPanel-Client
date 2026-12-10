@@ -228,6 +228,25 @@ describe('TaskFormScreen', () => {
     );
   });
 
+  it('treats a successful create with a failed read-back as created, not failed', async () => {
+    mockTasks.mockRejectedValue(new Error('read-back down'));
+
+    renderScreen();
+    await screen.findByText('2099-12-02 03:00');
+    fireEvent.press(screen.getByTestId('task-form-type-curl'));
+    fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
+    fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'http://127.0.0.1/health');
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(t('cron.form.createdUnlocated'))).toBeOnTheScreen();
+    expect(mockReplace).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1' },
+      pathname: '/(tabs)/tasks',
+    });
+    expect(screen.queryByText(t('cron.toast.failed'))).toBeNull();
+  });
+
   it('does not submit an invalid URL', async () => {
     renderScreen();
     await screen.findByText('2099-12-02 03:00');

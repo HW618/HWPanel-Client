@@ -19,15 +19,20 @@ export function useAppDetail(serverId: string, appId: number, key: string, versi
     staleTime: 300_000,
   });
 
+  // The first version is the default; derive it instead of writing it back to
+  // state from an effect, so the detail query starts on the same render and the
+  // install action is never briefly disabled.
+  const effectiveVersion = version.length > 0 ? version : (versionsQuery.data?.[0] ?? '');
+
   const detailQuery = useQuery({
-    queryKey: [serverId, 'apps', 'detail', appId, version],
-    queryFn: () => fetchAppDetail(session!, appId, version),
-    enabled: session != null && appId > 0 && version.length > 0,
+    queryKey: [serverId, 'apps', 'detail', appId, effectiveVersion],
+    queryFn: () => fetchAppDetail(session!, appId, effectiveVersion),
+    enabled: session != null && appId > 0 && effectiveVersion.length > 0,
     retry: false,
     staleTime: 300_000,
   });
 
-  return { detailQuery, session, sessionQuery, versionsQuery };
+  return { detailQuery, effectiveVersion, session, sessionQuery, versionsQuery };
 }
 
 /** Versions an installed app can be upgraded to; fetched only on demand. */

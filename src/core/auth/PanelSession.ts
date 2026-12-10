@@ -36,6 +36,7 @@ export interface PanelSessionOptions {
 export class PanelSession {
   private transport: PanelTransport;
   private reloginPromise: Promise<ReloginOutcome> | null = null;
+  private reloginFailure: PanelError | null = null;
 
   private constructor(
     private readonly options: PanelSessionOptions,
@@ -90,12 +91,25 @@ export class PanelSession {
   }
 
   private async relogin(): Promise<ReloginOutcome> {
+    // A failed silent login cannot heal by itself (wrong password, MFA newly
+    // enabled, IP blocked). Remember the failure so a 5s poll does not post a
+    // fresh login attempt on every tick; a network/timeout failure is retryable.
+    if (this.reloginFailure != null) {
+      return { error: this.reloginFailure, ok: false };
+    }
     if (this.reloginPromise != null) {
       return this.reloginPromise;
     }
-    this.reloginPromise = this.performRelogin().finally(() => {
-      this.reloginPromise = null;
-    });
+    this.reloginPromise = this.performRelogin()
+      .then((outcome) => {
+        if (!outcome.ok && !isTransient(outcome.error.kind)) {
+          this.reloginFailure = outcome.error;
+        }
+        return outcome;
+      })
+      .finally(() => {
+        this.reloginPromise = null;
+      });
     return this.reloginPromise;
   }
 
@@ -154,6 +168,10 @@ function parseSession(raw: string | null): unknown {
 }
 
 type ReloginOutcome = { ok: true } | { ok: false; error: PanelError };
+
+function isTransient(kind: PanelError['kind']): boolean {
+  return kind === 'network' || kind === 'timeout';
+}
 
 function failure(error: PanelError): TransportOutcome<never> {
   return { envelope: null, error, ok: false, status: null };

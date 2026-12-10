@@ -450,8 +450,12 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       return;
     }
     setPending(true);
+    let writeSucceeded = false;
     try {
       await createCronTask(session, payload);
+      // The POST has landed: a failing read-back must not be reported as a
+      // failed create, or the user retries and schedules a duplicate task.
+      writeSucceeded = true;
       const expectedName = String(payload.name);
       const expectedType = String(payload.type);
       const tasks = await fetchCronTasks(session);
@@ -485,6 +489,11 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         params: { serverId, taskId: String(created.id) },
       });
     } catch {
+      if (writeSucceeded) {
+        setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
+        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        return;
+      }
       setToast({ message: t('cron.toast.failed'), tone: 'danger' });
     } finally {
       setPending(false);

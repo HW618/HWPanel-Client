@@ -32,7 +32,7 @@ import {
 import { probeServer } from '../api/presence';
 import { ServerCard } from '../components/ServerCard';
 import { filterServers } from '../filterServers';
-import { setActiveServerId } from '../hooks/useActiveServerId';
+import { getActiveServerId, setActiveServerId } from '../hooks/useActiveServerId';
 import { useServerPresence } from '../hooks/useServerPresence';
 
 interface ToastState {
@@ -109,7 +109,10 @@ export function ServersOverviewScreen() {
 
   const handleTest = async (server: ServerRecord) => {
     setMenuServer(null);
-    const online = await probeServer(server.endpoint);
+    const online = await probeServer(server.endpoint, {
+      allowSelfSigned: server.allowSelfSigned,
+      entrance: server.entrance,
+    });
     showToast(
       online ? t('servers.toast.online') : t('servers.toast.offline'),
       online ? 'success' : 'danger',
@@ -131,9 +134,16 @@ export function ServersOverviewScreen() {
         name: server.name,
       }),
       onConfirm: async () => {
+        const wasActive = getActiveServerId() === server.id;
+        const fallback =
+          servers.find((item) => item.id !== server.id && item.isDefault) ??
+          servers.find((item) => item.id !== server.id);
         try {
           await removeServer(server.id);
           queryClient.removeQueries({ queryKey: [server.id] });
+          if (wasActive && fallback != null) {
+            setActiveServerId(fallback.id);
+          }
           await invalidate();
         } catch (error) {
           showToast(t('servers.toast.deleteFailed'), 'danger');

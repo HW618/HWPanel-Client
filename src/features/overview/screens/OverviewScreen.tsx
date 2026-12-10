@@ -75,8 +75,11 @@ export function OverviewScreen() {
   const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
   const navTabs = useLayoutPreferencesStore((state) => state.navTabs);
   const websites = useWebsites(serverId, focused && overviewModules.alerts);
-  const containers = useContainers(serverId, focused && overviewModules.alerts);
-  const cron = useCronFailure(serverId, focused && overviewModules.alerts);
+  const containers = useContainers(serverId, focused && overviewModules.alerts, {
+    extras: false,
+    pollMs,
+  });
+  const cron = useCronFailure(serverId, focused && overviewModules.alerts, pollMs);
   const cronFailure = cron.failure;
 
   const snapshot = overview.snapshotQuery.data;
@@ -89,14 +92,28 @@ export function OverviewScreen() {
   const containerList = containers.listQuery.data ?? [];
 
   const { refresh } = overview;
+  const refreshContainers = containers.refresh;
+  const refreshWebsites = websites.refresh;
+  const refreshCron = cron.listQuery.refetch;
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refresh();
+      await Promise.all([
+        refresh(),
+        ...(overviewModules.alerts
+          ? [refreshContainers(), refreshWebsites(), refreshCron()]
+          : []),
+      ]);
     } finally {
       setRefreshing(false);
     }
-  }, [refresh]);
+  }, [
+    overviewModules.alerts,
+    refresh,
+    refreshContainers,
+    refreshCron,
+    refreshWebsites,
+  ]);
 
   const openMetric = useCallback(
     (tab: 'cpu' | 'memory' | 'disk' | 'network' | 'processes') => {

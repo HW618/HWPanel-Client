@@ -161,4 +161,33 @@ describe('PanelSession', () => {
     }
     expect(calls).toBe(1);
   });
+
+  it('does not repeat a failed silent re-login on every request', async () => {
+    const runtime = runtimeWith((path) => {
+      if (path === '/core/auth/setting') {
+        return envelope({ captchaEnabled: false, mfaEnabled: false });
+      }
+      if (path === '/core/auth/login') {
+        return envelope(null, 401, 'invalid credentials');
+      }
+      return envelope(null, 401, 'session expired');
+    });
+    const { session } = await makeSession(
+      'password',
+      async (vault) => {
+        await vault.setLogin('srv-1', { password: 'stale', username: 'admin' });
+      },
+      runtime,
+    );
+
+    const first = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+    const second = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+
+    expect(first.ok).toBe(false);
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.error.kind).toBe('auth');
+    }
+    expect(runtime.paths.filter((path) => path === '/core/auth/login')).toHaveLength(1);
+  });
 });

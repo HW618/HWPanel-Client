@@ -225,6 +225,9 @@ export function TasksScreen() {
             await deleteCronTask(session, task.id);
             showToast(t('cron.toast.deleted'), 'success');
             await refresh();
+          } catch (error) {
+            showToast(t('cron.toast.failed'), 'danger');
+            throw error;
           } finally {
             setPending(null);
           }

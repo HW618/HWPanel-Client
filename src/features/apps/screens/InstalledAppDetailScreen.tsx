@@ -165,9 +165,14 @@ export function InstalledAppDetailScreen() {
         if (checked.deleteImage === true) {
           input.deleteImage = true;
         }
-        await operateApp(session, input);
-        await refresh();
-        router.back();
+        try {
+          await operateApp(session, input);
+          await refresh();
+          router.back();
+        } catch (error) {
+          setToast({ message: t('apps.toast.failed'), tone: 'danger' });
+          throw error;
+        }
       },
       title: t('apps.uninstall.title'),
       tone: 'danger',

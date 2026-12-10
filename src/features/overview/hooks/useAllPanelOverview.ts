@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react';
 
 import type { ServerRecord } from '@/core/servers/types';
 import { useOverviewPollMs } from '@/core/preferences/preferences';
+import { usePollingGate } from '@/core/query/polling';
 import { serverConnectionKeys } from '@/features/servers/api/serverConnectionCache';
 import { openServerSession } from '@/features/servers/api/session';
 
@@ -26,9 +27,10 @@ export function useAllPanelOverview(
   focused: boolean,
 ): { refresh: () => Promise<void>; rows: AllPanelOverviewRow[] } {
   const pollMs = useOverviewPollMs();
+  const active = usePollingGate(focused);
   const sessionQueries = useQueries({
     queries: servers.map((server) => ({
-      enabled: focused && server.id.length > 0,
+      enabled: active && server.id.length > 0,
       queryFn: () => openServerSession(server.id),
       queryKey: serverConnectionKeys.session(server.id),
       retry: false,
@@ -40,10 +42,10 @@ export function useAllPanelOverview(
     queries: servers.map((server, index) => {
       const session = sessionQueries[index]?.data ?? null;
       return {
-        enabled: focused && session != null,
+        enabled: active && session != null,
         queryFn: () => fetchSnapshot(session!, {}),
         queryKey: overviewKeys.snapshot(server.id),
-        refetchInterval: focused ? pollMs : false,
+        refetchInterval: active ? pollMs : false,
         retry: false,
         staleTime: 0,
       };
