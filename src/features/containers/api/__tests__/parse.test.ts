@@ -117,12 +117,15 @@ describe('parseContainerDetail', () => {
       name: 'web',
       networks: [{ ipv4: '172.17.0.2', macAddr: 'x', network: 'bridge' }],
       restartPolicy: 'always',
-      volumes: null,
+      volumes: [{ mode: 'rw', source: '/srv/web', target: '/usr/share/nginx/html' }],
     });
 
     expect(detail.image).toBe('nginx:alpine');
     expect(detail.restartPolicy).toBe('always');
-    expect(detail.networks).toEqual(['bridge (172.17.0.2)']);
+    expect(detail.networks).toEqual([{ ip: '172.17.0.2', name: 'bridge' }]);
+    expect(detail.mounts).toEqual([
+      { mode: 'rw', source: '/srv/web', target: '/usr/share/nginx/html' },
+    ]);
     expect(detail.ports).toEqual<ContainerPort[]>([
       { container: '80', host: '8080', protocol: 'tcp' },
     ]);
@@ -130,6 +133,37 @@ describe('parseContainerDetail', () => {
       { key: 'PATH', sensitive: false, value: '/bin' },
       { key: 'NGINX_VERSION', sensitive: false, value: '1.31.10' },
       { key: 'PANEL_REDIS_ROOT_PASSWORD', sensitive: true, value: 'pass1234' },
+    ]);
+  });
+
+  it('tolerates volume key aliases and string mounts (TODO verify wire keys)', () => {
+    const detail = parseContainerDetail('web', {
+      name: 'web',
+      volumes: [
+        { containerPath: '/data', hostPath: '/srv/data', mode: 'ro' },
+        { destination: '/cache', source: '/srv/cache' },
+        '/srv/logs:/var/log:rw',
+      ],
+    });
+
+    expect(detail.mounts).toEqual([
+      { mode: 'ro', source: '/srv/data', target: '/data' },
+      { mode: '', source: '/srv/cache', target: '/cache' },
+      { mode: 'rw', source: '/srv/logs', target: '/var/log' },
+    ]);
+  });
+
+  it('falls back to ipv6/string network entries when ipv4 is absent', () => {
+    const detail = parseContainerDetail('web', {
+      name: 'web',
+      networks: [{ ipv6: 'fd00::2', network: 'v6net' }, '172.19.0.2', { macAddr: 'x', network: 'nonet' }],
+      volumes: null,
+    });
+
+    expect(detail.networks).toEqual([
+      { ip: 'fd00::2', name: 'v6net' },
+      { ip: '172.19.0.2', name: '' },
+      { ip: '', name: 'nonet' },
     ]);
   });
 });

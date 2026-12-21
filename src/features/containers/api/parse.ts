@@ -1,5 +1,7 @@
 import type {
   ContainerDetail,
+  ContainerMount,
+  ContainerNetwork,
   ContainerPort,
   ContainerStats,
   ContainerStatusCounts,
@@ -147,17 +149,29 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
     return [{ key, sensitive: isSensitiveEnv(key), value: entry.slice(separator + 1) }];
   });
 
-  const networks = list(source.networks).flatMap((entry) => {
+  const networks: ContainerNetwork[] = list(source.networks).flatMap((entry) => {
+    if (typeof entry === 'string') {
+      return entry.length > 0 ? [{ ip: entry, name: '' }] : [];
+    }
     const network = record(entry);
     if (network == null) {
       return [];
     }
-    const label = text(network, 'network');
-    const ip = text(network, 'ipv4');
-    return [ip.length > 0 ? `${label} (${ip})` : label];
+    const ip = text(network, 'ipv4') || text(network, 'ipv6') || text(network, 'ip');
+    return [{ ip, name: text(network, 'network') || text(network, 'name') }];
   });
 
-  const mounts = list(source.volumes).flatMap((entry) => {
+  // TODO(verify): volumes key names are unconfirmed against a real panel.
+  // Accept the documented keys plus aliases and "source:target:mode" strings
+  // until a captured payload settles the shape (contracts/api/container.md).
+  const mounts: ContainerMount[] = list(source.volumes).flatMap((entry) => {
+    if (typeof entry === 'string') {
+      const parts = entry.split(':');
+      if (parts.length < 2) {
+        return [];
+      }
+      return [{ mode: parts[2] ?? '', source: parts[0] ?? '', target: parts[1] ?? '' }];
+    }
     const volume = record(entry);
     if (volume == null) {
       return [];
@@ -165,8 +179,9 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
     return [
       {
         mode: text(volume, 'mode'),
-        source: text(volume, 'source'),
-        target: text(volume, 'target'),
+        source: text(volume, 'source') || text(volume, 'hostPath') || text(volume, 'path'),
+        target:
+          text(volume, 'target') || text(volume, 'destination') || text(volume, 'containerPath'),
       },
     ];
   });
