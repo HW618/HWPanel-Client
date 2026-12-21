@@ -40,6 +40,7 @@ export interface LogPanelProps {
   onCopy: () => void;
   onRetry: () => void;
   onClearFilters: () => void;
+  refreshFailed: boolean;
   testID?: string;
 }
 
@@ -90,6 +91,7 @@ export function LogPanel({
   onCopy,
   onRetry,
   onClearFilters,
+  refreshFailed,
   testID,
 }: LogPanelProps) {
   const theme = useAppTheme();
@@ -143,6 +145,30 @@ export function LogPanel({
             value={statusClass ?? 'all'}
           />
         </View>
+      ) : null}
+
+      {refreshFailed ? (
+        <Card testID="logs-refresh-failed">
+          <Text style={{ ...textStyle(theme, 'sectionTitle'), color: theme.color['text.primary'] }}>
+            {t('logs.states.staleTitle')}
+          </Text>
+          <Text
+            style={{
+              ...textStyle(theme, 'body'),
+              color: theme.color['text.muted'],
+              marginTop: theme.spacing['2'],
+            }}
+          >
+            {t('logs.states.staleBody')}
+          </Text>
+          <Button
+            label={t('logs.states.retry')}
+            onPress={onRetry}
+            style={{ marginTop: theme.spacing['3'] }}
+            testID="logs-refresh-failed-retry"
+            variant="secondary"
+          />
+        </Card>
       ) : null}
 
       {state === 'loading' ? (

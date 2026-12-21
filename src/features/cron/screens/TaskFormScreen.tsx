@@ -192,7 +192,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     staleTime: 60_000,
   });
 
-  const websites = useWebsites(serverId, session != null && kind === 'website');
+  const websites = useWebsites(serverId, session != null && kind === 'website', false);
 
   const shellActive = kind === 'shell';
   const usersQuery = useQuery({

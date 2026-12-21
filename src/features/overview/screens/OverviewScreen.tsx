@@ -9,6 +9,8 @@ import { useTranslation } from '@/core/i18n';
 import { configuredQuickEntries, type OptionalFeaturePageId } from '@/core/navigation/featurePages';
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
 import { useOverviewPollMs } from '@/core/preferences/preferences';
+import { ALERT_POLL_MS } from '@/core/query/policy';
+import { useSectionVisibility } from '@/core/query/visibility';
 import { layoutConfig, useAppTheme } from '@/core/theme';
 import {
   Banner,
@@ -74,12 +76,16 @@ export function OverviewScreen() {
   const overviewModules = useLayoutPreferencesStore((state) => state.overviewModules);
   const quickEntries = useLayoutPreferencesStore((state) => state.quickEntries);
   const navTabs = useLayoutPreferencesStore((state) => state.navTabs);
-  const websites = useWebsites(serverId, focused && overviewModules.alerts);
-  const containers = useContainers(serverId, focused && overviewModules.alerts, {
+  const alertsSection = useSectionVisibility();
+  // The alerts card sits below the fold. Its three list queries stay disabled
+  // until the card is near the viewport, then refresh on the slower cadence.
+  const alertsActive = focused && overviewModules.alerts && alertsSection.visible;
+  const websites = useWebsites(serverId, alertsActive, ALERT_POLL_MS);
+  const containers = useContainers(serverId, alertsActive, {
     extras: false,
-    pollMs,
+    pollMs: ALERT_POLL_MS,
   });
-  const cron = useCronFailure(serverId, focused && overviewModules.alerts, pollMs);
+  const cron = useCronFailure(serverId, alertsActive, ALERT_POLL_MS);
   const cronFailure = cron.failure;
 
   const snapshot = overview.snapshotQuery.data;
@@ -100,20 +106,12 @@ export function OverviewScreen() {
     try {
       await Promise.all([
         refresh(),
-        ...(overviewModules.alerts
-          ? [refreshContainers(), refreshWebsites(), refreshCron()]
-          : []),
+        ...(alertsActive ? [refreshContainers(), refreshWebsites(), refreshCron()] : []),
       ]);
     } finally {
       setRefreshing(false);
     }
-  }, [
-    overviewModules.alerts,
-    refresh,
-    refreshContainers,
-    refreshCron,
-    refreshWebsites,
-  ]);
+  }, [alertsActive, refresh, refreshContainers, refreshCron, refreshWebsites]);
 
   const openMetric = useCallback(
     (tab: 'cpu' | 'memory' | 'disk' | 'network' | 'processes') => {
@@ -187,6 +185,8 @@ export function OverviewScreen() {
           paddingHorizontal: theme.spacing.pageHorizontal,
           paddingTop: insets.top + theme.spacing['3'],
         }}
+        onLayout={alertsSection.onViewportLayout}
+        onScroll={alertsSection.onScroll}
         refreshControl={
           <RefreshControl
             onRefresh={() => {
@@ -196,6 +196,7 @@ export function OverviewScreen() {
             tintColor={theme.color['brand.primary']}
           />
         }
+        scrollEventThrottle={16}
         testID="overview-scroll"
       >
         {showAllPanelsBack ? (
@@ -407,42 +408,48 @@ export function OverviewScreen() {
         ) : null}
 
         {overviewModules.alerts ? (
-          <RecentAlertsCard
-            containers={containerList}
-            cronAlert={
-              cronFailure == null
-                ? null
-                : {
-                    message: cronFailure.message,
-                    onPress: () => {
-                      if (cronFailure.record != null) {
-                        router.push({
-                          pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
-                          params: {
-                            serverId,
-                            taskId: String(cronFailure.task.id),
-                            recordId: String(cronFailure.record.id),
-                          },
-                        });
-                      } else {
-                        router.push({
-                          pathname: '/(tabs)/tasks/[taskId]',
-                          params: { serverId, taskId: String(cronFailure.task.id) },
-                        });
+          <View onLayout={alertsSection.onSectionLayout} testID="overview-alerts-section">
+            {alertsSection.visible ? (
+              <RecentAlertsCard
+                containers={containerList}
+                cronAlert={
+                  cronFailure == null
+                    ? null
+                    : {
+                        message: cronFailure.message,
+                        onPress: () => {
+                          if (cronFailure.record != null) {
+                            router.push({
+                              pathname: '/(tabs)/tasks/[taskId]/records/[recordId]',
+                              params: {
+                                serverId,
+                                taskId: String(cronFailure.task.id),
+                                recordId: String(cronFailure.record.id),
+                              },
+                            });
+                          } else {
+                            router.push({
+                              pathname: '/(tabs)/tasks/[taskId]',
+                              params: { serverId, taskId: String(cronFailure.task.id) },
+                            });
+                          }
+                        },
+                        taskName: cronFailure.task.name,
+                        time: cronFailure.task.lastRecordTime,
                       }
-                    },
-                    taskName: cronFailure.task.name,
-                    time: cronFailure.task.lastRecordTime,
-                  }
-            }
-            onOpenContainers={() =>
-              router.push({ pathname: '/(tabs)/containers', params: { serverId } })
-            }
-            onOpenWebsites={() =>
-              router.push({ pathname: '/(tabs)/website', params: { serverId } })
-            }
-            websites={websites.list}
-          />
+                }
+                onOpenContainers={() =>
+                  router.push({ pathname: '/(tabs)/containers', params: { serverId } })
+                }
+                onOpenWebsites={() =>
+                  router.push({ pathname: '/(tabs)/website', params: { serverId } })
+                }
+                websites={websites.list}
+              />
+            ) : (
+              <Skeleton height={120} radius={theme.radius.lg} />
+            )}
+          </View>
         ) : null}
       </ScrollView>
 

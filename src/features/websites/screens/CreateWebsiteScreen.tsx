@@ -99,7 +99,7 @@ export function CreateWebsiteScreen() {
     }, []),
   );
 
-  const { list, listQuery } = useWebsites(serverId, focused);
+  const { list, listQuery } = useWebsites(serverId, focused, false);
   const { certificates } = useCertificates(serverId, focused);
   const { bindCertificate, create, pending } = useWebsiteWrites(serverId);
 

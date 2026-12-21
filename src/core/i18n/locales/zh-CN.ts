@@ -1715,6 +1715,8 @@ const zhCN = {
       unsupportedBody: '该来源依赖的日志能力在当前面板版本上不可用，请升级面板或改用 1Panel Web 端。',
       unknownTitle: '未能读取，原因未知',
       unknownBody: '无法判断是网络、权限还是日志配置问题，请稍后重试。',
+      staleTitle: '当前显示本地缓存',
+      staleBody: '最近一次刷新失败，以下内容可能不是最新；恢复连接后重试即可更新。',
       retry: '重试',
     },
     site: {

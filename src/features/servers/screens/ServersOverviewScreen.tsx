@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
+import { clearLogCache } from '@/core/logs/cache';
 import type { ServerRecord } from '@/core/servers/types';
 import { layoutConfig, useAppTheme, useThemeStore } from '@/core/theme';
 import {
@@ -140,6 +141,7 @@ export function ServersOverviewScreen() {
           servers.find((item) => item.id !== server.id);
         try {
           await removeServer(server.id);
+          await clearLogCache(server.id);
           queryClient.removeQueries({ queryKey: [server.id] });
           if (wasActive && fallback != null) {
             setActiveServerId(fallback.id);

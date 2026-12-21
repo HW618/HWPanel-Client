@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { i18n } from '@/core/i18n';
+import { centerCacheId, clearLogCache, writeCenterLogCache } from '@/core/logs/cache';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { DangerConfirmProvider } from '@/core/ui';
@@ -166,7 +167,68 @@ beforeEach(() => {
   });
 });
 
+afterEach(async () => {
+  await clearLogCache('srv-1');
+});
+
 describe('LogsCenterScreen', () => {
+  it('renders a cached page while the network page is still loading', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockReturnValue(new Promise(() => {}));
+
+    renderScreen();
+
+    expect(await screen.findByText(/cached operation line/)).toBeOnTheScreen();
+  });
+
+  it('keeps the cached page and offers a retry when the refresh fails', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockRejectedValue(new Error('offline'));
+
+    renderScreen();
+
+    expect(await screen.findByText(/cached operation line/)).toBeOnTheScreen();
+    expect(screen.getByTestId('logs-refresh-failed')).toBeOnTheScreen();
+    expect(screen.getByTestId('logs-refresh-failed-retry')).toBeOnTheScreen();
+
+    mockOperation.mockResolvedValue({ items: [operationLog()], total: 1 });
+    fireEvent.press(screen.getByTestId('logs-refresh-failed-retry'));
+
+    await waitFor(() => expect(screen.queryByTestId('logs-refresh-failed')).toBeNull());
+    expect(screen.getByText(/扫描系统垃圾文件/)).toBeOnTheScreen();
+  });
+
+  it('does not show cached lines after the account loses permission', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockRejectedValue(
+      new PanelRequestError({ kind: 'permission', message: '没有权限', retryable: false }),
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('logs-state-no-permission')).toBeOnTheScreen();
+    expect(screen.queryByText(/cached operation line/)).toBeNull();
+    expect(screen.queryByTestId('logs-refresh-failed')).toBeNull();
+  });
+
   it('shows operation logs and copies only the loaded lines', async () => {
     renderScreen();
 

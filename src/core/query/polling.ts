@@ -5,9 +5,10 @@ import { AppState, type AppStateStatus } from 'react-native';
  * Polling lifecycle (contracts/domain/thresholds.md §2, AC-03.3):
  * poll only while the screen is focused **and** the app is in the foreground.
  *
- * Queries use the returned flag as `enabled`. TanStack Query refetches as soon
- * as a disabled query is enabled again (staleTime 0), which gives the required
- * "immediate refresh on return, then resume the interval" behaviour.
+ * Queries use the returned flag as `enabled`. Live queries keep `staleTime: 0`,
+ * so re-enabling them refetches immediately and then resumes the interval
+ * (AC-03.3). List queries keep the shared cache window: a quick focus change
+ * reuses their data and the next interval refreshes it.
  */
 
 export const OVERVIEW_POLL_MS = 5000;

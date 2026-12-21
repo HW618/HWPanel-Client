@@ -94,7 +94,7 @@ export function CertificateDetailScreen() {
 
   const { certificate, query } = useCertificate(serverId, certId, focused);
   const renewal = useCertificateRenewal(serverId, certId, certificate?.expireDate ?? '');
-  const sites = useWebsites(serverId, focused);
+  const sites = useWebsites(serverId, focused, false);
   const writes = useWebsiteWrites(serverId);
   const [bindOpen, setBindOpen] = useState(false);
   const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);

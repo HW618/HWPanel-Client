@@ -34,6 +34,8 @@ export const logKeys = {
     [serverId, 'logs', 'system', service ?? 'all', cursor ?? 'first'] as const,
   systemServices: (serverId: string) => [serverId, 'logs', 'system', 'services'] as const,
   systemStatus: (serverId: string) => [serverId, 'logs', 'system', 'status'] as const,
+  cache: (serverId: string, kind: 'center' | 'site', id: string) =>
+    [serverId, 'logs', 'cache', kind, id] as const,
   site: (serverId: string, siteId: number, logType: SiteLogType, page: number, pageSize: number) =>
     [serverId, 'logs', 'site', siteId, logType, page, pageSize] as const,
 };
@@ -93,9 +95,7 @@ export async function fetchSshLoginLogs(
   );
 }
 
-export async function fetchSystemLogStatus(
-  session: PanelSession,
-): Promise<SystemLogStatus> {
+export async function fetchSystemLogStatus(session: PanelSession): Promise<SystemLogStatus> {
   return parseSystemLogStatus(
     await requestOrThrow(session, { method: 'GET', path: '/logs/system/status' }),
   );

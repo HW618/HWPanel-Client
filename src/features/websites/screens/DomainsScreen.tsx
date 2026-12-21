@@ -63,7 +63,7 @@ export function DomainsScreen() {
     }, []),
   );
 
-  const { list, refresh: refreshList } = useWebsites(serverId, focused);
+  const { list, refresh: refreshList } = useWebsites(serverId, focused, false);
   const { detail, detailQuery, domains, query, refresh } = useWebsiteDomains(
     serverId,
     siteId,

@@ -68,7 +68,7 @@ export function ProxyRuleScreen() {
     }, []),
   );
 
-  const { list } = useWebsites(serverId, focused);
+  const { list } = useWebsites(serverId, focused, false);
   const { query, refresh, rules } = useProxyRules(serverId, siteId, focused);
   const { pending, saveRule } = useWebsiteWrites(serverId, siteId);
   const sorted = useMemo(() => sortProxyRules(rules), [rules]);

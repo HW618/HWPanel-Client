@@ -102,7 +102,7 @@ export function LogsCenterScreen() {
 
   const isSite = isSiteSource(source);
   const siteLogType: SiteLogType = source === 'site-errors' ? 'error.log' : 'access.log';
-  const websites = useWebsites(serverId, focused && isSite);
+  const websites = useWebsites(serverId, focused && isSite, false);
   const serversQuery = useQuery({ queryKey: SERVERS_QUERY_KEY, queryFn: listServers });
   const servers = serversQuery.data ?? [];
   const server = servers.find((item) => item.id === serverId);
@@ -241,6 +241,7 @@ export function LogsCenterScreen() {
             void active.refresh();
           }}
           onStatusClassChange={statusFilterVisible ? setStatusClass : undefined}
+          refreshFailed={active.refreshFailed}
           state={active.state}
           statusClass={statusClass}
           testID="logs-panel"
