@@ -13,16 +13,20 @@ import { METRICS } from '@/core/ui/__tests__/helpers';
 import * as overviewApi from '../../api/overview';
 import type { ResourceSnapshot } from '../../api/types';
 import { OverviewScreen } from '../OverviewScreen';
+import * as containerApi from '@/features/containers/api/containers';
+import * as cronApi from '@/features/cron/api/cron';
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
+import * as websiteFeatureApi from '@/features/websites/api/websites';
 
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -31,9 +35,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/overview', () => ({
   ...jest.requireActual('../../api/overview'),
@@ -42,13 +47,39 @@ jest.mock('../../api/overview', () => ({
   fetchTopProcesses: jest.fn(),
 }));
 
+jest.mock('@/features/containers/api/containers', () => ({
+  ...jest.requireActual('@/features/containers/api/containers'),
+  fetchContainers: jest.fn(),
+  fetchContainerStatus: jest.fn(),
+}));
+
+jest.mock('@/features/cron/api/cron', () => ({
+  ...jest.requireActual('@/features/cron/api/cron'),
+  fetchCronRecords: jest.fn(),
+  fetchCronTasks: jest.fn(),
+}));
+
+jest.mock('@/features/websites/api/websites', () => ({
+  ...jest.requireActual('@/features/websites/api/websites'),
+  fetchWebsites: jest.fn(),
+}));
+
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockListServers = registryApi.listServers as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
 const mockFetchHost = overviewApi.fetchHostSummary as jest.Mock;
 const mockFetchSnapshot = overviewApi.fetchSnapshot as jest.Mock;
 const mockFetchProcesses = overviewApi.fetchTopProcesses as jest.Mock;
+const mockFetchContainers = containerApi.fetchContainers as jest.Mock;
+const mockFetchCronTasks = cronApi.fetchCronTasks as jest.Mock;
+const mockFetchWebsites = websiteFeatureApi.fetchWebsites as jest.Mock;
 const t = i18n.t.bind(i18n);
+
+function layoutEvent(layout: { height?: number; y?: number }) {
+  return {
+    nativeEvent: { layout: { height: 0, width: 0, x: 0, y: 0, ...layout } },
+  };
+}
 
 function record(overrides: Partial<ServerRecord> = {}): ServerRecord {
   return {
@@ -120,6 +151,9 @@ beforeEach(() => {
   mockFetchProcesses.mockResolvedValue([
     { cpuPercent: 12.5, memMB: 48.1, name: 'agent', pid: 2334, user: 'root' },
   ]);
+  mockFetchContainers.mockResolvedValue([]);
+  mockFetchCronTasks.mockResolvedValue([]);
+  mockFetchWebsites.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -141,6 +175,27 @@ describe('OverviewScreen', () => {
     expect(screen.getByText(t('overview.diskIo.title'))).toBeOnTheScreen();
     expect(screen.getByText('agent')).toBeOnTheScreen();
     expect(screen.getByText(t('overview.live.interval', { seconds: 5 }))).toBeOnTheScreen();
+  });
+
+  it('defers the alerts queries until the card is near the viewport', async () => {
+    renderScreen();
+    await screen.findByText('panel-host');
+
+    expect(mockFetchWebsites).not.toHaveBeenCalled();
+    expect(mockFetchContainers).not.toHaveBeenCalled();
+    expect(mockFetchCronTasks).not.toHaveBeenCalled();
+
+    fireEvent(screen.getByTestId('overview-scroll'), 'layout', layoutEvent({ height: 800 }));
+    fireEvent(screen.getByTestId('overview-alerts-section'), 'layout', layoutEvent({ y: 2000 }));
+    expect(mockFetchWebsites).not.toHaveBeenCalled();
+
+    fireEvent(screen.getByTestId('overview-scroll'), 'scroll', {
+      nativeEvent: { contentOffset: { x: 0, y: 1400 } },
+    });
+
+    await waitFor(() => expect(mockFetchWebsites).toHaveBeenCalled());
+    expect(mockFetchContainers).toHaveBeenCalled();
+    expect(mockFetchCronTasks).toHaveBeenCalled();
   });
 
   it('shows the offline card and retries the snapshot', async () => {

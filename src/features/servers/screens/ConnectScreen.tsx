@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CaptchaChallenge, ConnectTestResult, PasswordLoginResult } from '@/core/auth/types';
 import { useTranslation } from '@/core/i18n';
+import { clearLogCache } from '@/core/logs/cache';
 import {
   normalizeServerInput,
   ServerInputError,
@@ -325,11 +326,14 @@ export function ConnectScreen() {
           panelVersion: result.panelVersion,
         });
         if (editingId != null) {
+          // The endpoint or credentials may have changed, so cached log lines
+          // from the previous panel must not outlive the edit.
+          await clearLogCache(record.id);
           await replaceServerConnection(queryClient, updated);
         }
         await queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
         setActiveServerId(record.id);
-        router.replace({ pathname: '/(tabs)/overview', params: { serverId: record.id } });
+        router.dismissTo({ pathname: '/(tabs)/overview', params: { serverId: record.id } });
       } catch {
         setBanner({ message: t('servers.connect.errors.saveFailed'), tone: 'danger' });
       }

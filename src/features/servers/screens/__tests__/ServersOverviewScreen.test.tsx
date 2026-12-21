@@ -9,11 +9,12 @@ import { DangerConfirmProvider } from '@/core/ui';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as registryApi from '../../api/serverRegistry';
+import { getActiveServerId, setActiveServerId } from '../../hooks/useActiveServerId';
 import { ServersOverviewScreen } from '../ServersOverviewScreen';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
 }));
 
 jest.mock('@/features/servers/hooks/useServerPresence', () => ({
@@ -116,5 +117,24 @@ describe('ServersOverviewScreen', () => {
 
     expect(mockRemoveServer).toHaveBeenCalledWith('srv-1');
     expect(await screen.findByText(t('servers.toast.deleted'))).toBeOnTheScreen();
+  });
+
+  it('moves the active panel to another server after deleting it', async () => {
+    setActiveServerId('srv-1');
+    mockListServers.mockResolvedValue([
+      record({ isDefault: true }),
+      record({ endpoint: 'https://10.0.0.2:8443', id: 'srv-2', name: 'Lab' }),
+    ]);
+    renderScreen();
+
+    await screen.findByText('Prod');
+    fireEvent.press(screen.getAllByLabelText(t('servers.card.menu'))[0]!);
+    fireEvent.press(screen.getByLabelText(t('servers.menu.delete')));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(t('servers.delete.confirm')));
+    });
+
+    expect(await screen.findByText(t('servers.toast.deleted'))).toBeOnTheScreen();
+    expect(getActiveServerId()).toBe('srv-2');
   });
 });

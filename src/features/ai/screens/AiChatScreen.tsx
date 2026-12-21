@@ -161,6 +161,17 @@ export function AiChatScreen() {
         },
       ]);
 
+      // The stop handle exists from the first await (MCP handshake included),
+      // so Stop and server switches can cancel every phase of the run.
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const finishRun = () => {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setSending(false);
+        }
+      };
+
       let mcp: { endpoint: string; token: string; sessionId: string; tools: AiToolDefinition[] } | undefined;
       if (config.mcp.enabled && config.mcp.endpoint.length > 0 && config.mcp.token.length > 0) {
         try {
@@ -175,7 +186,7 @@ export function AiChatScreen() {
           };
         } catch (mcpError) {
           if (mcpError instanceof McpError && mcpError.kind === 'auth') {
-            setSending(false);
+            finishRun();
             setError(t('ai.error.mcpAuth'));
             return;
           }
@@ -183,8 +194,11 @@ export function AiChatScreen() {
         }
       }
 
-      const controller = new AbortController();
-      abortRef.current = controller;
+      if (controller.signal.aborted) {
+        finishRun();
+        return;
+      }
+
       try {
         const output = await runReadOnlyAgent({
           apiKey: config.apiKey,
@@ -194,6 +208,9 @@ export function AiChatScreen() {
           question: text,
           signal: controller.signal,
         });
+        if (controller.signal.aborted) {
+          return;
+        }
         if (mcp != null) {
           mcpRef.current = { sessionId: output.sessionId, tools: mcp.tools };
         }
@@ -241,8 +258,7 @@ export function AiChatScreen() {
           setError(t('ai.error.generic'));
         }
       } finally {
-        abortRef.current = null;
-        setSending(false);
+        finishRun();
       }
     },
     [config, server?.name, serverId, t],
@@ -273,8 +289,9 @@ export function AiChatScreen() {
   };
 
   const stop = () => {
+    // The run's own finally clears the stop handle and the sending flag, so
+    // a stopped run can never clobber the state of a newer run.
     abortRef.current?.abort();
-    setSending(false);
   };
 
   const header = (

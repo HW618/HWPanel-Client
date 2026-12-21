@@ -10,11 +10,11 @@ import { FeaturesScreen } from '../FeaturesScreen';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ back: mockBack, navigate: mockNavigate, push: mockPush }),
 }));
 
 jest.mock('@/features/servers/hooks/useActiveServerId', () => ({
@@ -47,18 +47,19 @@ describe('FeaturesScreen', () => {
     expect(screen.getByTestId('features-section-base')).toHaveTextContent(/网站/);
     expect(screen.getByTestId('features-section-base')).toHaveTextContent(/日志/);
     expect(screen.getByTestId('features-section-base')).toHaveTextContent(/计划任务/);
-    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/工具箱/);
-    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/磁盘清理/);
-    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/SSH/);
-    expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/Fail2ban/);
+    expect(screen.getByTestId('features-section-base')).toHaveTextContent(/工具箱/);
+    expect(screen.getByTestId('features-section-base')).toHaveTextContent(/磁盘清理/);
+    expect(screen.getByTestId('features-section-base')).toHaveTextContent(/SSH/);
+    expect(screen.getByTestId('features-section-base')).toHaveTextContent(/Fail2ban/);
     expect(screen.getByTestId('features-section-phase2')).toHaveTextContent(/AI/);
+    expect(screen.getByTestId('features-section-phase2')).not.toHaveTextContent(/工具箱/);
   });
 
   it('opens a tab feature and a phase-2 feature with the active server', () => {
     renderScreen();
 
     fireEvent.press(screen.getByTestId('feature-website'));
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/website',
       params: { serverId: 'srv-1' },
     });
@@ -95,7 +96,7 @@ describe('FeaturesScreen', () => {
     expect(mockBack).toHaveBeenCalled();
 
     fireEvent.press(screen.getByTestId('features-overview'));
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/overview',
       params: { serverId: 'srv-1' },
     });

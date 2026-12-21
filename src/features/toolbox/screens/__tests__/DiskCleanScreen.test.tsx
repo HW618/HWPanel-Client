@@ -33,9 +33,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/clean', () => ({
   cleanToolbox: jest.fn(),
@@ -133,7 +134,13 @@ async function readyToScan() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useToolboxStore.setState({ lastRun: null, scan: null, selectedKeys: [], status: 'idle' });
+  useToolboxStore.setState({
+    lastRun: null,
+    scan: null,
+    selectedKeys: [],
+    serverId: null,
+    status: 'idle',
+  });
   mockGetServer.mockResolvedValue(server());
   mockListServers.mockResolvedValue([server()]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });

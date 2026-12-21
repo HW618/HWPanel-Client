@@ -1,7 +1,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 const DATABASE_NAME = 'hwpanel.db';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let databasePromise: Promise<SQLiteDatabase> | null = null;
 
@@ -30,6 +30,14 @@ async function migrate(db: SQLiteDatabase): Promise<void> {
 
       CREATE UNIQUE INDEX IF NOT EXISTS servers_single_default
         ON servers (is_default) WHERE is_default = 1;
+
+      CREATE TABLE IF NOT EXISTS overview_snapshots (
+        server_id TEXT NOT NULL,
+        net TEXT NOT NULL,
+        body TEXT NOT NULL,
+        saved_at TEXT NOT NULL,
+        PRIMARY KEY (server_id, net)
+      );
     `);
     await transaction.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

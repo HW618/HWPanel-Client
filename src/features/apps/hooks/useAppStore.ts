@@ -23,7 +23,7 @@ export function useAppStore(serverId: string, focused: boolean, filters: Catalog
   const tagsQuery = useQuery({
     queryKey: appKeys.tags(serverId),
     queryFn: () => fetchAppTags(session!),
-    enabled: session != null,
+    enabled: session != null && active,
     retry: false,
     staleTime: 300_000,
   });

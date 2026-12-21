@@ -7,7 +7,12 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 import { cronKeys, fetchCronTasks } from '../api/cron';
 
 /** Cron task list, polled only while the screen is focused and foregrounded. */
-export function useCronTasks(serverId: string, focused: boolean, info = '') {
+export function useCronTasks(
+  serverId: string,
+  focused: boolean,
+  info = '',
+  pollMs: number | false = OVERVIEW_POLL_MS,
+) {
   const active = usePollingGate(focused);
   const { server, session, sessionQuery } = useServerSession(serverId);
 
@@ -15,7 +20,7 @@ export function useCronTasks(serverId: string, focused: boolean, info = '') {
     queryKey: [...cronKeys.list(serverId), info],
     queryFn: () => fetchCronTasks(session!, info),
     enabled: session != null && active,
-    refetchInterval: active ? OVERVIEW_POLL_MS : false,
+    refetchInterval: active ? pollMs : false,
     retry: false,
     staleTime: 0,
   });

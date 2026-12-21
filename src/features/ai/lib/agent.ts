@@ -158,6 +158,11 @@ async function executeTool(
   }
 }
 
+/** AbortSignal flags mutate asynchronously; read them through a call so TS narrowing stays honest. */
+function signalAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 /** Bounded read-only tool loop; never retries a failed tool automatically. */
 export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> {
   const messages: AiMessage[] = [
@@ -175,7 +180,7 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
   let lastText = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    if (Date.now() > deadline || input.signal?.aborted === true) {
+    if (Date.now() > deadline || signalAborted(input.signal)) {
       return { sessionId, text: lastText, toolExecutions: executions, truncated: true };
     }
     let reply;
@@ -204,6 +209,9 @@ export async function runReadOnlyAgent(input: AgentInput): Promise<AgentOutput> 
     messages.push({ content: reply.content, role: 'assistant', tool_calls: reply.toolCalls });
 
     for (const call of reply.toolCalls) {
+      if (signalAborted(input.signal)) {
+        return { sessionId, text: lastText, toolExecutions: executions, truncated: true };
+      }
       if (outputChars >= MAX_TOOL_OUTPUT_CHARS) {
         return { sessionId, text: lastText, toolExecutions: executions, truncated: true };
       }

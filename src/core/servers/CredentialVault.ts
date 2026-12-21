@@ -68,6 +68,11 @@ export class CredentialVault {
     await this.write(serverId, 'session', session);
   }
 
+  /** Drops the dead cookie snapshot; stored login credentials stay for re-login. */
+  async clearSession(serverId: string): Promise<void> {
+    await this.adapter.deleteItem(this.key(serverId, 'session'));
+  }
+
   /**
    * Address/auth updates keep the server id but must not keep credentials that
    * belong to the previous auth mode (credential-vault.md §3.4).

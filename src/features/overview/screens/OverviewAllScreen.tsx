@@ -121,7 +121,7 @@ export function OverviewAllScreen() {
 
   const openServer = (server: ServerRecord) => {
     setActiveServerId(server.id);
-    router.push({
+    router.navigate({
       params: { serverId: server.id, view: 'single' },
       pathname: '/(tabs)/overview',
     });

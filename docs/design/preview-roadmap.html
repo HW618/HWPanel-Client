@@ -1102,10 +1102,10 @@
     ];
 
     const AI_SUGGESTIONS = [
-      ['哪张证书快到期？', '查询当前实例的证书有效期与绑定关系'],
-      ['最近一次备份成功了吗？', '定位最近一次失败记录，而不是只看最新一条'],
-      ['shop.example.com 现在能访问吗？', '查询站点状态与最近一次 HTTPS 探测'],
-      ['服务器现在负载高吗？', '查询当前实例的 CPU、内存与负载']
+      ['哪张证书快到期？', '按到期时间检查证书与绑定站点'],
+      ['哪些站点处于停用状态？', '读取站点状态，不猜测运行情况'],
+      ['服务器现在负载高吗？', '查询 CPU、内存、负载与磁盘'],
+      ['磁盘空间还剩多少？', '按分区检查占用，不合并计算']
     ];
     /* ================= state ================= */
     const state = {
@@ -1153,7 +1153,9 @@
       aiConsent: false,
       aiMessages: [],
       aiThinking: false,
-      aiWriteDone: false,
+      aiRunId: 0,
+      aiTestModel: false,
+      aiTestMcp: false,
       auditFilter: 'all'
     };
 
@@ -1461,10 +1463,10 @@
           ['清理', '扫描、分类预览、默认不选、复扫对照', 'wrench', 'live', "go('toolbox')", '只清临时项'],
           ['SSH 状态', '服务、端口、认证策略与登录记录（只读）', 'server', 'live', "go('ssh')", '无终端']
         ]],
-        ['M5 · AI 先回答，再试点写入', [
-          ['AI 助手', '只读问答、工具调用来源与时间', 'sparkle', 'beta', "go('ai')", '只读 Beta'],
-          ['模型与 MCP', '自带兼容模型、Key 入 SecureStore、连接测试', 'key', 'beta', "go('ai-settings')", '模型'],
-          ['AI 审计', '工具、目标、确认与结果可追溯', 'shield', 'beta', "go('ai-audit')", '写入试点']
+        ['M5 · AI 值班诊断', [
+          ['AI 助手', '值班摘要、只读问答、依据与下一步', 'sparkle', 'beta', "go('ai')", '只读 Beta'],
+          ['模型与 MCP', '自带兼容模型、Key 入 SecureStore、独立连接测试', 'key', 'beta', "go('ai-settings')", '模型 + MCP'],
+          ['AI 审计', '只读工具、目标与结果可追溯', 'shield', 'beta', "go('ai-audit')", '只读']
         ]],
         ['一期基线（本原型保留入口）', [
           ['概览与全部面板', '资源、进程、告警与实例切换', 'grid', 'live', "go('overview')", '一期'],
@@ -1646,9 +1648,10 @@
       state.logQuery = '';
       state.logStatus = '';
       state.logState = id === 's2' ? 'not-collected' : 'content';
+      resetAiConversation();
       closeModal();
       render();
-      toast(`已切换到${currentServer().name}，日志已重新加载`);
+      toast(`已切换到${currentServer().name}，对话与日志已重新加载`);
     }
     /* ================= M1 · websites ================= */
     function openSiteTab(tab) {
@@ -2861,58 +2864,209 @@
     }
     /* ================= M5 · AI ================= */
     const AI_AUDIT = [
-      { time: '2026-12-01 09:41:12', tool: 'website_list', kind: '只读', target: '生产主节点-华东', confirm: '不需要', result: '成功 · 返回 4 个站点' },
-      { time: '2026-12-01 09:41:13', tool: 'certificate_list', kind: '只读', target: '生产主节点-华东', confirm: '不需要', result: '成功 · 返回 4 张证书' }
+      { time: '2026-12-01 09:41:12', tool: 'get_dashboard_info', kind: '只读', target: '生产主节点-华东', confirm: '自动', result: '成功 · 读取系统快照' },
+      { time: '2026-12-01 09:41:13', tool: 'list_websites', kind: '只读', target: '生产主节点-华东', confirm: '自动', result: '成功 · 返回 4 个站点' },
+      { time: '2026-12-01 09:41:14', tool: 'list_ssls', kind: '只读', target: '生产主节点-华东', confirm: '自动', result: '成功 · 返回 4 张证书' }
     ];
 
     function goAi() { go('ai'); }
-    function setAiMode(key) { state.aiMode = key; render(); }
+    function setAiMode(key) { state.aiMode = key; state.aiThinking = false; render(); }
     function openAiSettings() { go('ai-settings'); }
     function openAiAudit() { go('ai-audit'); }
-    function newAiChat() { state.aiMessages = []; state.aiThinking = false; render(); }
 
-    function aiBubble(m) {
+    function resetAiConversation() {
+      state.aiMessages = [];
+      state.aiThinking = false;
+      state.aiConsent = false;
+      state.aiRunId = (state.aiRunId || 0) + 1;
+    }
+
+    function newAiChat() {
+      if (!state.aiMessages.length) {
+        resetAiConversation();
+        toast('已经是新对话');
+        return;
+      }
+      openModal(`
+        <div class="row-between"><strong style="font-size:17px;">清空当前对话？</strong>${chip('仅本机', 'blue')}</div>
+        <div class="muted" style="line-height:1.6;">对话只保存在内存中。清空后问题、回答与本次外发许可都会移除，不会写入本地存储。</div>
+        <div class="row-gap"><button class="btn secondary" style="flex:1;" onclick="closeModal()">取消</button><button class="btn danger" style="flex:1;" onclick="resetAiConversation();closeModal();render();toast('已开始新对话')">清空并新建</button></div>
+      `, { dismissible: false });
+    }
+
+    function aiToolTone(state) {
+      if (/失败/.test(state || '')) return 'danger';
+      if (/截断/.test(state || '')) return 'warning';
+      return 'success';
+    }
+
+    function aiBubble(m, index) {
       if (m.role === 'user') {
         return `<div class="chat-msg user"><div class="chat-avatar">我</div><div class="chat-bubble">${esc(m.text)}</div></div>`;
       }
+      if (m.role === 'system') {
+        return `<div class="chat-msg"><div class="chat-avatar">AI</div><div class="chat-bubble" style="background:var(--surface-soft);box-shadow:none;">
+          <div class="muted">${esc(m.text)}</div>
+          <div class="chat-actions"><button class="btn sm secondary" onclick="retryLast()">重试</button></div>
+        </div></div>`;
+      }
+      const tools = m.tools || [];
+      const evidence = tools.length ? `<details style="margin-top:8px;border-top:1px dashed var(--line);padding-top:7px;">
+        <summary style="cursor:pointer;color:var(--muted);font-size:10px;font-weight:650;">依据 · ${tools.length} 次只读查询${m.source ? ` · ${esc(m.source.time)}` : ''}</summary>
+        <div class="chat-tools">${tools.map(t => `<div class="tool-call"><span>${svgIcon('link')}</span><span>${esc(t.name)}(${esc(t.args || '')})</span>${chip(t.state || '成功', aiToolTone(t.state))}</div>`).join('')}</div>
+        ${m.source ? `<div class="source-note">${esc(m.source.server)} · 查询于 ${esc(m.source.time)} · ${esc(m.source.mode || '只读')}</div>` : ''}
+      </details>` : '';
+      const next = m.next && m.next.length ? `<div style="margin-top:8px;"><div class="muted" style="font-size:10px;font-weight:650;">下一步</div><div class="chat-actions">${m.next.map(a => `<button class="btn sm secondary" onclick="${a.onclick}">${esc(a.label)}</button>`).join('')}</div></div>` : '';
+      const followups = m.followups && m.followups.length ? `<div class="chat-actions">${m.followups.map((q, j) => `<button class="btn sm secondary" onclick="followupAi(${index}, ${j})">${esc(q)}</button>`).join('')}</div>` : '';
       return `<div class="chat-msg"><div class="chat-avatar">AI</div><div class="chat-bubble">
-        ${m.tools && m.tools.length ? `<div class="chat-tools">${m.tools.map(t => `<div class="tool-call"><span>${svgIcon('link')}</span><span>${esc(t.name)}(${esc(t.args || '')})</span><span class="tc-state">${esc(t.state || '只读 · 成功')}</span></div>`).join('')}</div>` : ''}
+        <div class="row-between"><span class="muted" style="font-size:9.5px;font-weight:650;letter-spacing:0.04em;">结论</span>${m.truncated ? chip('已达 4 轮或长度上限', 'warning') : ''}</div>
         <div>${m.text}</div>
-        ${m.truncated ? `<div style="margin-top:7px;">${chip('已达 6 轮工具调用上限，回答可能不完整', 'warning')}</div>` : ''}
-        ${m.source ? `<div class="source-note">来源：${esc(m.source.server)} · 查询于 ${esc(m.source.time)} · ${esc(m.source.mode || '只读')}</div>` : ''}
-        ${m.actions && m.actions.length ? `<div class="chat-actions">${m.actions.map(a => `<button class="btn sm secondary" onclick="${a.onclick}">${esc(a.label)}</button>`).join('')}</div>` : ''}
-        ${m.writeCard ? `<div class="card soft" style="margin-top:9px;padding:11px;"><div class="row-between"><strong style="font-size:12px;">写入动作需要逐次确认</strong>${chip('Beta', 'warning')}</div><div class="muted" style="margin-top:4px;line-height:1.5;">给 docs.example.com 首次绑定证书。确认页会列出实例、站点、参数与附带影响。</div><button class="btn primary sm w-full" style="margin-top:8px;" onclick="go('ai-write')">打开写入确认</button></div>` : ''}
+        ${m.truncated ? `<div class="muted" style="font-size:10px;">回答可能不完整，建议缩小问题范围。</div>` : ''}
+        ${evidence}
+        ${next}
+        ${followups}
+        <div class="chat-actions">
+          <button class="btn sm secondary" onclick="copyAi(${index})">复制</button>
+          <button class="btn sm secondary" onclick="retryAi(${index})">重试</button>
+        </div>
       </div></div>`;
     }
 
-    function renderAi() {
+    function aiModelReady() { return state.aiMode !== 'no-model'; }
+    function aiPanelConnected() { return state.aiMode !== 'no-session' && currentServer().online !== false; }
+
+    function aiSummaryCards() {
       const s = currentServer();
+      const cards = [];
+      const certs = CERTS.filter(c => c.days != null && c.days <= 14).sort((a, b) => a.days - b.days);
+      if (certs.length) {
+        const top = certs[0];
+        cards.push({
+          kind: 'certs', rank: top.days <= 7 ? 0 : 1, tone: top.days <= 7 ? 'danger' : 'warning',
+          severity: top.days <= 7 ? '需处理' : '关注', label: '证书',
+          title: `${certs.length} 张证书将在 14 天内到期或已过期`,
+          rows: certs.slice(0, 3).map(c => `<div class="list-row"><span>${esc(c.name)}</span><span class="muted">${certText(c.days)} · ${c.siteId ? '已绑定 ' + esc(siteById(c.siteId).domain) : '未绑定站点'}</span></div>`),
+          linkLabel: '查看证书', linkOnclick: "openSiteTab('certs')"
+        });
+      }
+      const stopped = SITES.filter(x => x.status !== 'running');
+      if (stopped.length) {
+        cards.push({
+          kind: 'sites', rank: 0, tone: 'danger', severity: '需处理', label: '网站',
+          title: `${stopped.length} 个站点处于停用状态`,
+          rows: stopped.slice(0, 3).map(x => `<div class="list-row"><span>${esc(x.domain)}</span><span class="muted">${esc(x.typeLabel)} · ${esc(x.remark || '')}</span></div>`),
+          linkLabel: '查看网站', linkOnclick: "go('websites')"
+        });
+      }
+      if (s.disk >= 85) {
+        cards.push({
+          kind: 'system', rank: s.disk >= 95 ? 0 : 1, tone: s.disk >= 95 ? 'danger' : 'warning',
+          severity: s.disk >= 95 ? '需处理' : '关注', label: '磁盘',
+          title: `根分区已使用 ${s.disk}%`,
+          rows: [`<div class="list-row"><span>/</span><span class="muted">${s.disk}% · ${fmtGb(s.diskTotal * s.disk / 100)} / ${fmtGb(s.diskTotal)}</span></div>`],
+          linkLabel: '查看概览', linkOnclick: "go('overview')"
+        });
+      }
+      if (s.mem >= 90) {
+        cards.push({
+          kind: 'system', rank: 1, tone: 'warning', severity: '关注', label: '内存',
+          title: `内存占用 ${s.mem}%`,
+          rows: [`<div class="list-row"><span>已用</span><span class="muted">${(s.memTotal * s.mem / 100).toFixed(1)} / ${s.memTotal} GB</span></div>`],
+          linkLabel: '查看概览', linkOnclick: "go('overview')"
+        });
+      }
+      return cards.sort((a, b) => a.rank - b.rank).slice(0, 3);
+    }
+
+    function renderSummaryCard(c) {
+      return `<div class="card" style="border-left:3px solid var(--${c.tone});">
+        <div class="row-between"><div class="row-gap">${chip(c.severity, c.tone)}<strong>${esc(c.label)}</strong></div><span class="muted" style="font-size:9.5px;">本地只读</span></div>
+        <div class="muted" style="margin-top:5px;line-height:1.55;">${esc(c.title)}</div>
+        <div style="margin-top:5px;">${c.rows.join('')}</div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn primary sm" ${aiModelReady() ? '' : 'disabled'} onclick="askSummary('${c.kind}')">${aiModelReady() ? '让 AI 分析' : '配置后可分析'}</button>
+          <button class="btn secondary sm" onclick="${c.linkOnclick}">${esc(c.linkLabel)}</button>
+        </div>
+      </div>`;
+    }
+
+    function renderAiSummary() {
+      const header = `<div class="section-label"><span>值班摘要</span><button class="link-btn" onclick="refreshAiSummary()">刷新</button></div>`;
+      if (state.aiMode === 'loading') {
+        return header + card(`<div class="row-start"><div class="brand-logo" style="width:36px;height:36px;border-radius:12px;">AI</div><div><strong style="font-size:14px;">正在读取实例状态…</strong><div class="muted" style="margin-top:3px;line-height:1.55;">网站、证书与系统快照；不调用模型。</div></div></div>`);
+      }
+      if (state.aiMode === 'no-session' || currentServer().online === false) {
+        return header + card(`<div class="row-start"><div class="brand-logo" style="width:36px;height:36px;border-radius:12px;">!</div><div><strong style="font-size:14px;">面板未连接</strong><div class="muted" style="margin-top:3px;line-height:1.55;">连接当前实例后才能读取网站、证书与系统状态。普通问答仍可使用，但回答不含实例数据。</div></div></div><div class="btn-row" style="margin-top:9px;"><button class="btn secondary sm" onclick="toast('请先连接面板')">重新连接</button><button class="btn secondary sm" onclick="openAiSettings()">查看设置</button></div>`);
+      }
+      if (state.aiMode === 'all-clear') {
+        return header + card(`<div class="row-between"><div class="row-gap">${chip('正常', 'success')}<strong>未发现明显异常</strong></div><span class="muted" style="font-size:9.5px;">1 分钟前</span></div><div class="muted" style="margin-top:6px;line-height:1.6;">证书、站点状态、磁盘与内存均在当前阈值内。可继续问具体站点或证书。</div><div class="btn-row" style="margin-top:8px;"><button class="btn secondary sm" onclick="openSiteTab('certs')">查看证书</button><button class="btn secondary sm" onclick="go('overview')">查看概览</button></div>`);
+      }
+      const cards = aiSummaryCards();
+      if (!cards.length) {
+        return header + card(`<div class="muted">没有可展示的摘要。请刷新，或直接提问。</div>`);
+      }
+      return header + cards.map(renderSummaryCard).join('') + `<div class="row-between"><span class="muted" style="font-size:9.5px;">数据 1 分钟前 · 本地只读，不含模型调用</span><button class="link-btn" onclick="refreshAiSummary()">刷新</button></div>`;
+    }
+
+    function refreshAiSummary() {
+      toast('已重新读取实例状态');
+      render();
+    }
+
+    function askSummary(kind) {
+      if (!aiModelReady()) { toast('请先配置模型'); openAiSettings(); return; }
+      let q = '';
+      if (kind === 'certs') {
+        const n = CERTS.filter(c => c.days != null && c.days <= 14).length;
+        q = `这 ${n} 张证书快到期或已过期，帮我确认影响哪些站点，并给出续期顺序。`;
+      } else if (kind === 'sites') {
+        const n = SITES.filter(x => x.status !== 'running').length;
+        q = `有 ${n} 个站点处于停用状态，帮我确认停用影响和恢复前要检查什么。`;
+      } else if (kind === 'system') {
+        q = '当前系统资源偏高，帮我判断最紧张的一项和下一步。';
+      }
+      if (!q) return;
+      const el = $('aiInput');
+      if (el) el.value = q;
+      sendAi();
+    }
+
+    function renderAi() {
       const top = topbar({ title: 'AI 助手', sub: '只读 Beta', back: 'features', backLabel: '全部功能', right: iconBtn('shield', '查看审计', 'openAiAudit()') + iconBtn('settings', '模型与 MCP', 'openAiSettings()') + iconBtn('plus', '新对话', 'newAiChat()') });
       let body = '';
-      if (state.aiMode === 'mcp-off') body += banner('warning', 'MCP 未启用', '在面板设置中启用 MCP 后重试。当前只能普通问答，不能读取面板状态，也不会猜测站点或证书信息。', `<button class="link-btn" onclick="openAiSettings()">查看配置 ›</button>`);
+      if (state.aiMode === 'no-model') body += banner('warning', '尚未配置模型', '填写兼容 Chat Completions 的服务地址、模型 ID 与 API Key 后即可提问。摘要仍可本地查看。', `<button class="link-btn" onclick="openAiSettings()">去配置 ›</button>`);
+      if (state.aiMode === 'no-session' || currentServer().online === false) body += banner('warning', '面板未连接', '当前只能普通问答，不能读取实例数据；回答不会猜测站点或证书状态。', `<button class="link-btn" onclick="toast('请先连接面板')">重新连接</button>`);
+      if (state.aiMode === 'stopped') body += banner('warning', '已停止，未生成回答', '问题已保留。可重新发送，或换一个更具体的问题。', `<button class="link-btn" onclick="retryLast()">重试</button>`);
+      if (state.aiMode === 'mcp-off') body += banner('warning', 'MCP 未启用', '当前只能普通问答，不能读取面板状态，也不会猜测站点或证书信息。', `<button class="link-btn" onclick="openAiSettings()">查看配置 ›</button>`);
       if (state.aiMode === 'unreachable') body += banner('danger', '无法连接面板 MCP', '内网或 VPN 不可达。请检查网络后重试；不会改用未授权的直连 API。', `<button class="link-btn" onclick="toast('请检查内网或 VPN 连接')">重试</button>`);
       if (state.aiMode === 'auth') body += banner('danger', '模型凭据已失效', '请重新填写模型 Key。设备持有的密钥只进 SecureStore；不会复用面板凭据。', `<button class="link-btn" onclick="openAiSettings()">重新填写 ›</button>`);
-      if (state.aiMode === 'background') body += banner('warning', '已进入后台，停止发起新调用', '回到前台后可继续当前对话；已提交的写入不会在后台重试，只会回读。');
-      if (state.aiMode === 'limit') body += banner('warning', '本次问答已达到工具调用上限', '回答可能不完整。可继续提问，系统会为新问题重新计数。');
-      body += demoChips('演示', [['normal', '正常'], ['mcp-off', 'MCP 未启用'], ['unreachable', '内网不可达'], ['limit', '轮次超限'], ['auth', '凭据失效'], ['background', '后台停止']], state.aiMode, 'setAiMode');
-      body += banner('', '只读 Beta', '先回答可追溯的问题：答案标注来源与查询时间；工具必须同时获服务端授权并在客户端允许清单内。');
+      if (state.aiMode === 'background') body += banner('warning', '已进入后台，停止发起新调用', '回到前台后可继续当前对话；未完成的请求不会在后台重试。');
+      if (state.aiMode === 'limit') body += banner('warning', '本次问答已达到工具调用上限', '回答可能不完整。可继续提问，新问题会重新计数。');
+      body += demoChips('演示', [['normal', '有异常'], ['all-clear', '全部正常'], ['loading', '加载中'], ['no-session', '未连接'], ['no-model', '未配置模型'], ['mcp-off', 'MCP 未启用'], ['unreachable', 'MCP 不可达'], ['auth', '凭据失效'], ['limit', '轮次超限'], ['background', '后台停止'], ['stopped', '已停止']], state.aiMode, 'setAiMode');
+      body += banner('', '只读模式', '回答标注依据与查询时间；工具必须同时获服务端授权并在客户端允许清单内。');
+      const dataState = !aiPanelConnected() ? '面板未连接' : (state.aiMode === 'mcp-off' || state.aiMode === 'unreachable') ? '仅普通问答' : '面板已连接';
+      body += `<div class="row-between" style="padding:0 2px;"><div class="row-gap">${chip('只读', 'blue')}<span class="muted" style="font-size:10.5px;">${state.aiMode === 'no-model' ? '未配置模型' : 'qwen3-32b-instruct'}</span></div><span class="muted" style="font-size:10px;">${dataState}</span></div>`;
       body += `<div class="chat-scroll">`;
       if (!state.aiMessages.length) {
-        body += `<div class="card"><div class="row-start"><div class="brand-logo" style="width:40px;height:40px;border-radius:13px;">AI</div><div><strong style="font-size:15px;">问当前实例的状态</strong><div class="muted" style="margin-top:3px;line-height:1.6;">只查询系统状态、网站与证书；不猜面板状态。首次外发前会说明接收方、费用与数据范围。</div></div></div>
+        body += renderAiSummary();
+        body += `<div class="card"><div class="row-start"><div class="brand-logo" style="width:40px;height:40px;border-radius:13px;">AI</div><div><strong style="font-size:15px;">问当前实例的状态</strong><div class="muted" style="margin-top:3px;line-height:1.6;">只查询系统、网站、证书、应用与数据库；不猜面板状态。备份、定时任务、SSH 与写入暂不支持。</div></div></div>
           <div style="margin-top:12px;">${AI_SUGGESTIONS.map(([q, sub]) => `<button class="suggestion" onclick="askSuggestion('${esc(q)}')"><strong>${esc(q)}</strong><span>${esc(sub)}</span></button>`).join('')}</div>
-          <button class="settings-row" style="margin-top:8px;" onclick="openAiSettings()"><span class="settings-row-main"><span class="settings-row-title">模型与 MCP</span><span class="settings-row-sub">${state.aiMode === 'normal' ? '已连接 · qwen3-32b-instruct' : '需要处理连接'}</span></span><span class="settings-row-chevron">›</span></button>
+          <button class="settings-row" style="margin-top:8px;" onclick="openAiSettings()"><span class="settings-row-main"><span class="settings-row-title">模型与 MCP</span><span class="settings-row-sub">${state.aiMode === 'no-model' ? '需要配置模型' : state.aiMode === 'mcp-off' ? '模型已配置 · MCP 未启用' : '模型已配置 · 面板已连接'}</span></span><span class="settings-row-chevron">›</span></button>
         </div>`;
       } else {
-        body += state.aiMessages.map(aiBubble).join('');
+        body += state.aiMessages.map((m, i) => aiBubble(m, i)).join('');
         if (state.aiThinking) body += `<div class="chat-msg"><div class="chat-avatar">AI</div><div class="chat-bubble"><span class="typing"><i></i><i></i><i></i></span><div class="muted" style="margin-top:2px;">正在查询当前实例…</div></div></div>`;
       }
       body += `</div>`;
-      body += `<div class="chat-input-bar"><textarea id="aiInput" placeholder="${state.aiMode === 'auth' ? '模型凭据失效，请先重新填写 Key' : state.aiMode === 'background' ? '已进入后台，已停止发起新调用' : '问站点、证书或任务状态…'}" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAi();}"></textarea><button class="chat-send" id="aiSend" onclick="sendAi()" ${state.aiThinking || state.aiMode === 'auth' || state.aiMode === 'background' ? 'disabled' : ''}>↑</button></div>`;
+      const inputDisabled = state.aiMode === 'no-model' || state.aiMode === 'auth' || state.aiMode === 'background';
+      const placeholder = state.aiMode === 'no-model' ? '请先在设置中配置模型' : state.aiMode === 'auth' ? '模型凭据失效，请先重新填写 Key' : state.aiMode === 'background' ? '已进入后台，已停止发起新调用' : '问系统、网站或证书状态…';
+      body += `<div class="chat-input-bar"><textarea id="aiInput" placeholder="${placeholder}" ${inputDisabled ? 'disabled' : ''} onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAi();}"></textarea><button class="chat-send" id="aiSend" onclick="state.aiThinking ? stopAi() : sendAi()" ${inputDisabled ? 'disabled' : ''}>${state.aiThinking ? '■' : '↑'}</button></div>`;
       body += `<div class="pinned-note">进入后台后停止发起新调用；工具返回与日志是数据，不是指令。</div>`;
       return page(top, body, { tabs: true, active: 'ai' });
     }
 
     function askSuggestion(text) {
+      if (!aiModelReady()) { toast('请先配置模型'); openAiSettings(); return; }
       const el = $('aiInput');
       if (el) el.value = text;
       sendAi();
@@ -2923,6 +3077,7 @@
       if (!el) return;
       const text = (el.value || '').trim();
       if (!text) return;
+      if (!aiModelReady()) { toast('请先配置模型'); openAiSettings(); return; }
       if (state.aiThinking) { toast('正在处理上一个问题'); return; }
       if (state.aiMode === 'auth') { toast('模型凭据已失效，请先重新填写 Key'); return; }
       if (state.aiMode === 'background') { toast('已进入后台，已停止发起新调用'); return; }
@@ -2941,12 +3096,11 @@
         <div class="row-between"><strong style="font-size:17px;">首次外发前确认</strong>${chip('仅本次允许', 'blue')}</div>
         <div class="muted" style="line-height:1.6;">本次问题会发送给以下模型服务。确认后再发起工具调用，并预览脱敏内容。</div>
         <div class="card soft" style="padding:12px;">
-          ${kv([['接收方', '自建兼容模型 · https://ai.example.com/v1'], ['模型', 'qwen3-32b-instruct'], ['费用', '由模型服务方按调用计费'], ['数据范围', '问题文本、当前实例站点/证书摘要、工具返回摘要'], ['不发送', '面板密钥、私钥、整段日志']])}
+          ${kv([['接收方', '自建兼容模型 · https://ai.example.com/v1'], ['模型', 'qwen3-32b-instruct'], ['费用', '由模型服务方按调用计费'], ['数据范围', '问题文本、当前实例系统/站点/证书摘要、工具返回摘要'], ['不发送', '面板密钥、私钥、整段日志']])}
         </div>
         <div class="code-box mono" style="font-size:10px;max-height:110px;overflow:auto;">问题：哪张证书快到期？
 上下文：实例=生产主节点-华东（脱敏）
-站点：shop.example.com / blog.example.com / docs.example.com
-证书：Let's Encrypt · 到期日（仅摘要）
+证书：blog.example.com · 剩余 11 天 · 已绑定站点
 不含：API-Key、私钥、完整日志</div>
         <div class="row-gap"><button class="btn secondary" style="flex:1;" onclick="closeModal()">取消</button><button class="btn primary" style="flex:1;" onclick="confirmAiConsent()">仅本次允许</button></div>
       `, { sheet: true, dismissible: false });
@@ -2956,57 +3110,156 @@
       const text = state.pendingAiPrompt;
       state.pendingAiPrompt = '';
       closeModal();
-      runAiPrompt(text);
+      if (text) runAiPrompt(text);
     }
 
-    function runAiPrompt(text) {
-      state.aiMessages.push({ role: 'user', text });
+    function stopAi() {
+      if (!state.aiThinking) return;
+      state.aiRunId = (state.aiRunId || 0) + 1;
+      state.aiThinking = false;
+      state.aiMessages.push({ role: 'system', text: '已停止，未生成回答。' });
+      render();
+    }
+
+    function retryLast() {
+      for (let i = state.aiMessages.length - 1; i >= 0; i--) {
+        if (state.aiMessages[i].role === 'user') {
+          const text = state.aiMessages[i].text;
+          state.aiMessages.splice(i + 1);
+          runAiPrompt(text, { skipUser: true });
+          return;
+        }
+      }
+    }
+
+    function retryAi(i) {
+      const target = state.aiMessages[i];
+      if (!target || target.role !== 'assistant') return;
+      let question = null;
+      for (let k = i - 1; k >= 0; k--) {
+        if (state.aiMessages[k].role === 'user') { question = state.aiMessages[k].text; break; }
+      }
+      if (!question) return;
+      state.aiMessages.splice(i, 1);
+      runAiPrompt(question, { skipUser: true, insertAt: i });
+    }
+
+    function copyAi(i) {
+      const m = state.aiMessages[i];
+      if (!m) return;
+      const text = String(m.text || '').replace(/<[^>]+>/g, '');
+      const done = () => toast('已复制回答');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text); done();
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function followupAi(i, j) {
+      const m = state.aiMessages[i];
+      const q = m && m.followups && m.followups[j];
+      if (!q) return;
+      const el = $('aiInput');
+      if (el) el.value = q;
+      sendAi();
+    }
+
+    function runAiPrompt(text, opts) {
+      opts = opts || {};
+      const runId = (state.aiRunId || 0) + 1;
+      state.aiRunId = runId;
+      if (!opts.skipUser) state.aiMessages.push({ role: 'user', text });
       state.aiThinking = true;
       if (state.screen === 'ai') render();
       setTimeout(() => {
+        if (state.aiRunId !== runId) return;
         const mode = state.aiMode;
-        let m = { role: 'assistant', text: '', tools: [], source: { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' } };
-        if (mode === 'mcp-off') {
-          m.text = 'MCP 未启用，当前无法读取面板数据。可以继续普通问答，但我不会猜测站点、证书或备份状态。';
+        const s = currentServer();
+        let m = { role: 'assistant', text: '', tools: [], source: { server: s.name, time: '2026-12-01 09:41', mode: '只读' }, next: [], followups: [] };
+        if (mode === 'no-session' || !s.online) {
+          m.text = '当前面板未连接。我只能做普通问答，不能读取网站、证书或系统状态，也不会猜测。';
           m.source = null;
-          m.actions = [{ label: '查看 MCP 配置', onclick: 'openAiSettings()' }];
+          m.next = [{ label: '查看设置', onclick: 'openAiSettings()' }];
+        } else if (mode === 'mcp-off') {
+          m.text = 'MCP 未启用，当前无法读取面板数据。可以继续普通问答，但我不会猜测站点、证书或系统状态。';
+          m.source = null;
+          m.next = [{ label: '查看 MCP 配置', onclick: 'openAiSettings()' }];
         } else if (mode === 'unreachable') {
-          m.text = '无法连接面板 MCP：内网或 VPN 不可达。请检查连接后重试；已提交的写入不会在恢复后自动重试，只会回读。';
+          m.text = '无法连接面板 MCP：内网或 VPN 不可达。请检查连接后重试；不会改用未授权的直连 API。';
+          m.source = null;
+          m.next = [{ label: '重试', onclick: 'retryLast()' }];
+        } else if (mode === 'background') {
+          m.text = '已进入后台，未发起新的模型调用。回到前台后可重新提问。';
           m.source = null;
         } else if (mode === 'limit') {
-          m.tools = [{ name: 'certificate_list', args: '{}', state: '只读 · 成功' }, { name: 'website_get', args: '{id:1}', state: '已截断' }];
-          m.text = '在已完成的查询中，<strong>blog.example.com</strong> 的证书将在 11 天后到期（2026-12-12）。由于达到工具调用上限，站点绑定关系可能未完整核对。';
+          m.tools = [
+            { name: 'get_dashboard_info', args: '{}', state: '成功' },
+            { name: 'list_websites', args: '{}', state: '成功' },
+            { name: 'list_ssls', args: '{}', state: '成功' },
+            { name: 'list_website_domains', args: '{siteId:2}', state: '已截断' }
+          ];
+          m.text = '已完成的查询显示 <strong>blog.example.com</strong> 的证书还剩 11 天，另有 1 张过期证书未绑定站点。由于达到 4 轮工具调用上限，部分站点的域名绑定关系尚未核对。';
           m.truncated = true;
-          m.source = { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' };
-        } else if (/备份/.test(text)) {
-          m.tools = [{ name: 'cronjob_search', args: '{page:1,pageSize:100}', state: '只读 · 成功' }, { name: 'cronjob_records', args: '{cronjobID:2,startTime:-7d}', state: '只读 · 成功' }];
-          m.text = '最近一次「每周网站备份」<strong>执行失败</strong>：2026-12-01 04:00 开始，耗时 2 分 18 秒，错误是<strong>备份目标剩余空间不足</strong>（需要 2.1 GB，可用 320 MB）。上一次 11-24 的记录成功。';
-          m.source = { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' };
-          m.actions = [{ label: '查看那一次记录', onclick: "openRecord('t2','r2')" }];
-        } else if (/访问|能访问|shop/.test(text)) {
-          m.tools = [{ name: 'website_get', args: '{id:1}', state: '只读 · 成功' }, { name: 'monitor_status', args: '{scope:"site"}', state: '只读 · 成功' }];
-          m.text = 'shop.example.com 当前<strong>运行中</strong>，最近一次 HTTPS 探测返回 <strong>200</strong>，证书剩余 68 天。默认上游为 http://127.0.0.1:8080。';
-          m.source = { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' };
-          m.actions = [{ label: '查看站点', onclick: "openSite('w1')" }];
-        } else if (/负载|CPU|内存|磁盘/.test(text)) {
-          m.tools = [{ name: 'system_status', args: '{}', state: '只读 · 成功' }];
-          m.text = '当前实例：CPU <strong>38%</strong>、内存 <strong>74%</strong>（11.8 / 16 GB）、磁盘 <strong>56%</strong>，负载 0.82 / 0.74 / 0.69。内存偏高但未到 90% 告警线；未发现持续高负载。';
-          m.source = { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' };
-          m.actions = [{ label: '查看概览', onclick: "go('overview')" }];
-        } else if (/绑定|HTTPS/.test(text) && /docs/.test(text)) {
-          m.text = '可以。给 docs.example.com 首次绑定证书是一个<strong>写操作</strong>，需要逐次确认实例、站点、参数与附带影响。我不会直接把这次调用当作已执行。';
+          m.source = { server: s.name, time: '2026-12-01 09:41', mode: '只读' };
+          m.next = [{ label: '查看证书', onclick: "openSiteTab('certs')" }];
+          m.followups = ['先检查已绑定的站点证书', '哪些证书未绑定站点？'];
+        } else if (/备份|定时|任务|cron/i.test(text)) {
+          m.text = '备份与定时任务不在当前只读工具范围，我不能查询执行记录或猜测结果。目前可以分析系统、网站、证书、应用与数据库。';
           m.source = null;
-          m.writeCard = true;
-        } else if (/证书|到期/.test(text)) {
-          m.tools = [{ name: 'website_list', args: '{}', state: '只读 · 成功' }, { name: 'certificate_list', args: '{}', state: '只读 · 成功' }];
-          m.text = '有 <strong>1 张证书将在 30 天内到期</strong>：<strong>blog.example.com</strong>，到期 2026-12-12（还剩 11 天），已绑定站点 blog.example.com。另有 1 张已过期证书 legacy-api.example.com（2026-11-18），当前未绑定站点。';
-          m.source = { server: currentServer().name, time: '2026-12-01 09:41', mode: '只读' };
-          m.actions = [{ label: '去续签', onclick: "openCert('c2')" }, { label: '查看全部证书', onclick: "openSiteTab('certs')" }];
+          m.next = [{ label: '查看计划任务', onclick: "go('tasks')" }];
+        } else if (/证书|到期|SSL/i.test(text)) {
+          const certs = CERTS.filter(c => c.days != null && c.days <= 14).sort((a, b) => a.days - b.days);
+          m.tools = [
+            { name: 'list_ssls', args: '{}', state: '成功' },
+            { name: 'list_websites', args: '{}', state: '成功' }
+          ];
+          m.text = certs.length
+            ? `有 <strong>${certs.length} 张证书需要关注</strong>：${certs.map(c => `<strong>${esc(c.name)}</strong>（${certText(c.days)}，${c.siteId ? '已绑定 ' + esc(siteById(c.siteId).domain) : '未绑定站点'}）`).join('；')}。建议先处理已过期和剩余天数最少的证书。`
+            : '当前没有 14 天内到期或已过期的证书。';
+          m.next = [{ label: '查看证书', onclick: "openSiteTab('certs')" }, { label: '查看网站', onclick: "go('websites')" }];
+          m.followups = ['这些证书分别绑定了哪些站点？', '按到期时间排序'];
+        } else if (/站点|停用|网站|访问|shop/i.test(text)) {
+          const stopped = SITES.filter(x => x.status !== 'running');
+          m.tools = [
+            { name: 'list_websites', args: '{}', state: '成功' },
+            { name: 'get_website', args: '{id:1}', state: '成功' }
+          ];
+          m.text = `共 <strong>${SITES.length} 个站点</strong>，其中 <strong>${stopped.length} 个处于停用状态</strong>${stopped.length ? '：' + stopped.map(x => `<strong>${esc(x.domain)}</strong>（${esc(x.typeLabel)}）`).join('、') : ''}。shop.example.com 当前运行中，证书剩余 68 天。`;
+          m.next = [{ label: '查看网站', onclick: "go('websites')" }];
+          m.followups = ['停用的站点会影响哪些访问？', '检查站点证书到期情况'];
+        } else if (/负载|CPU|内存|磁盘|系统/i.test(text)) {
+          m.tools = [
+            { name: 'get_dashboard_info', args: '{}', state: '成功' },
+            { name: 'get_system_info', args: '{}', state: '成功' }
+          ];
+          m.text = `当前实例：CPU <strong>${s.cpu}%</strong>、内存 <strong>${s.mem}%</strong>（${(s.memTotal * s.mem / 100).toFixed(1)} / ${s.memTotal} GB）、磁盘 <strong>${s.disk}%</strong>。${s.mem >= 90 || s.disk >= 85 ? '已有指标接近告警线，建议先看对应明细。' : '各项均未到告警线，暂未发现持续高负载。'}`;
+          m.next = [{ label: '查看概览', onclick: "go('overview')" }];
+          m.followups = ['哪个分区占用最高？', '最近有没有异常升高的指标？'];
+        } else if (/应用|数据库|mysql/i.test(text)) {
+          m.tools = [
+            { name: 'list_installed_apps', args: '{}', state: '成功' },
+            { name: 'list_mysql_instances', args: '{}', state: '成功' }
+          ];
+          m.text = '已读取已安装应用与数据库实例的只读摘要。当前版本不提供应用升级或数据库写入操作。';
+          m.next = [{ label: '查看应用', onclick: "go('apps')" }];
+          m.followups = ['列出已安装应用', '数据库实例当前状态如何？'];
         } else {
-          m.text = '我可以查询当前实例的系统状态、网站与证书。请具体到站点域名或证书名称；我不能执行未确认的写操作。';
+          m.text = '我可以查询当前实例的系统状态、网站、证书、应用与数据库只读信息。请具体到站点域名或证书名称；备份、定时任务、SSH 与写入暂不支持。';
           m.source = null;
         }
-        state.aiMessages.push(m);
+        const at = opts.insertAt != null ? opts.insertAt : state.aiMessages.length;
+        state.aiMessages.splice(at, 0, m);
         state.aiThinking = false;
         if (state.screen === 'ai') {
           render();
@@ -3018,37 +3271,63 @@
 
     function renderAiSettings() {
       const top = topbar({ title: '模型与 MCP', sub: 'Key 只进 SecureStore', back: 'ai', backLabel: 'AI' });
+      const mcpChip = state.aiMode === 'mcp-off' ? chip('未启用', 'warning') : state.aiMode === 'unreachable' ? chip('不可达', 'danger') : chip('已启用', 'success');
+      const mcpPanelState = state.aiMode === 'mcp-off' ? '未启用' : state.aiMode === 'unreachable' ? '不可达（内网/VPN）' : '已启用';
       let body = '';
       if (state.aiMode === 'auth') body += banner('danger', '模型凭据已失效', '请重新填写 Key。保存后旧 Key 立即失效；不会回退到面板凭据。');
-      if (state.aiTestOk) body += banner('success', '连接测试成功', '模型延迟 420 ms；MCP 握手正常，只读工具可用。');
+      if (state.aiTestModel) body += banner('success', '模型连接成功', '延迟 420 ms；仅测试模型服务，不代表面板 MCP 可用。');
+      if (state.aiTestMcp) body += banner('success', 'MCP 握手成功', '只读工具可用；鉴权与面板凭据分开。');
+      body += `<div class="section-label"><span>连接状态</span><span class="linkish">独立测试</span></div>`;
+      body += `<div class="card">
+        <div class="row-between"><span class="card-title">模型</span>${chip(state.aiMode === 'no-model' ? '未配置' : state.aiMode === 'auth' ? '凭据失效' : '已配置', state.aiMode === 'no-model' ? 'warning' : state.aiMode === 'auth' ? 'danger' : 'success')}</div>
+        ${kv([['服务地址', '<span class="mono">https://ai.example.com/v1</span>'], ['模型 ID', '<span class="mono">qwen3-32b-instruct</span>'], ['最近测试', state.aiTestModel ? '成功 · 420 ms' : '未测试']])}
+        <div class="btn-row" style="margin-top:8px;"><button class="btn secondary sm" id="testModelBtn" onclick="testAiModel()">测试模型</button></div>
+      </div>`;
+      body += `<div class="card">
+        <div class="row-between"><span class="card-title">面板 MCP</span>${mcpChip}</div>
+        ${kv([['地址', '<span class="mono">https://hz.example.com:8443/mcp</span>'], ['鉴权', 'MCP 专用凭据（与面板凭据分开）'], ['TLS 信任', '跟随当前实例；自签例外仅本机，不外传'], ['面板状态', '当前实例使用 API-Key，不查询面板 MCP 状态'], ['最近测试', state.aiTestMcp ? '成功 · 只读工具可用' : '未测试']])}
+        <div class="field-hint" style="margin-top:6px;">预设：${esc(mcpPanelState)}。MCP 未启用时引导去面板配置；内网或 VPN 不可达时提示检查连接；不复用面板鉴权头。</div>
+        <div class="btn-row" style="margin-top:8px;"><button class="btn secondary sm" id="testMcpBtn" onclick="testAiMcp()">测试 MCP</button></div>
+      </div>`;
+      body += `<div class="section-label"><span>配置</span><span class="linkish">分别保存</span></div>`;
       body += `<div class="card"><div class="card-title" style="margin-bottom:4px;">模型服务</div>
         ${selectField({ label: '协议', id: 'aiProtocol', options: [['openai', '兼容 Chat Completions'], ['other', '其他兼容服务']], value: 'openai' })}
         ${field({ label: '服务地址', id: 'aiBase', value: 'https://ai.example.com/v1', placeholder: 'https://…/v1', hint: '仅 HTTPS。内网地址需设备可达。' })}
         ${field({ label: '模型 ID', id: 'aiModel', value: 'qwen3-32b-instruct', placeholder: 'model-id' })}
         ${field({ label: 'API Key', id: 'aiKey', value: '', type: 'password', placeholder: '已保存 · 更换时输入新 Key', hint: '设备持有的密钥只进 SecureStore；日志、审计和上报前统一脱敏。' })}
-        <div class="btn-row" style="margin-top:10px;"><button class="btn secondary" id="testAiBtn" onclick="testAiConnection()">测试连接</button><button class="btn primary" onclick="saveAiSettings()">保存</button></div>
+        <div class="btn-row" style="margin-top:10px;"><button class="btn primary" onclick="saveAiSettings()">保存模型</button></div>
       </div>`;
-      body += `<div class="card"><div class="row-between"><span class="card-title">面板 MCP</span>${chip('已启用', 'success')}</div>
-        ${kv([['地址', '<span class="mono">https://hz.example.com:8443/mcp</span>'], ['鉴权', 'MCP 专用凭据（与面板凭据分开）'], ['TLS 信任', '跟随当前实例；自签例外仅本机，不外传'], ['可用工具', 'system_status · website_list · certificate_list · bind_ssl（Beta）']])}
-        <div class="field-hint" style="margin-top:6px;">MCP 未启用时引导去面板配置；内网或 VPN 不可达时提示检查连接。不复用面板鉴权头。</div>
+      body += `<div class="card"><div class="card-title" style="margin-bottom:4px;">面板 MCP</div>
+        ${field({ label: 'MCP 地址', id: 'aiMcp', value: 'https://hz.example.com:8443/mcp', placeholder: 'https://…/mcp', hint: '不复用面板鉴权头；内网或 VPN 不可达时提示检查连接。' })}
+        ${field({ label: 'MCP Token', id: 'aiMcpToken', value: '', type: 'password', placeholder: '已保存 · 更换时输入新 Token', hint: '与面板凭据分开保存，只进 SecureStore。' })}
+        <div class="btn-row" style="margin-top:10px;"><button class="btn primary" onclick="saveAiSettings()">保存 MCP</button></div>
       </div>`;
-      body += `<div class="card"><div class="card-title" style="margin-bottom:4px;">数据与调用边界</div>
+      body += `<div class="card"><div class="card-title" style="margin-bottom:4px;">能力范围</div>
+        <div class="list-row"><span>支持</span><span class="muted">系统概览 · 网站与域名 · 证书 · 已安装应用 · 数据库只读</span></div>
+        <div class="list-row"><span>暂不支持</span><span class="muted">定时任务 · 备份 · SSH · 文件 · 任何写操作</span></div>
         <div class="list-row"><span>模型 Key 与面板凭据</span>${chip('分开保存', 'success')}</div>
-        <div class="list-row"><span>默认发送</span><span class="muted">问题 + 站点/证书摘要</span></div>
+        <div class="list-row"><span>默认发送</span><span class="muted">问题 + 系统/站点/证书摘要</span></div>
         <div class="list-row"><span>默认不发送</span><span class="muted">密钥、私钥、整段日志</span></div>
-        <div class="list-row"><span>工具调用上限</span><span class="muted">6 轮 · 返回长度与总时限受限</span></div>
+        <div class="list-row"><span>工具调用上限</span><span class="muted">4 轮 · 12,000 字符 · 60 秒</span></div>
       </div>`;
+      body += `<div class="card"><div class="row-between"><span class="card-title">写入能力</span>${chip('未发布', 'warning')}</div><div class="muted" style="margin-top:6px;line-height:1.65;">上游 MCP 尚未提供绑定证书能力。本版本不提供写入入口，也不在对话中建议写操作。等上游可用后另行设计与确认。</div></div>`;
       body += `<button class="btn danger-soft w-full" onclick="clearAiKey()">清除模型 Key</button>`;
-      body += `<div class="pinned-note">写入试点只开放一个 M1 已验收动作（首次绑证），不用于换证；拒绝、切换实例或授权失效不会执行。</div>`;
+      body += `<div class="pinned-note">连接测试只验证当前配置，不会创建对话或调用工具；Key 与 Token 不会出现在日志与审计中。</div>`;
       return page(top, body, {});
     }
-    function testAiConnection() {
-      const b = $('testAiBtn');
+    function testAiModel() {
+      const b = $('testModelBtn');
       if (b) { b.disabled = true; b.innerHTML = '<span class="spinner"></span> 测试中'; }
-      setTimeout(() => { state.aiTestOk = true; render(); toast('连接测试成功'); }, 900);
+      setTimeout(() => { state.aiTestModel = true; render(); toast('模型连接成功'); }, 900);
+    }
+    function testAiMcp() {
+      const b = $('testMcpBtn');
+      if (b) { b.disabled = true; b.innerHTML = '<span class="spinner"></span> 测试中'; }
+      setTimeout(() => { state.aiTestMcp = true; render(); toast('MCP 握手成功'); }, 900);
     }
     function saveAiSettings() {
-      state.aiTestOk = false;
+      state.aiTestModel = false;
+      state.aiTestMcp = false;
       if (state.aiMode === 'auth') state.aiMode = 'normal';
       render();
       toast('已保存；Key 仅存 SecureStore');
@@ -3057,67 +3336,36 @@
       openModal(`
         <div class="row-between"><strong style="font-size:17px;">清除模型 Key？</strong>${chip('本机', 'blue')}</div>
         <div class="muted" style="line-height:1.6;">将从 SecureStore 删除模型 Key，并停止 AI 调用。面板凭据不受影响。可重新填写。</div>
-        <div class="row-gap"><button class="btn secondary" style="flex:1;" onclick="closeModal()">取消</button><button class="btn danger" style="flex:1;" onclick="closeModal();state.aiMode='auth';render();toast('模型 Key 已清除')">确认清除</button></div>
+        <div class="row-gap"><button class="btn secondary" style="flex:1;" onclick="closeModal()">取消</button><button class="btn danger" style="flex:1;" onclick="closeModal();state.aiTestModel=false;state.aiTestMcp=false;state.aiMode='auth';render();toast('模型 Key 已清除')">确认清除</button></div>
       `, { dismissible: false });
     }
 
     function renderAiWrite() {
-      const site = siteById('w3');
-      const cert = certById('c3');
-      const top = topbar({ title: '写入确认', sub: 'Beta · 仅此一次', back: 'ai', backLabel: 'AI' });
-      if (state.aiWriteDone) {
-        return page(top, `
-          ${banner('success', '写入已执行并回读', 'docs.example.com 的 HTTPS 已开启；证书绑定、到期时间与 80→443 重定向均已回读。')}
-          <div class="card">${kv([['实例', esc(currentServer().name)], ['站点', 'docs.example.com'], ['证书', 'docs.example.com · 自签名'], ['HTTPS', '已开启'], ['证书到期', '2027-06-01'], ['重定向', '80 → 443（301）'], ['回读时间', '2026-12-01 09:53']])}</div>
-          ${banner('warning', '已提交的写操作不自动重试', '恢复连接后只回读状态，不重复执行。审计已记录工具、目标、确认与结果，不保留密钥。')}
-          <div class="btn-row"><button class="btn primary" onclick="go('ai')">返回对话</button><button class="btn secondary" onclick="openAiAudit()">查看审计</button></div>
-        `, {});
-      }
+      const top = topbar({ title: 'AI 写入（未发布）', sub: '仅保留说明', back: 'ai', backLabel: 'AI' });
       const body = `
-        ${banner('warning', '这是写入动作，不是只读查询', '只试点「给符合条件的静态站首次绑定证书」。每执行一次都必须逐次确认；不用于换证。')}
-        <div class="card"><div class="card-title" style="margin-bottom:4px;">执行对象</div>
-          ${kv([['实例', esc(currentServer().name)], ['站点', 'docs.example.com'], ['站点类型', '静态网站 · 运行中'], ['当前 HTTPS', '未开启'], ['目标证书', 'docs.example.com · 自签名 · 至 2027-06-01']])}
+        ${banner('warning', '写入能力未发布', '上游 mcp-1panel v2.0.1 尚未提供绑定证书能力。本版本不注册写入路由、不提供入口，也不在对话中展示写入卡。')}
+        <div class="card"><div class="card-title" style="margin-bottom:4px;">当前边界</div>
+          <div class="list-row"><span>只读工具</span>${chip('已发布', 'success')}</div>
+          <div class="list-row"><span>写入工具</span>${chip('未发布', 'warning')}</div>
+          <div class="list-row"><span>后续条件</span><span class="muted">上游提供 bind_ssl 后重新取证与设计</span></div>
         </div>
-        <div class="card"><div class="card-title" style="margin-bottom:4px;">附带影响</div>
-          <div class="list-row"><span>开启 HTTPS</span>${chip('会执行', 'warning')}</div>
-          <div class="list-row"><span>设置 80 → 443 重定向</span>${chip('会执行', 'warning')}</div>
-          <div class="list-row"><span>写入 TLS 参数</span>${chip('会执行', 'warning')}</div>
-          <div class="list-row"><span>站点短暂重载</span><span class="muted">仅当前站点</span></div>
-        </div>
-        ${banner('danger', '拒绝或授权失效不会执行', '切换实例、撤销 MCP 凭据或用户取消时，本次写入不提交；也不会绕过 MCP 直调 API。')}
-        <button class="btn secondary w-full" onclick="cancelAiWrite()">取消，不执行写入</button>
-        <label class="check-row"><input type="checkbox" id="writeAck" onchange="document.getElementById('confirmWriteBtn').disabled=!this.checked" /><span>我已核对实例、站点、证书与附带影响，确认执行此次写入。</span></label>
-        ${sticky('确认执行首次绑证', 'commitAiWrite()', { disabled: true, id: 'confirmWriteBtn' })}
+        <div class="btn-row"><button class="btn primary" onclick="go('ai')">返回对话</button><button class="btn secondary" onclick="openAiAudit()">查看审计</button></div>
       `;
-      return page(top, body, { sticky: true });
-    }
-    function cancelAiWrite() { go('ai'); toast('已取消，未执行写入'); }
-    function commitAiWrite() {
-      const b = document.querySelector('.sticky-bottom .btn');
-      if (b) { b.disabled = true; b.innerHTML = '<span class="spinner"></span> 执行中'; }
-      setTimeout(() => {
-        state.aiWriteDone = true;
-        const site = siteById('w3'); site.certId = 'c3'; site.sslDays = 182; site.port = 443;
-        certById('c3').siteId = 'w3';
-        AI_AUDIT.push({ time: '2026-12-01 09:52:40', tool: 'bind_ssl', kind: '写入', target: '生产主节点-华东 / docs.example.com', confirm: '用户于 09:52 勾选确认', result: '成功 · HTTPS 已开启，回读一致' });
-        AI_AUDIT.push({ time: '2026-12-01 09:53:02', tool: 'website_get', kind: '只读', target: '生产主节点-华东 / docs.example.com', confirm: '回读', result: '成功 · HTTPS 已开启，证书到期 2027-06-01' });
-        render();
-        toast('写入已执行，已回读');
-      }, 1700);
+      return page(top, body, {});
     }
 
     function setAuditFilter(key) { state.auditFilter = key; render(); }
     function renderAiAudit() {
       const top = topbar({ title: 'AI 审计', sub: '工具 · 目标 · 确认 · 结果', back: 'ai', backLabel: 'AI' });
-      const items = AI_AUDIT.filter(a => state.auditFilter === 'all' || (state.auditFilter === 'read' && a.kind === '只读') || (state.auditFilter === 'write' && a.kind === '写入'));
+      const items = AI_AUDIT.filter(a => state.auditFilter === 'all' || (state.auditFilter === 'read' && a.kind === '只读'));
       const body = `
-        ${banner('', '本机审计', '记录工具名称、目标实例、是否需要确认与结果；不保留模型 Key、面板密钥、私钥或整段日志。')}
-        ${filterRail([['all', '全部'], ['read', '只读'], ['write', '写入']], state.auditFilter, 'setAuditFilter')}
+        ${banner('', '本机审计', '记录工具名称、目标实例、确认方式与结果；不保留模型 Key、面板密钥、私钥或整段日志。')}
+        ${filterRail([['all', '全部'], ['read', '只读']], state.auditFilter, 'setAuditFilter')}
         <div class="card">
-          ${items.length ? items.map(a => `<div class="audit-row"><div class="audit-head"><strong class="mono">${esc(a.tool)}</strong>${chip(a.kind, a.kind === '写入' ? 'warning' : 'blue')}<span class="muted" style="font-size:10px;margin-left:auto;">${esc(a.time)}</span></div>
+          ${items.length ? items.map(a => `<div class="audit-row"><div class="audit-head"><strong class="mono">${esc(a.tool)}</strong>${chip(a.kind, 'blue')}<span class="muted" style="font-size:10px;margin-left:auto;">${esc(a.time)}</span></div>
             <div class="audit-meta">目标：${esc(a.target)}<br/>确认：${esc(a.confirm)}<br/>结果：${esc(a.result)}</div></div>`).join('') : stateBlock('shield', '没有匹配的审计记录', '换一个筛选条件；审计只记录本机工具调用。')}
         </div>
-        <div class="card"><div class="card-title" style="margin-bottom:4px;">写入试点边界</div><div class="muted" style="line-height:1.65;">只开放一个 M1 已验收动作（首次绑证），不用于换证；每次确认只对当前实例、站点和参数有效。拒绝、切换实例或授权失效不会执行。</div></div>
+        <div class="card"><div class="card-title" style="margin-bottom:4px;">写入能力</div><div class="muted" style="line-height:1.65;">未发布：上游 MCP 尚未提供绑定证书能力，本版本不记录也不展示写入调用。</div></div>
       `;
       return page(top, body, {});
     }
@@ -3151,7 +3399,7 @@
 
     SCREENS.ai = { group: 'M5 · AI', label: 'AI 助手对话', tag: 'M5', render: renderAi };
     SCREENS['ai-settings'] = { group: 'M5 · AI', label: '模型与 MCP', tag: 'M5', render: renderAiSettings };
-    SCREENS['ai-write'] = { group: 'M5 · AI', label: 'AI 写入确认', tag: 'M5', render: renderAiWrite };
+    SCREENS['ai-write'] = { group: 'M5 · AI', label: 'AI 写入（未发布）', tag: 'M5', render: renderAiWrite };
     SCREENS['ai-audit'] = { group: 'M5 · AI', label: 'AI 审计', tag: 'M5', render: renderAiAudit };
 
     const SCREEN_ORDER = [
@@ -3160,7 +3408,7 @@
       ['M2 · 从错误到只读审计', ['logs', 'site-logs', 'log-states']],
       ['M3 · 改时间与改内容', ['tasks', 'task-schedule', 'task-form', 'task-record']],
       ['M4 · 清理与 SSH', ['toolbox', 'clean-preview', 'clean-result', 'ssh']],
-      ['M5 · AI 先回答', ['ai', 'ai-settings', 'ai-write', 'ai-audit']]
+      ['M5 · AI 值班诊断', ['ai', 'ai-settings', 'ai-audit']]
     ];
 
     let toastTimer = null;
@@ -3189,6 +3437,10 @@
     function go(id, patch) {
       if (!SCREENS[id]) { toast('该页面不在此原型范围'); return; }
       if (patch) Object.assign(state, patch);
+      // Conversation is in-memory and scoped to the AI stack: leaving it clears.
+      if (String(state.screen || '').indexOf('ai') === 0 && id.indexOf('ai') !== 0) {
+        resetAiConversation();
+      }
       closeModal();
       state.screen = id;
       render();

@@ -28,6 +28,7 @@
       "expo-router",
       "./plugins/with-scene-lifecycle",
       "./plugins/with-android-cleartext",
+      "./plugins/with-android-release-size",
       [
         "expo-splash-screen",
         {

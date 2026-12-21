@@ -89,6 +89,7 @@ describe('log line formatting', () => {
         area: 'Intranet',
         authMode: 'password',
         date: '2026-12-01 08:00:00',
+        dateIso: '2026-12-01T00:00:00Z',
         id: '3',
         port: '22',
         status: 'Success',

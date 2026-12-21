@@ -33,9 +33,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/clean', () => ({
   cleanToolbox: jest.fn(),
@@ -128,6 +129,7 @@ beforeEach(() => {
     lastRun: null,
     scan: scan(),
     selectedKeys: [ITEM_KEY],
+    serverId: 'srv-1',
     status: 'results',
   });
   mockGetServer.mockResolvedValue(server());
@@ -147,6 +149,16 @@ describe('CleanPreviewScreen', () => {
       screen.getByText(t('toolbox.previewTotal', { count: 1, size: '2.0 GB' })),
     ).toBeTruthy();
     expect(screen.getByTestId('clean-preview-confirm')).toBeDisabled();
+  });
+
+  it('refuses a scan owned by another server', async () => {
+    useToolboxStore.setState({ serverId: 'srv-other' });
+    renderScreen();
+    await ready();
+
+    expect(screen.getByTestId('clean-preview-missing')).toBeTruthy();
+    expect(screen.queryByTestId('clean-preview-items')).toBeNull();
+    expect(mockClean).not.toHaveBeenCalled();
   });
 
   it('cleans only after acknowledgement plus the danger confirm', async () => {

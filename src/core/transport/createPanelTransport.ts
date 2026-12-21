@@ -180,7 +180,10 @@ export function createPanelTransport(
         return {
           id,
           async send(message: string) {
-            await sendSocket(id, message);
+            const sent = await sendSocket(id, message);
+            if (sent === false) {
+              throw new Error('WebSocket send failed');
+            }
           },
           async close() {
             closed = true;
@@ -191,6 +194,9 @@ export function createPanelTransport(
       } catch (error) {
         closed = true;
         unsubscribe();
+        if (socketId != null) {
+          await closeSocket(socketId).catch(() => undefined);
+        }
         throw error;
       }
     },

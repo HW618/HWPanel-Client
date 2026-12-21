@@ -125,15 +125,13 @@ public class HwpTransportModule: Module {
       let wait = DispatchTime.now() + .milliseconds(Int(max(timeoutMs, 1)) + 5_000)
       if semaphore.wait(timeout: wait) == .timedOut {
         task.cancel()
-        session.finishTasksAndInvalidate()
         return Self.failure(code: "timeout", message: "Request timed out")
       }
-      session.finishTasksAndInvalidate()
 
       lock.lock()
       defer { lock.unlock() }
       return payload
-    }
+    }.runOnQueue(DispatchQueue.global(qos: .userInitiated))
 
     /**
      * WebSocket bound to this connection's own `allowSelfSigned` and `host:port`.
@@ -189,7 +187,6 @@ public class HwpTransportModule: Module {
         return
       }
       entry.task.cancel(with: .normalClosure, reason: nil)
-      entry.session.invalidateAndCancel()
     }
 
     /**
@@ -334,7 +331,6 @@ public class HwpTransportModule: Module {
     guard let entry = take(id: id) else {
       return
     }
-    entry.session.invalidateAndCancel()
     sendEvent("onSocketEvent", ["id": id, "type": "close", "reason": reason ?? ""])
   }
 

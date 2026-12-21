@@ -401,31 +401,74 @@ export function ContainerDetailScreen() {
                         value: t('containers.detail.emptyNetworks'),
                       },
                     ]
-                  : detail.networks.map((network, index) => ({
-                      label: `${index + 1}`,
+                  : detail.networks.map((network) => ({
+                      label: network.name.length > 0 ? network.name : '—',
                       mono: true,
-                      value: network,
+                      value: network.ip.length > 0 ? network.ip : '—',
                     }))
               }
             />
 
-            <KeyValueCard
-              title={t('containers.detail.sections.mounts')}
-              rows={
-                detail.mounts.length === 0
-                  ? [
-                      {
-                        label: t('containers.detail.sections.mounts'),
-                        value: t('containers.detail.emptyMounts'),
-                      },
-                    ]
-                  : detail.mounts.map((mount) => ({
-                      label: mount.source,
-                      mono: true,
-                      value: `${mount.target}${mount.mode ? ` (${mount.mode})` : ''}`,
-                    }))
-              }
-            />
+            <Card>
+              <Text
+                style={{
+                  ...textStyle(theme, 'cardTitle'),
+                  color: theme.color['text.primary'],
+                  marginBottom: theme.spacing['2'],
+                }}
+              >
+                {t('containers.detail.sections.mounts')}
+              </Text>
+              {detail.mounts.length === 0 ? (
+                <Text style={{ ...textStyle(theme, 'caption'), color: theme.color['text.muted'] }}>
+                  {t('containers.detail.emptyMounts')}
+                </Text>
+              ) : (
+                detail.mounts.map((mount, index) => (
+                  <View
+                    key={`${mount.source}-${mount.target}-${index}`}
+                    style={{
+                      borderTopColor: theme.color['border.hairline'],
+                      borderTopWidth: index === 0 ? 0 : theme.borderWidth.hairline,
+                      gap: theme.spacing['1'],
+                      paddingVertical: theme.spacing['2'],
+                    }}
+                    testID={`container-mount-${index}`}
+                  >
+                    <Text
+                      selectable
+                      style={{
+                        ...textStyle(theme, 'code'),
+                        color: theme.color['text.primary'],
+                      }}
+                    >
+                      {mount.source}
+                    </Text>
+                    <View
+                      style={{
+                        alignItems: 'center',
+                        flexDirection: 'row',
+                        gap: theme.spacing['2'],
+                      }}
+                    >
+                      <Text
+                        selectable
+                        style={{
+                          ...textStyle(theme, 'code'),
+                          color: theme.color['text.muted'],
+                          flexShrink: 1,
+                        }}
+                      >
+                        {mount.target}
+                      </Text>
+                      {mount.mode.length > 0 ? (
+                        <StatusChip label={mount.mode} tone="neutral" />
+                      ) : null}
+                    </View>
+                  </View>
+                ))
+              )}
+            </Card>
 
             <KeyValueCard
               title={t('containers.detail.sections.ports')}

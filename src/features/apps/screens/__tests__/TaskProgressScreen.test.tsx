@@ -16,6 +16,7 @@ import { TaskProgressScreen } from '../TaskProgressScreen';
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 const mockRequest = jest.fn();
 
@@ -29,7 +30,12 @@ jest.mock('expo-router', () => ({
     serverId: 'srv-1',
     taskId: 'task-1',
   }),
-  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({
+    back: jest.fn(),
+    navigate: mockNavigate,
+    push: jest.fn(),
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -38,9 +44,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 const mockGetServer = registryApi.getServer as jest.Mock;
 const mockOpenSession = sessionApi.openServerSession as jest.Mock;
@@ -173,7 +180,7 @@ describe('TaskProgressScreen', () => {
 
     fireEvent.press(screen.getByTestId('task-action'));
 
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/apps',
       params: { mode: 'installed', serverId: 'srv-1' },
     });

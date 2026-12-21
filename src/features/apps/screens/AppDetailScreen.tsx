@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -37,18 +37,17 @@ export function AppDetailScreen() {
   const appId = Number(paramOf(params.appId));
   const [version, setVersion] = useState('');
 
-  const { detailQuery, sessionQuery, versionsQuery } = useAppDetail(serverId, appId, key, version);
+  const { detailQuery, effectiveVersion, sessionQuery, versionsQuery } = useAppDetail(
+    serverId,
+    appId,
+    key,
+    version,
+  );
   const versions = useMemo(() => versionsQuery.data ?? [], [versionsQuery.data]);
-
-  useEffect(() => {
-    if (version.length === 0 && versions.length > 0) {
-      setVersion(versions[0]!);
-    }
-  }, [version, versions]);
 
   const detail = detailQuery.data;
   const error = detailQuery.error ?? versionsQuery.error ?? sessionQuery.error;
-  const loading = versionsQuery.isPending || (version.length === 0 && versionsQuery.isSuccess);
+  const loading = versionsQuery.isPending;
   const title = name || key;
 
   const refresh = () => {
@@ -57,12 +56,12 @@ export function AppDetailScreen() {
   };
 
   const startInstall = () => {
-    if (version.length === 0) {
+    if (effectiveVersion.length === 0) {
       return;
     }
     router.push({
       pathname: '/(tabs)/apps/catalog/[appId]/install',
-      params: { appId: String(appId), key, name, serverId, version },
+      params: { appId: String(appId), key, name, serverId, version: effectiveVersion },
     });
   };
 
@@ -181,7 +180,7 @@ export function AppDetailScreen() {
                   key={item}
                   label={item}
                   onPress={() => setVersion(item)}
-                  selected={item === version}
+                  selected={item === effectiveVersion}
                   testID={`app-version-${item}`}
                 />
               ))}
@@ -234,7 +233,7 @@ export function AppDetailScreen() {
         }}
       >
         <Button
-          disabled={version.length === 0 || detailQuery.isError}
+          disabled={effectiveVersion.length === 0 || detailQuery.isError}
           fullWidth
           label={t('apps.detail.install')}
           onPress={startInstall}

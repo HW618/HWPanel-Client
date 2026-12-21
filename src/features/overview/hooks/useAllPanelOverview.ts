@@ -3,10 +3,12 @@ import { useCallback, useRef } from 'react';
 
 import type { ServerRecord } from '@/core/servers/types';
 import { useOverviewPollMs } from '@/core/preferences/preferences';
+import { usePollingGate } from '@/core/query/polling';
 import { serverConnectionKeys } from '@/features/servers/api/serverConnectionCache';
-import { openServerSession } from '@/features/servers/api/session';
+import { openServerSessionForRecord } from '@/features/servers/api/session';
 
 import { fetchSnapshot, overviewKeys } from '../api/overview';
+import { loadStoredSnapshot, saveStoredSnapshot } from '../api/snapshotStore';
 import type { ResourceSnapshot } from '../api/types';
 
 export interface AllPanelOverviewRow {
@@ -26,11 +28,22 @@ export function useAllPanelOverview(
   focused: boolean,
 ): { refresh: () => Promise<void>; rows: AllPanelOverviewRow[] } {
   const pollMs = useOverviewPollMs();
+  const active = usePollingGate(focused);
   const sessionQueries = useQueries({
     queries: servers.map((server) => ({
-      enabled: focused && server.id.length > 0,
-      queryFn: () => openServerSession(server.id),
+      enabled: active && server.id.length > 0,
+      queryFn: () => openServerSessionForRecord(server),
       queryKey: serverConnectionKeys.session(server.id),
+      retry: false,
+      staleTime: Infinity,
+    })),
+  });
+
+  const storedQueries = useQueries({
+    queries: servers.map((server) => ({
+      enabled: server.id.length > 0,
+      queryFn: () => loadStoredSnapshot(server.id, 'all'),
+      queryKey: [server.id, 'overview', 'snapshot-stored', 'all'] as const,
       retry: false,
       staleTime: Infinity,
     })),
@@ -40,10 +53,15 @@ export function useAllPanelOverview(
     queries: servers.map((server, index) => {
       const session = sessionQueries[index]?.data ?? null;
       return {
-        enabled: focused && session != null,
-        queryFn: () => fetchSnapshot(session!, {}),
+        enabled: active && session != null,
+        placeholderData: storedQueries[index]?.data ?? undefined,
+        queryFn: async () => {
+          const snapshot = await fetchSnapshot(session!, {});
+          void saveStoredSnapshot(server.id, 'all', snapshot).catch(() => undefined);
+          return snapshot;
+        },
         queryKey: overviewKeys.snapshot(server.id),
-        refetchInterval: focused ? pollMs : false,
+        refetchInterval: active ? pollMs : false,
         retry: false,
         staleTime: 0,
       };

@@ -48,8 +48,9 @@
         "panels": {
           "containerInfo": [
             "KeyValueCard(基础信息: 容器ID、镜像、创建时间、重启策略)",
-            "KeyValueCard(端口映射与网络: 宿主机端口→容器端口、网络模式与IP)",
-            "KeyValueCard(挂载卷: 宿主机路径→容器路径、读写模式)",
+            "KeyValueCard(端口映射: 宿主机端口→容器端口)",
+            "NetworkCard(每条网络单独一行: 网络名 + 分配IP地址(mono); IP缺失显示—)",
+            "MountCard(每条挂载卷为独立块: 上行宿主机路径/卷名(mono), 下行容器路径(mono) + 读写模式Chip; 长路径整行展示, 禁双列挤压)",
             "EnvVarCard(环境变量列表，含敏感项默认掩码+点击显隐)"
           ],
           "composeServices": [

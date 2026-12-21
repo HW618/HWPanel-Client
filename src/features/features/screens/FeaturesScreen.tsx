@@ -24,19 +24,19 @@ export function FeaturesScreen() {
   const open = (item: FeatureCatalogItem) => {
     switch (item.id) {
       case 'website':
-        router.push({ pathname: '/(tabs)/website', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/website', params: { serverId } });
         return;
       case 'tasks':
-        router.push({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       case 'logs':
-        router.push({ pathname: '/(tabs)/logs', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/logs', params: { serverId } });
         return;
       case 'containers':
-        router.push({ pathname: '/(tabs)/containers', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/containers', params: { serverId } });
         return;
       case 'apps':
-        router.push({ pathname: '/(tabs)/apps', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/apps', params: { serverId } });
         return;
       case 'toolbox':
         router.push({ pathname: '/toolbox', params: { serverId } });
@@ -140,7 +140,7 @@ export function FeaturesScreen() {
         <Button
           fullWidth
           label={t('features.backToOverview')}
-          onPress={() => router.replace({ pathname: '/(tabs)/overview', params: { serverId } })}
+          onPress={() => router.navigate({ pathname: '/(tabs)/overview', params: { serverId } })}
           testID="features-overview"
           variant="secondary"
         />

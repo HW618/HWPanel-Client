@@ -6,16 +6,24 @@ export interface CheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: string;
+  accessibilityLabel?: string;
   disabled?: boolean;
   testID?: string;
 }
 
-export function Checkbox({ checked, onChange, label, disabled = false, testID }: CheckboxProps) {
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  accessibilityLabel,
+  disabled = false,
+  testID,
+}: CheckboxProps) {
   const theme = useAppTheme();
 
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
       disabled={disabled}

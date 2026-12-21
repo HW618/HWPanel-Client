@@ -60,9 +60,15 @@ export function useWebsiteDetail(serverId: string, siteId: number, focused: bool
 
   const detailRef = useRef(detailQuery);
   detailRef.current = detailQuery;
+  const { refetch: refetchDomains } = domainsQuery;
   const refresh = useCallback(async () => {
-    await Promise.all([detailRef.current.refetch(), listQuery.refetch(), sslQuery.refetch()]);
-  }, [listQuery, sslQuery]);
+    await Promise.all([
+      detailRef.current.refetch(),
+      listQuery.refetch(),
+      sslQuery.refetch(),
+      refetchDomains(),
+    ]);
+  }, [listQuery, refetchDomains, sslQuery]);
 
   return {
     active,

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
+import { clearLogCache, siteCacheId, writeSiteLogCache } from '@/core/logs/cache';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
 import { METRICS } from '@/core/ui/__tests__/helpers';
@@ -30,9 +31,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/logs', () => ({
   ...jest.requireActual('../../api/logs'),
@@ -106,6 +108,10 @@ beforeEach(() => {
   });
 });
 
+afterEach(async () => {
+  await clearLogCache('srv-1');
+});
+
 describe('SiteLogsScreen', () => {
   it('opens on the error log and hides the status filter', async () => {
     renderScreen();
@@ -117,6 +123,27 @@ describe('SiteLogsScreen', () => {
     );
     expect(screen.getByText(t('logs.site.errorsNote'))).toBeOnTheScreen();
     expect(screen.queryByTestId('logs-status-filter')).toBeNull();
+  });
+
+  it('keeps the cached tail and offers a retry when the refresh fails', async () => {
+    await writeSiteLogCache('srv-1', siteCacheId(4, 'error.log', 100), {
+      page: {
+        content: 'cached upstream timeout',
+        enable: true,
+        end: true,
+        path: '/opt/1panel/www/sites/blog/log/error.log',
+      },
+      pageNumber: 3,
+      truncated: false,
+    });
+    mockSiteLog.mockRejectedValue(new Error('offline'));
+
+    renderScreen();
+
+    expect(await screen.findByText(/cached upstream timeout/)).toBeOnTheScreen();
+    // Cached lines render from the placeholder before the failed fetch settles;
+    // the stale banner only exists once the error commit lands.
+    expect(await screen.findByTestId('logs-refresh-failed')).toBeOnTheScreen();
   });
 
   it('switches to access logs and filters the loaded range by status class', async () => {

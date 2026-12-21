@@ -34,9 +34,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   getServer: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/overview', () => ({
   ...jest.requireActual('../../api/overview'),

@@ -32,10 +32,23 @@ export interface ContainerSummary {
   stats?: ContainerStats;
 }
 
+/** One network attachment; `ip` is the address allocated in it ('' when the panel omits it). */
+export interface ContainerNetwork {
+  name: string;
+  ip: string;
+}
+
+/** One bind/volume mount: host `source` → container `target`, access `mode` (e.g. rw). */
+export interface ContainerMount {
+  source: string;
+  target: string;
+  mode: string;
+}
+
 export interface ContainerDetail extends ContainerSummary {
   restartPolicy: string;
-  networks: string[];
-  mounts: { source: string; target: string; mode: string }[];
+  networks: ContainerNetwork[];
+  mounts: ContainerMount[];
   envs: { key: string; value: string; sensitive: boolean }[];
 }
 

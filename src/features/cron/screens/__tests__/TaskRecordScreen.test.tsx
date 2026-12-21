@@ -19,6 +19,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: () => {},
   useLocalSearchParams: () => params,
   useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace }),
 }));
@@ -29,9 +30,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/cron', () => ({
   ...jest.requireActual('../../api/cron'),

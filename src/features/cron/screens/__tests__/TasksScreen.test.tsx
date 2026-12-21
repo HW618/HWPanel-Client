@@ -16,13 +16,19 @@ import { TasksScreen } from '../TasksScreen';
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace }),
+  useRouter: () => ({
+    back: jest.fn(),
+    navigate: mockNavigate,
+    push: mockPush,
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -31,9 +37,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/cron', () => ({
   ...jest.requireActual('../../api/cron'),
@@ -254,6 +261,19 @@ describe('TasksScreen', () => {
     expect(await screen.findByText(t('cron.toast.deleted'))).toBeOnTheScreen();
   });
 
+  it('surfaces a failed delete and keeps the dialog open', async () => {
+    mockDelete.mockRejectedValue(new Error('boom'));
+    renderScreen();
+    await screen.findByText('nightly');
+
+    fireEvent.press(screen.getByTestId('cron-delete-1'));
+    expect(await screen.findByText(t('cron.confirm.deleteTitle'))).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('danger-confirm-confirm'));
+
+    expect(await screen.findByText(t('cron.toast.failed'))).toBeOnTheScreen();
+    expect(screen.getByText(t('cron.confirm.deleteTitle'))).toBeOnTheScreen();
+  });
+
   it('opens a task from its card', async () => {
     renderScreen();
     await screen.findByText('nightly');
@@ -311,7 +331,9 @@ describe('TasksScreen', () => {
 
     expect(await screen.findByTestId('tasks-failure-banner')).toBeOnTheScreen();
     expect(screen.getByText(/failing · 2026-12-01 23:33:24/)).toBeOnTheScreen();
-    expect(screen.getByText(/stdout: boom/)).toBeOnTheScreen();
+    // The banner renders as soon as the task list lands; its message comes from
+    // a second query that can resolve a tick later.
+    expect(await screen.findByText(/stdout: boom/)).toBeOnTheScreen();
 
     fireEvent.press(screen.getByText(t('cron.failure.action')));
 

@@ -68,6 +68,7 @@ export function parseSshLoginLogs(payload: unknown): PanelLogPage<SshLoginLog> {
     area: textOf(item.area),
     authMode: textOf(item.authMode),
     date: textOf(item.dateStr) || textOf(item.date),
+    dateIso: textOf(item.date),
     id: String(item.id ?? textOf(item.dateStr)),
     port: textOf(item.port),
     status: textOf(item.status),

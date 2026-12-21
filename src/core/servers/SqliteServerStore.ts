@@ -91,6 +91,14 @@ export class SqliteServerStore implements ServerStore {
   }
 
   async update(record: ServerRecord): Promise<void> {
+    const existing = await this.db.getFirstAsync<{ endpoint: string }>(
+      'SELECT endpoint FROM servers WHERE id = ?',
+      record.id,
+    );
+    if (existing != null && existing.endpoint !== record.endpoint) {
+      // Snapshots belong to the previous panel; never serve them for the new one.
+      await this.db.runAsync('DELETE FROM overview_snapshots WHERE server_id = ?', record.id);
+    }
     const result = await this.db.runAsync(
       `UPDATE servers SET
          name = ?, endpoint = ?, entrance = ?, allow_self_signed = ?, auth_mode = ?,
@@ -113,10 +121,13 @@ export class SqliteServerStore implements ServerStore {
   }
 
   async delete(id: string): Promise<void> {
-    const result = await this.db.runAsync('DELETE FROM servers WHERE id = ?', id);
-    if (result.changes === 0) {
-      throw new Error(`Server "${id}" not found`);
-    }
+    await this.db.withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.runAsync('DELETE FROM overview_snapshots WHERE server_id = ?', id);
+      const result = await transaction.runAsync('DELETE FROM servers WHERE id = ?', id);
+      if (result.changes === 0) {
+        throw new Error(`Server "${id}" not found`);
+      }
+    });
   }
 
   async setDefault(id: string): Promise<void> {

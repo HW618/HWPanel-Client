@@ -18,12 +18,18 @@ import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: jest.fn(),
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -32,9 +38,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/websites', () => ({
   ...jest.requireActual('../../api/websites'),
@@ -200,6 +207,43 @@ describe('CreateWebsiteScreen', () => {
         pathname: '/(tabs)/website/[siteId]',
       }),
     );
+  });
+
+  it('keeps a created site visible when the id read-back fails', async () => {
+    mockFindId.mockResolvedValue(null);
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'unlocated.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    expect(await screen.findByTestId('website-create-unlocated')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.create.createdUnlocated'))).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('website-create-go-to-list'));
+    expect(mockNavigate).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1' },
+      pathname: '/(tabs)/website',
+    });
+  });
+
+  it('treats a throwing id read-back as created, not failed', async () => {
+    mockFindId.mockRejectedValue(new Error('read-back down'));
+    renderScreen();
+    await screen.findByText(t('websites.create.title'));
+
+    fireEvent.changeText(screen.getByTestId('website-create-domain-input'), 'unlocated.local');
+    fireEvent.changeText(screen.getByTestId('website-create-host-input'), '127.0.0.1');
+    fireEvent.changeText(screen.getByTestId('website-create-port-input'), '8080');
+    fireEvent.press(screen.getByTestId('website-create-preview'));
+    fireEvent.press(screen.getByTestId('website-create-confirm'));
+
+    expect(await screen.findByTestId('website-create-unlocated')).toBeOnTheScreen();
+    expect(screen.getByText(t('websites.create.createdUnlocated'))).toBeOnTheScreen();
   });
 
   it('binds a selected certificate after creating the site', async () => {

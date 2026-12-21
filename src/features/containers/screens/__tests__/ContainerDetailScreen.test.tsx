@@ -37,9 +37,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/containers', () => ({
   ...jest.requireActual('../../api/containers'),
@@ -82,7 +83,7 @@ function detail(overrides: Partial<ContainerDetail> = {}): ContainerDetail {
     isFromCompose: false,
     mounts: [{ mode: 'rw', source: '/srv/web', target: '/usr/share/nginx/html' }],
     name: 'web',
-    networks: ['bridge (172.17.0.2)'],
+    networks: [{ ip: '172.17.0.2', name: 'bridge' }],
     ports: [{ container: '80', host: '0.0.0.0:8080', protocol: 'tcp' }],
     restartPolicy: 'always',
     runTime: 'Up 37 minutes',
@@ -132,7 +133,11 @@ describe('ContainerDetailScreen', () => {
     renderScreen();
 
     expect(await screen.findByText('nginx:alpine')).toBeOnTheScreen();
-    expect(screen.getByText('/usr/share/nginx/html (rw)')).toBeOnTheScreen();
+    expect(screen.getByText('/srv/web')).toBeOnTheScreen();
+    expect(screen.getByText('/usr/share/nginx/html')).toBeOnTheScreen();
+    expect(screen.getByText('rw')).toBeOnTheScreen();
+    expect(screen.getByText('bridge')).toBeOnTheScreen();
+    expect(screen.getByText('172.17.0.2')).toBeOnTheScreen();
     expect(screen.getByText('80/tcp')).toBeOnTheScreen();
     expect(screen.getByText('always')).toBeOnTheScreen();
   });
@@ -172,7 +177,7 @@ describe('ContainerDetailScreen', () => {
 
   it('stops through confirmation and refetches the detail', async () => {
     setActiveServerId('srv-2');
-    mockOpenSession.mockImplementation(async (id) => ({ id }));
+    mockOpenSession.mockImplementation(async (record) => ({ id: record.id }));
     renderScreen();
     await screen.findByText('nginx:alpine');
 

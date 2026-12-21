@@ -136,6 +136,33 @@ describe('runReadOnlyAgent', () => {
     expect(result.truncated).toBe(true);
   });
 
+  it('stops before the next tool call once aborted mid-round', async () => {
+    const controller = new AbortController();
+    mockChat.mockResolvedValueOnce(
+      answer('', [
+        { arguments: '{}', id: 'c1', name: 'get_dashboard_info' },
+        { arguments: '{}', id: 'c2', name: 'get_dashboard_info' },
+      ]),
+    );
+    mockCall.mockImplementation(async () => {
+      controller.abort();
+      return { sessionId: 's1', text: '{}' };
+    });
+
+    const result = await runReadOnlyAgent({
+      apiKey: 'key',
+      instance,
+      mcp: { endpoint: 'http://panel/mcp', sessionId: 's1', token: 't', tools: [tool] },
+      model,
+      question: 'q',
+      signal: controller.signal,
+    });
+
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    expect(result.truncated).toBe(true);
+    expect(result.toolExecutions).toHaveLength(1);
+  });
+
   it('surfaces an invalid MCP credential', async () => {
     const { McpError } = jest.requireActual('../api/mcp') as typeof import('../api/mcp');
     mockChat.mockResolvedValueOnce(

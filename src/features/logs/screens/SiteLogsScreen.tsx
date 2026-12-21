@@ -50,7 +50,7 @@ export function SiteLogsScreen() {
     }, []),
   );
 
-  const websites = useWebsites(serverId, focused);
+  const websites = useWebsites(serverId, focused, false);
   const site = websites.list.find((item) => item.id === siteId) ?? null;
   const missing = websites.listQuery.isSuccess && site == null;
 
@@ -176,6 +176,7 @@ export function SiteLogsScreen() {
                 void logs.refresh();
               }}
               onStatusClassChange={statusFilterVisible ? setStatusClass : undefined}
+              refreshFailed={logs.refreshFailed}
               state={logs.state}
               statusClass={statusClass}
               testID="site-logs-panel"

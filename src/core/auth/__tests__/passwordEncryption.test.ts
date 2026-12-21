@@ -85,9 +85,9 @@ describe('encryptLoginPassword', () => {
     expect(decrypt(encrypted, privateKey)).toBe('密码 123');
   });
 
-  it('falls back to the plaintext when the key cookie is malformed', () => {
-    expect(
+  it('throws when the key cookie is malformed instead of downgrading to plaintext', () => {
+    expect(() =>
       encryptLoginPassword('secret', 'not-a-pem', { randomBytes: deterministicRandom() }),
-    ).toBe('secret');
+    ).toThrow('login password encryption failed');
   });
 });

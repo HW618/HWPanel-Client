@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +24,7 @@ import { ChevronLeftIcon } from '@/core/ui/icons/ChevronLeftIcon';
 import { useActiveServerId } from '@/features/servers/hooks/useActiveServerId';
 
 import type { WebsiteDomainEntry } from '../api/types';
+import { websiteKeys } from '../api/websites';
 import {
   canDeleteDomain,
   knownDomains,
@@ -49,6 +51,7 @@ export function DomainsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const confirm = useDangerConfirm();
+  const queryClient = useQueryClient();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
   const siteId = Number(paramOf(params.siteId) ?? '0');
@@ -60,13 +63,17 @@ export function DomainsScreen() {
     }, []),
   );
 
-  const { list, refresh: refreshList } = useWebsites(serverId, focused);
-  const { domains, query, refresh } = useWebsiteDomains(serverId, siteId, focused);
+  const { list, refresh: refreshList } = useWebsites(serverId, focused, false);
+  const { detail, detailQuery, domains, query, refresh } = useWebsiteDomains(
+    serverId,
+    siteId,
+    focused,
+  );
   const { https, query: httpsQuery } = useHttpsConfig(serverId, siteId, focused);
   const { addDomain, pending, removeDomain } = useWebsiteWrites(serverId, siteId);
 
-  const site = list.find((item) => item.id === siteId);
-  const primaryDomain = site?.primaryDomain ?? '';
+  const primaryDomain = detail?.primaryDomain ?? '';
+  const primaryKnown = primaryDomain.trim().length > 0;
   const [draft, setDraft] = useState('');
   const [draftError, setDraftError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -120,7 +127,11 @@ export function DomainsScreen() {
         message: result.stale ? t('websites.domains.staleToast') : t('websites.domains.addedToast'),
         tone: result.stale ? 'warning' : 'success',
       });
-      await Promise.all([refresh(), refreshList()]);
+      await Promise.all([
+        refresh(),
+        refreshList(),
+        queryClient.invalidateQueries({ queryKey: websiteKeys.domains(serverId, siteId) }),
+      ]);
       return;
     }
     const message =
@@ -152,7 +163,11 @@ export function DomainsScreen() {
           : t('websites.domains.deletedToast'),
         tone: removed.stale ? 'warning' : 'success',
       });
-      await Promise.all([refresh(), refreshList()]);
+      await Promise.all([
+        refresh(),
+        refreshList(),
+        queryClient.invalidateQueries({ queryKey: websiteKeys.domains(serverId, siteId) }),
+      ]);
       return;
     }
     setActionError(
@@ -232,8 +247,18 @@ export function DomainsScreen() {
           <Banner message={actionError} testID="domains-error" tone="danger" />
         ) : null}
 
+        {detailQuery.isError ? (
+          <Banner
+            message={t('websites.domains.primaryUnknownBody')}
+            testID="domains-primary-unknown"
+            tone="warning"
+          />
+        ) : null}
+
         {domains.map((entry) => {
-          const deletable = canDeleteDomain(entry, domains, primaryDomain);
+          // Until the primary domain is known, no row may be deleted: the
+          // panel itself does not protect the primary or the last domain.
+          const deletable = primaryKnown && canDeleteDomain(entry, domains, primaryDomain);
           return (
             <Card key={entry.id} testID={`domain-row-${entry.id}`}>
               <View
@@ -256,7 +281,7 @@ export function DomainsScreen() {
                       : `${entry.port}`}
                   </Text>
                 </View>
-                {deletable ? (
+                {!primaryKnown ? null : deletable ? (
                   <Button
                     label={t('websites.domains.deleteAction')}
                     loading={pending}

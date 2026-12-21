@@ -35,6 +35,30 @@ describe('redact', () => {
     });
   });
 
+  it('masks the contract-required entrance, CSRF, signature and password-family keys', () => {
+    const input = {
+      EntranceCode: 'c2VjcmV0',
+      changePassword: { currentPassword: 'a', newPassword: 'b' },
+      cookies: { pcsrftoken: 'csrf-1' },
+      entrance: 'my-entry',
+      headers: { '1Panel-Signature': 'sig', '1Panel-Signature-Version': 'v2' },
+      panel_public_key: 'pem',
+    };
+
+    expect(redact(input)).toEqual({
+      EntranceCode: MASK,
+      changePassword: { currentPassword: MASK, newPassword: MASK },
+      cookies: { pcsrftoken: MASK },
+      entrance: MASK,
+      headers: { '1Panel-Signature': MASK, '1Panel-Signature-Version': MASK },
+      panel_public_key: MASK,
+    });
+    expect(redact('GET /login?entrance=MyEntranceSecret&x=1')).toBe(
+      `GET /login?entrance=${MASK}&x=1`,
+    );
+    expect(redact('EntranceCode: c2VjcmV0')).toBe(`EntranceCode: ${MASK}`);
+  });
+
   it('does not mutate the input', () => {
     const input = { password: 'x' };
     redact(input);

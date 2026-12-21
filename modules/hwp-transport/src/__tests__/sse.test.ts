@@ -3,6 +3,7 @@ import {
   decodeBase64Utf8,
   decodeLogData,
   isEventStreamContentType,
+  MAX_BUFFERED_STREAM_CHUNKS,
   type NativeEventStreamClient,
   openLogStream,
   readLogStream,
@@ -257,6 +258,28 @@ describe('openLogStream (native SSE)', () => {
     expect(fake.opened[0]?.allowSelfSigned).toBe(false);
     expect(lines).toEqual(['early']);
     expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('fails visibly instead of buffering unboundedly when the consumer stalls', async () => {
+    const fake = createFakeStreamClient((_input, id, emit) => {
+      emit({ contentType: 'text/event-stream', id, status: 200, type: 'open' });
+      for (let index = 0; index < MAX_BUFFERED_STREAM_CHUNKS + 5; index += 1) {
+        emit({ data: `data: ${b64(`line-${index}`)}\n\n`, id, type: 'chunk' });
+      }
+    });
+
+    const iterator = await openLogStream('https://panel.example.com/api/v2/containers/search/log', {
+      streamClient: fake.client,
+    });
+
+    const lines: string[] = [];
+    await expect(async () => {
+      for await (const line of iterator) {
+        lines.push(line);
+      }
+    }).rejects.toThrow('Log stream buffer overflow');
+    expect(lines).toHaveLength(MAX_BUFFERED_STREAM_CHUNKS);
+    expect(fake.closed).toEqual(['sse-1']);
   });
 
   it('rejects non-2xx status and closes the native stream', async () => {

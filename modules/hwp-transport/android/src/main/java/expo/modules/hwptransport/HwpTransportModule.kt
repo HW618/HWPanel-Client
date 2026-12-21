@@ -23,6 +23,10 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * `HwpTransport` — panel HTTP/WebSocket/SSE transport with per-connection
@@ -42,6 +46,10 @@ class HwpTransportModule : Module() {
   private val sseExecutor = Executors.newCachedThreadPool { runnable ->
     Thread(runnable, "hwp-sse-stream").apply { isDaemon = true }
   }
+
+  // `request` blocks in OkHttp `execute()`; the default AsyncFunction queue
+  // is a single HandlerThread, so it must run on a concurrent IO scope.
+  private val requestScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
   override fun definition() = ModuleDefinition {
     Name("HwpTransport")
@@ -73,15 +81,7 @@ class HwpTransportModule : Module() {
       val timeoutMs = (input["timeoutMs"] as? Number)?.toLong() ?: 15_000L
       val allowSelfSigned = input["allowSelfSigned"] as? Boolean
 
-      val baseClient = if (allowSelfSigned != null) {
-        HwpClientFactory.clientFor(url.host, url.port, allowSelfSigned)
-      } else {
-        HwpClientFactory.clientFor(url.host, url.port)
-      }
-      val client = baseClient
-        .newBuilder()
-        .callTimeout(timeoutMs.coerceAtLeast(1), TimeUnit.MILLISECONDS)
-        .build()
+      val client = HwpClientFactory.clientForCall(url.host, url.port, allowSelfSigned, timeoutMs)
 
       val builder = Request.Builder().url(url)
       val headers = input["headers"] as? Map<*, *>
@@ -120,7 +120,7 @@ class HwpTransportModule : Module() {
         val classified = classify(error)
         failure(classified.first, classified.second)
       }
-    }
+    }.runOnQueue(requestScope)
 
     // WebSocket bound to this connection's own `allowSelfSigned` and `host:port`.
     // Never consults the shared `HwpTrustStore`.
@@ -324,6 +324,7 @@ class HwpTransportModule : Module() {
   }
 
   private fun cleanupAll() {
+    requestScope.cancel()
     sockets.keys.toList().forEach { id ->
       sockets.remove(id)?.close(1000, "module destroyed")
     }

@@ -44,10 +44,14 @@ export function AppsScreen() {
   const insets = useSafeAreaInsets();
 
   const serverId = useActiveServerId(paramOf(params.serverId));
-  const [focused, setFocused] = useState(true);
-  const [segment, setSegment] = useState<Segment>(
-    paramOf(params.mode) === 'installed' ? 'installed' : 'store',
+  const segment: Segment = paramOf(params.mode) === 'installed' ? 'installed' : 'store';
+  const selectSegment = useCallback(
+    (next: Segment) => {
+      router.setParams({ mode: next });
+    },
+    [router],
   );
+  const [focused, setFocused] = useState(true);
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
   const [tag, setTag] = useState('');
@@ -175,7 +179,7 @@ export function AppsScreen() {
         </Text>
 
         <SegmentedControl
-          onChange={(next) => setSegment(next === 'installed' ? 'installed' : 'store')}
+          onChange={(next) => selectSegment(next === 'installed' ? 'installed' : 'store')}
           options={[
             { label: t('apps.tabs.store'), value: 'store' },
             {
@@ -245,7 +249,7 @@ export function AppsScreen() {
                 key={app.key}
                 onPress={() => {
                   if (app.installed) {
-                    setSegment('installed');
+                    selectSegment('installed');
                     return;
                   }
                   openCatalog(app.id, app.key, app.name, app.description);
@@ -313,7 +317,10 @@ export function AppsScreen() {
         onSelect={(nextId) => {
           setActiveServerId(nextId);
           setSheetOpen(false);
-          router.replace({ pathname: '/(tabs)/apps', params: { serverId: nextId } });
+          router.navigate({
+            pathname: '/(tabs)/apps',
+            params: { mode: segment, serverId: nextId },
+          });
         }}
         onViewAll={() => {
           setSheetOpen(false);

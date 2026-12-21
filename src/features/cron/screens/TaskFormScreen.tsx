@@ -192,7 +192,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     staleTime: 60_000,
   });
 
-  const websites = useWebsites(serverId, session != null && kind === 'website');
+  const websites = useWebsites(serverId, session != null && kind === 'website', false);
 
   const shellActive = kind === 'shell';
   const usersQuery = useQuery({
@@ -450,8 +450,12 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       return;
     }
     setPending(true);
+    let writeSucceeded = false;
     try {
       await createCronTask(session, payload);
+      // The POST has landed: a failing read-back must not be reported as a
+      // failed create, or the user retries and schedules a duplicate task.
+      writeSucceeded = true;
       const expectedName = String(payload.name);
       const expectedType = String(payload.type);
       const tasks = await fetchCronTasks(session);
@@ -461,13 +465,13 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       await queryClient.invalidateQueries({ queryKey: cronKeys.list(serverId) });
       if (created == null) {
         setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
-        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       }
       const detail = await fetchCronTaskDetail(session, created.id);
       if (detail == null) {
         setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
-        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       }
       const keys = CONTENT_KEYS[kind];
@@ -485,6 +489,11 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
         params: { serverId, taskId: String(created.id) },
       });
     } catch {
+      if (writeSucceeded) {
+        setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
+        return;
+      }
       setToast({ message: t('cron.toast.failed'), tone: 'danger' });
     } finally {
       setPending(false);

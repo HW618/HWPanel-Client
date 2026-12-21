@@ -10,7 +10,7 @@ import Foundation
  * - `.trustStore`: legacy fallback for HTTP `request` callers that omit
  *   `allowSelfSigned` and configure `setAllowSelfSigned` separately.
  */
-enum HwpTrustPolicy: Equatable {
+enum HwpTrustPolicy: Equatable, Hashable {
   case strict
   case allowSelfSigned(host: String, port: Int)
   case trustStore
@@ -404,6 +404,9 @@ final class HwpEventStreamDelegate: NSObject, URLSessionDataDelegate {
 final class HwpSessionFactory {
   private let configuration: URLSessionConfiguration
   private let streamConfiguration: URLSessionConfiguration
+  private let sessionsLock = NSLock()
+  private var sessionsByPolicy: [HwpTrustPolicy: URLSession] = [:]
+  private var delegatesByPolicy: [HwpTrustPolicy: HwpSessionDelegate] = [:]
 
   init() {
     let configuration = URLSessionConfiguration.ephemeral
@@ -441,8 +444,16 @@ final class HwpSessionFactory {
   }
 
   func makeSession(policy: HwpTrustPolicy = .trustStore) -> URLSession {
+    sessionsLock.lock()
+    defer { sessionsLock.unlock() }
+    if let existing = sessionsByPolicy[policy] {
+      return existing
+    }
     let delegate = HwpSessionDelegate(policy: policy)
-    return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    sessionsByPolicy[policy] = session
+    delegatesByPolicy[policy] = delegate
+    return session
   }
 
   func makeEventStreamSession(delegate: HwpEventStreamDelegate) -> URLSession {

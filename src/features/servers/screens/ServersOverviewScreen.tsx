@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/core/i18n';
+import { clearLogCache } from '@/core/logs/cache';
 import type { ServerRecord } from '@/core/servers/types';
 import { layoutConfig, useAppTheme, useThemeStore } from '@/core/theme';
 import {
@@ -32,7 +33,7 @@ import {
 import { probeServer } from '../api/presence';
 import { ServerCard } from '../components/ServerCard';
 import { filterServers } from '../filterServers';
-import { setActiveServerId } from '../hooks/useActiveServerId';
+import { getActiveServerId, setActiveServerId } from '../hooks/useActiveServerId';
 import { useServerPresence } from '../hooks/useServerPresence';
 
 interface ToastState {
@@ -86,7 +87,7 @@ export function ServersOverviewScreen() {
   const openConnect = () => router.push('/servers/connect');
   const openServer = (server: ServerRecord) => {
     setActiveServerId(server.id);
-    router.push({ pathname: '/(tabs)/overview', params: { serverId: server.id } });
+    router.navigate({ pathname: '/(tabs)/overview', params: { serverId: server.id } });
   };
 
   const handleSetDefault = async (server: ServerRecord) => {
@@ -109,7 +110,10 @@ export function ServersOverviewScreen() {
 
   const handleTest = async (server: ServerRecord) => {
     setMenuServer(null);
-    const online = await probeServer(server.endpoint);
+    const online = await probeServer(server.endpoint, {
+      allowSelfSigned: server.allowSelfSigned,
+      entrance: server.entrance,
+    });
     showToast(
       online ? t('servers.toast.online') : t('servers.toast.offline'),
       online ? 'success' : 'danger',
@@ -131,9 +135,17 @@ export function ServersOverviewScreen() {
         name: server.name,
       }),
       onConfirm: async () => {
+        const wasActive = getActiveServerId() === server.id;
+        const fallback =
+          servers.find((item) => item.id !== server.id && item.isDefault) ??
+          servers.find((item) => item.id !== server.id);
         try {
           await removeServer(server.id);
+          await clearLogCache(server.id);
           queryClient.removeQueries({ queryKey: [server.id] });
+          if (wasActive && fallback != null) {
+            setActiveServerId(fallback.id);
+          }
           await invalidate();
         } catch (error) {
           showToast(t('servers.toast.deleteFailed'), 'danger');

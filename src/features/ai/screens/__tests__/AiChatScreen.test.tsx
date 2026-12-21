@@ -29,9 +29,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('@/features/ai/settings/settings', () => ({
   loadMcpSettings: jest.fn(),
@@ -137,6 +138,45 @@ describe('AiChatScreen', () => {
     fireEvent.press(screen.getByTestId('ai-send'));
     await waitFor(() => expect(mockRun).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(t('ai.consentTitle'))).toBeNull();
+  });
+
+  it('keeps send owned by the aborted run until it settles, then stop works again', async () => {
+    const signals: AbortSignal[] = [];
+    mockRun.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((resolve) => {
+          signals.push(signal);
+          signal.addEventListener(
+            'abort',
+            () =>
+              resolve({ sessionId: '', text: 'stale answer', toolExecutions: [], truncated: true }),
+            { once: true },
+          );
+        }),
+    );
+    renderScreen();
+    await screen.findByTestId('ai-empty');
+
+    fireEvent.changeText(screen.getByTestId('ai-question-input'), 'q1');
+    fireEvent.press(screen.getByTestId('ai-send'));
+    fireEvent.press(await screen.findByTestId('ai-consent-allow'));
+    await waitFor(() => expect(mockRun).toHaveBeenCalledTimes(1));
+
+    fireEvent.press(screen.getByTestId('ai-stop'));
+    // The aborted run still owns the sending state until it settles, so the
+    // next question cannot start underneath it.
+    fireEvent.changeText(screen.getByTestId('ai-question-input'), 'q2');
+    fireEvent.press(screen.getByTestId('ai-send'));
+    expect(mockRun).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(screen.queryByTestId('ai-stop')).toBeNull());
+    expect(screen.queryByText('stale answer')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('ai-send'));
+    await waitFor(() => expect(mockRun).toHaveBeenCalledTimes(2));
+
+    fireEvent.press(screen.getByTestId('ai-stop'));
+    expect(signals[1]?.aborted).toBe(true);
   });
 
   it('opens settings and audit from the header', async () => {

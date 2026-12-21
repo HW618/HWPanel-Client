@@ -7,17 +7,21 @@ import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { fetchWebsites, websiteKeys } from '../api/websites';
 
-/** Read-only website list, polled only while focused and foregrounded. */
-export function useWebsites(serverId: string, focused: boolean) {
+/**
+ * Read-only website list. `pollMs` overrides the overview interval; pass `false`
+ * on screens that only need the list once (pickers, forms, log sources).
+ */
+export function useWebsites(serverId: string, focused: boolean, pollMs?: number | false) {
   const active = usePollingGate(focused);
-  const pollMs = useOverviewPollMs();
+  const defaultPollMs = useOverviewPollMs();
+  const interval = pollMs === undefined ? defaultPollMs : pollMs;
   const { server, session, sessionQuery } = useServerSession(serverId);
 
   const listQuery = useQuery({
     queryKey: websiteKeys.list(serverId),
     queryFn: () => fetchWebsites(session!),
     enabled: session != null && active,
-    refetchInterval: active ? pollMs : false,
+    refetchInterval: active ? interval : false,
     retry: false,
     staleTime: 0,
   });

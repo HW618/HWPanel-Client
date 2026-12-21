@@ -88,6 +88,7 @@ describe('log parsers', () => {
     expect(parsed.items[0]).toMatchObject({
       address: '10.0.0.4',
       date: '2026-12-01 08:00:00',
+      dateIso: '2026-12-01T00:00:00Z',
       status: 'Failed',
       user: 'root',
     });

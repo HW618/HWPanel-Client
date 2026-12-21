@@ -36,6 +36,7 @@ export interface PanelSessionOptions {
 export class PanelSession {
   private transport: PanelTransport;
   private reloginPromise: Promise<ReloginOutcome> | null = null;
+  private reloginFailure: { error: PanelError; retryAt: number } | null = null;
 
   private constructor(
     private readonly options: PanelSessionOptions,
@@ -90,18 +91,44 @@ export class PanelSession {
   }
 
   private async relogin(): Promise<ReloginOutcome> {
+    // A failed silent login cannot heal by itself (wrong password, MFA newly
+    // enabled, IP blocked), so remember it briefly instead of posting a fresh
+    // login attempt on every 5s poll. The latch expires so a temporary panel,
+    // TLS, captcha or MFA failure cannot keep the session unusable for good;
+    // network/timeout failures are retryable immediately.
+    if (this.reloginFailure != null) {
+      if (Date.now() < this.reloginFailure.retryAt) {
+        return { error: this.reloginFailure.error, ok: false };
+      }
+      this.reloginFailure = null;
+    }
     if (this.reloginPromise != null) {
       return this.reloginPromise;
     }
-    this.reloginPromise = this.performRelogin().finally(() => {
-      this.reloginPromise = null;
-    });
+    this.reloginPromise = this.performRelogin()
+      .then((outcome) => {
+        if (!outcome.ok && !isTransient(outcome.error.kind)) {
+          this.reloginFailure = {
+            error: outcome.error,
+            retryAt: Date.now() + RELOGIN_FAILURE_COOLDOWN_MS,
+          };
+        } else if (outcome.ok) {
+          this.reloginFailure = null;
+        }
+        return outcome;
+      })
+      .finally(() => {
+        this.reloginPromise = null;
+      });
     return this.reloginPromise;
   }
 
   private async performRelogin(): Promise<ReloginOutcome> {
     const login = await this.options.vault.getLogin(this.options.serverId);
     if (login == null) {
+      // The stored cookie is dead and no silent re-login is possible; drop it
+      // so cold starts stop restoring expired credential material.
+      await this.options.vault.clearSession(this.options.serverId);
       return {
         error: createPanelError({ kind: 'auth', copyKey: 'authSessionExpired' }),
         ok: false,
@@ -132,9 +159,15 @@ export class PanelSession {
     }
 
     if (result.status === 'error') {
+      if (!isTransient(result.error.kind)) {
+        await this.options.vault.clearSession(this.options.serverId);
+      }
       return { error: result.error, ok: false };
     }
 
+    // Captcha/MFA now stand between this client and a session; the stored
+    // cookie already answered 401, so clear it and keep only the login.
+    await this.options.vault.clearSession(this.options.serverId);
     return {
       error: createPanelError({ kind: result.status === 'captcha' ? 'captcha' : 'mfa' }),
       ok: false,
@@ -153,7 +186,13 @@ function parseSession(raw: string | null): unknown {
   }
 }
 
+const RELOGIN_FAILURE_COOLDOWN_MS = 60_000;
+
 type ReloginOutcome = { ok: true } | { ok: false; error: PanelError };
+
+function isTransient(kind: PanelError['kind']): boolean {
+  return kind === 'network' || kind === 'timeout';
+}
 
 function failure(error: PanelError): TransportOutcome<never> {
   return { envelope: null, error, ok: false, status: null };

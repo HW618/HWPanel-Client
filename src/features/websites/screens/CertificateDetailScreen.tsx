@@ -94,7 +94,7 @@ export function CertificateDetailScreen() {
 
   const { certificate, query } = useCertificate(serverId, certId, focused);
   const renewal = useCertificateRenewal(serverId, certId, certificate?.expireDate ?? '');
-  const sites = useWebsites(serverId, focused);
+  const sites = useWebsites(serverId, focused, false);
   const writes = useWebsiteWrites(serverId);
   const [bindOpen, setBindOpen] = useState(false);
   const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);
@@ -216,11 +216,13 @@ export function CertificateDetailScreen() {
             ? 'confirmed'
             : null;
 
+  // Depend on the phase only: `confirmed` is terminal, and depending on the
+  // whole query result would retrigger on every refetch's status flip.
   useEffect(() => {
     if (renewal.state.phase === 'confirmed') {
-      void query.refetch();
+      void refetch();
     }
-  }, [query, renewal.state.phase]);
+  }, [refetch, renewal.state.phase]);
 
   const error = query.error;
   const cert: CertificateSummary | null = certificate;

@@ -74,7 +74,8 @@ POST /hosts/ssh/operate
 
 ## 3. 登录记录（复用 R4）
 
-- 最近登录走 `POST /hosts/ssh/log`（`contracts/api/logs.md`），`pageSize` ≤ 20。
+- 最近登录走 `POST /hosts/ssh/log`（`contracts/api/logs.md`），SSH 设置页 `pageSize` ≤ 20。
+- 日志中心的 SSH 登录来源按 50 / 100 / 500 条读取；2026-12-07 实测 `pageSize=500` 正常返回。
 - `status` 实测 `Success` / `Failed`；`authMode` 可能为空，按「—」展示。
 - 返回里的 `port` 是客户端源端口，不作为服务端口展示。
 - 「全部记录」跳转日志中心 `/(tabs)/logs?source=ssh-login`，不新建查询。

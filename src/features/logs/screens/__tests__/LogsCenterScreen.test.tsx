@@ -6,8 +6,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PanelRequestError } from '@/core/errors/PanelRequestError';
 import { i18n } from '@/core/i18n';
+import { centerCacheId, clearLogCache, writeCenterLogCache } from '@/core/logs/cache';
 import type { ServerRecord } from '@/core/servers/types';
 import { ThemeProvider, useThemeStore } from '@/core/theme';
+import { DangerConfirmProvider } from '@/core/ui';
 import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import * as logsApi from '../../api/logs';
@@ -36,9 +38,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/logs', () => ({
   ...jest.requireActual('../../api/logs'),
@@ -54,6 +57,14 @@ jest.mock('@/features/websites/api/websites', () => ({
   ...jest.requireActual('@/features/websites/api/websites'),
   fetchWebsites: jest.fn(),
 }));
+
+jest.mock('@/features/toolbox/fail2ban/components/BatchBanSheet', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    BatchBanSheet: ({ visible }: { visible: boolean }) =>
+      visible ? <Text testID="batch-ban-sheet">sheet</Text> : null,
+  };
+});
 
 const mockListServers = registryApi.listServers as jest.Mock;
 const mockGetServer = registryApi.getServer as jest.Mock;
@@ -118,9 +129,11 @@ function renderScreen() {
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <LogsCenterScreen />
-        </QueryClientProvider>
+        <DangerConfirmProvider>
+          <QueryClientProvider client={queryClient}>
+            <LogsCenterScreen />
+          </QueryClientProvider>
+        </DangerConfirmProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -155,7 +168,70 @@ beforeEach(() => {
   });
 });
 
+afterEach(async () => {
+  await clearLogCache('srv-1');
+});
+
 describe('LogsCenterScreen', () => {
+  it('renders a cached page while the network page is still loading', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockReturnValue(new Promise(() => {}));
+
+    renderScreen();
+
+    expect(await screen.findByText(/cached operation line/)).toBeOnTheScreen();
+  });
+
+  it('keeps the cached page and offers a retry when the refresh fails', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockRejectedValue(new Error('offline'));
+
+    renderScreen();
+
+    expect(await screen.findByText(/cached operation line/)).toBeOnTheScreen();
+    // Cached lines render from the placeholder before the failed fetch settles;
+    // the stale banner only exists once the error commit lands.
+    expect(await screen.findByTestId('logs-refresh-failed')).toBeOnTheScreen();
+    expect(screen.getByTestId('logs-refresh-failed-retry')).toBeOnTheScreen();
+
+    mockOperation.mockResolvedValue({ items: [operationLog()], total: 1 });
+    fireEvent.press(screen.getByTestId('logs-refresh-failed-retry'));
+
+    await waitFor(() => expect(screen.queryByTestId('logs-refresh-failed')).toBeNull());
+    expect(screen.getByText(/扫描系统垃圾文件/)).toBeOnTheScreen();
+  });
+
+  it('does not show cached lines after the account loses permission', async () => {
+    await writeCenterLogCache('srv-1', centerCacheId('panel-ops', 50), {
+      cursor: '',
+      hasMore: false,
+      lines: ['cached operation line'],
+      system: false,
+      total: 1,
+    });
+    mockOperation.mockRejectedValue(
+      new PanelRequestError({ kind: 'permission', message: '没有权限', retryable: false }),
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('logs-state-no-permission')).toBeOnTheScreen();
+    expect(screen.queryByText(/cached operation line/)).toBeNull();
+    expect(screen.queryByTestId('logs-refresh-failed')).toBeNull();
+  });
+
   it('shows operation logs and copies only the loaded lines', async () => {
     renderScreen();
 
@@ -221,6 +297,33 @@ describe('LogsCenterScreen', () => {
       pathname: '/toolbox/fail2ban',
       params: { addIp: '203.0.113.42', serverId: 'srv-1' },
     });
+  });
+
+  it('opens the batch ban sheet from the SSH failures card', async () => {
+    mockSsh.mockResolvedValue({
+      items: [
+        {
+          address: '203.0.113.42',
+          area: '',
+          authMode: 'password',
+          date: '2026-12-02 10:00:00',
+          id: '1',
+          port: '22',
+          status: 'Failed',
+          user: 'admin',
+        },
+      ],
+      total: 1,
+    });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('logs-stream')).toBeOnTheScreen());
+
+    fireEvent.press(screen.getByTestId('logs-source-ssh-login'));
+    await screen.findByTestId('logs-ssh-failures');
+
+    expect(screen.queryByTestId('batch-ban-sheet')).toBeNull();
+    fireEvent.press(screen.getByTestId('logs-batch-ban'));
+    expect(await screen.findByTestId('batch-ban-sheet')).toBeOnTheScreen();
   });
 
   it('surfaces a permission failure instead of claiming there are no records', async () => {

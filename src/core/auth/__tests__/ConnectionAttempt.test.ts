@@ -304,6 +304,33 @@ describe('ConnectionAttempt password', () => {
     expect(decryptPassword(String(body.password), privateKey)).toBe('pw-S3cret');
   });
 
+  it('aborts login without posting when the issued key cookie is malformed', async () => {
+    const runtime = runtimeWith((request) => {
+      if (request.path === '/core/auth/setting') {
+        return {
+          ...envelope({ captchaEnabled: false, mfaEnabled: false }),
+          setCookieHeaders: ['panel_public_key=not-a-pem; Path=/'],
+        };
+      }
+      return envelope({ name: 'admin' });
+    });
+    const attempt = new ConnectionAttempt({
+      authMode: 'password',
+      endpoint: ENDPOINT,
+      password: 'pw-S3cret',
+      runtime,
+      username: 'admin',
+    });
+
+    const login = await attempt.login();
+
+    expect(login.status).toBe('error');
+    if (login.status === 'error') {
+      expect(login.error.kind).toBe('auth');
+    }
+    expect(runtime.requests.some((r) => r.path === '/core/auth/login')).toBe(false);
+  });
+
   it('returns a captcha challenge before login when the policy enables it', async () => {
     const runtime = runtimeWith((request) => {
       if (request.path === '/core/auth/setting') {

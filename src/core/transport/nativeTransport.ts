@@ -23,7 +23,7 @@ export interface TransportRuntime {
   setAllowSelfSigned(host: string, port: number, enabled: boolean): Promise<void>;
   /** Optional so unit tests can inject a runtime without native sockets. */
   openWebSocket?(input: NativeWebSocketRequest): Promise<string>;
-  sendWebSocket?(id: string, message: string): Promise<void>;
+  sendWebSocket?(id: string, message: string): Promise<boolean>;
   closeWebSocket?(id: string): Promise<void>;
   addWebSocketListener?(listener: (event: NativeWebSocketEvent) => void): () => void;
   /** Optional so unit tests can inject a runtime without native SSE streams. */
@@ -60,7 +60,7 @@ export const nativeTransport: TransportRuntime & {
     return HwpTransport.openWebSocket(input);
   },
 
-  sendWebSocket(id: string, message: string): Promise<void> {
+  sendWebSocket(id: string, message: string): Promise<boolean> {
     return HwpTransport.sendWebSocket(id, message);
   },
 

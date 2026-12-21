@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '@/core/i18n';
 import { usePollingStore } from '@/core/preferences/preferences';
 import { useLayoutPreferencesStore } from '@/core/preferences/layoutPreferences';
+import { useStackScreenOptions } from '@/core/navigation/stackScreenOptions';
 import { createAppQueryClient } from '@/core/query/client';
 import { ThemeProvider, useAppTheme, useThemeStore } from '@/core/theme';
 import { logNativePingOnce } from '@/core/transport/devPing';
@@ -44,12 +45,7 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.color['bg.canvas'] },
-        }}
-      />
+      <Stack screenOptions={useStackScreenOptions()} />
     </>
   );
 }

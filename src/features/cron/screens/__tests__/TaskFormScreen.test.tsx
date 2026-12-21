@@ -18,11 +18,17 @@ import * as sessionApi from '@/features/servers/api/session';
 
 const params: { serverId: string; taskId?: string } = { serverId: 'srv-1' };
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => params,
-  useRouter: () => ({ back: mockBack, push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: jest.fn(),
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -31,9 +37,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('@/features/websites/hooks/useWebsites', () => ({
   useWebsites: () => ({ list: [] }),
@@ -226,6 +233,25 @@ describe('TaskFormScreen', () => {
         pathname: '/(tabs)/tasks/[taskId]',
       }),
     );
+  });
+
+  it('treats a successful create with a failed read-back as created, not failed', async () => {
+    mockTasks.mockRejectedValue(new Error('read-back down'));
+
+    renderScreen();
+    await screen.findByText('2099-12-02 03:00');
+    fireEvent.press(screen.getByTestId('task-form-type-curl'));
+    fireEvent.changeText(screen.getByTestId('task-form-name-input'), 'health');
+    fireEvent.changeText(screen.getByTestId('task-form-url-input'), 'http://127.0.0.1/health');
+    fireEvent.press(screen.getByTestId('task-form-save'));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(t('cron.form.createdUnlocated'))).toBeOnTheScreen();
+    expect(mockNavigate).toHaveBeenCalledWith({
+      params: { serverId: 'srv-1' },
+      pathname: '/(tabs)/tasks',
+    });
+    expect(screen.queryByText(t('cron.toast.failed'))).toBeNull();
   });
 
   it('does not submit an invalid URL', async () => {

@@ -526,7 +526,7 @@ export function ContainersScreen() {
         onSelect={(nextId) => {
           setActiveServerId(nextId);
           setSheetOpen(false);
-          router.replace({ pathname: '/(tabs)/containers', params: { serverId: nextId } });
+          router.navigate({ pathname: '/(tabs)/containers', params: { serverId: nextId } });
         }}
         onViewAll={() => {
           setSheetOpen(false);
