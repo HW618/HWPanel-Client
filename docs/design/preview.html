@@ -2060,7 +2060,12 @@
           <div class="card-title" style="margin-bottom:8px;">基础信息</div>
           <div class="list-row"><span class="muted">镜像</span><span class="mono" style="font-size:12px;">${c.image}</span></div>
           <div class="list-row"><span class="muted">端口映射</span><span class="mono" style="font-size:12px;">${c.ports}</span></div>
-          <div class="list-row"><span class="muted">挂载卷</span><span class="mono" style="font-size:12px;">/opt/1panel/apps → /data</span></div>
+          <div class="list-row"><span class="muted">网络</span><span class="mono" style="font-size:12px;">1panel-network · 172.19.0.2</span></div>
+          <div style="margin-top:10px;">
+            <div class="muted" style="font-size:12px;margin-bottom:4px;">挂载卷</div>
+            <div class="mono" style="font-size:12px;">/opt/1panel/apps/${c.name}</div>
+            <div class="mono" style="font-size:12px;">→ /data <span class="chip success">rw</span></div>
+          </div>
         </div>
         <div class="card">
           <div class="card-head">

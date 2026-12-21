@@ -6,6 +6,7 @@
 
 - 2026-11-27 / T08 / 初版，端点已核实，响应字段待回填
 - 2026-11-30 / T08 / 实测 v2.5.1 回填 `search`/`info`/`status` 字段；`operate` 的删除线值为 `remove`（无 `force` 字段）；日志 SSE 已验证
+- 2026-12-21 / fix/nav-blank-container-detail / 详情网络与挂载卷改为结构化类型（不再拼字符串）；`networks[].ipv6` 兜底取 IP；`volumes` 键名未实测确认，解析层按别名容错并标 TODO(verify)
 
 ## 1. 端点
 
@@ -39,7 +40,9 @@ export interface ContainerSummary {
 
 export interface ContainerDetail extends ContainerSummary {
   created: string; restartPolicy: string;
-  networks: { name: string; ip: string; mode: string }[];
+  /** 每个网络的分配地址；`ip` 为 IPv4（缺失时按 ipv6、search 的 network[] 顺序兜底，仍缺失为 ''）。 */
+  networks: { name: string; ip: string }[];
+  /** 挂载卷：source=宿主机路径/卷名，target=容器内路径，mode=读写模式（如 rw/ro，缺失为 ''）。 */
   mounts: { source: string; target: string; mode: string }[];
   envs: { key: string; value: string; sensitive: boolean }[];
 }
@@ -84,6 +87,8 @@ export type ContainerAction = 'start' | 'stop' | 'restart' | 'remove';
 - `GET /containers/list/stats` 返回数组 `[{containerName,cpuPercent,memoryUsage,memoryPercent,…}]`，
   列表按名称合并；CPU/内存统计失败不影响列表渲染。
 - `POST /containers/info {name}` 实测含 `name/image/networks[{network,ipv4}]/exposedPorts[{hostIP,hostPort,containerPort,protocol}]/env["K=V"]/volumes/restartPolicy`。
+- 🟡 TODO(verify) `volumes` 每项的键名尚未用真实面板原文确认：当前按 `source/target/mode`为主、别名 `hostPath|destination|containerPath` 及字符串 `源:目标:模式` 容错解析，任一别名命中即取；确认后删除未命中别名并回填本条。
+- `networks[]` 容错：`network`（别名 `name`）为网络名，`ipv4` 为主地址，缺失时依次取 `ipv6`、`ip`；条目本身是字符串时按纯 IP 处理（网络名为空）。
 
 ## 4. 日志是 SSE，不是轮询
 
@@ -116,6 +121,7 @@ Accept: text/event-stream      ← 必须带，否则返回 {"code":200,"message
 5. 环境变量：`sensitive: true` 的项默认掩码，点击显隐；掩码不得把明文写进 state 之外的地方。
 6. 日志：默认 200 行，可选 **100 / 200 / 500 / 1000**（与 PRD §5.2 及 `06` 原型一致）；渲染上限 1000 行并用 FlashList 虚拟化；搜索高亮在本地做，不重新请求。
 7. 实时追踪 = `follow=true` 的 SSE 连接；关闭追踪或离开页面必须 `abort()`，否则连接会一直挂着吃流量与内存。
+8. 详情「挂载卷」每条必须可读到三项信息：宿主机路径/卷名、容器内路径、读写模式；路径是长 mono 文本，禁止与另一路径挤进双列行（会把值列压没）。「网络」每条必须显示网络名与分配到的 IP 地址；IP 缺失时显示 `—`，不得省略该网络行。
 
 ## 4. 错误
 

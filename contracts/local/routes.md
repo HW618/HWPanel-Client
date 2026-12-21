@@ -17,6 +17,7 @@
 - 2026-12-02 / R7 / 追加 `/toolbox/fail2ban`：Fail2ban 黑/白名单与 SSH 服务启停；证据见 `contracts/api/fail2ban.md`
 - 2026-12-02 / R8 / 追加 `R8`：AI 问答、AI 设置、调用记录；R9 写入试点未发布
 - 2026-12-02 / R10 / 追加 `R10`：全部功能目录；概览首部固定入口，不占底栏
+- 2026-12-21 / fix/nav-blank-container-detail / 导航语义收敛：Tab 根只能 `navigate` 到达（禁止 push/replace 造成第二个 Tabs 实例重影/空白）；全栈统一 `slide_from_right` + `bg.canvas` 场景背景
 
 ## 1. 表
 
@@ -64,6 +65,8 @@
 - 每个 Tab 是独立 `Stack`（`app/(tabs)/<tab>/_layout.tsx`），Tab 内页面 push 到自己的栈，返回不会跨 Tab。
 - 底栏用自定义 `TabBar`：`概览` 与 `设置` 固定显示，容器/应用/任务/网站/日志可选，功能页最多 3 个；当前路由不在可见 Tab 根页时隐藏。
 - 参数类型用 `expo-router` 的 typed routes；`[tab]` 只允许 `cpu|memory|disk|network|processes`，`[kind]` 只允许 `container|compose`。
+- Tab 根 `/(tabs)/<tab>` 是既存导航器实例的切换目标：到达它必须用 `router.navigate`（切 Tab 并回到该栈根、刷新 params），禁止 `push`/`replace`（会在根栈新建第二个 Tabs 实例，转场重影、偶发全屏空白、栈历史错乱）。栈内子页才用 `push`；栈内回根（保存/删除/切换服务器后）用 `navigate` 回根。例外仅限终结一次性流程的场景：连接成功后用 `dismissTo` 到概览根（回弹到既存 Tabs 实例或新建，避免返回键回到连接表单且不产生第二个实例）；创建完成后 `replace` 到新建子页（终结表单页）不在此列，回列表仍用 `navigate`。
+- 全栈转场统一：`animation: 'slide_from_right'` + `animationDuration` 取 `motion.duration.page`，每个 Stack 的 `contentStyle` 背景取 `bg.canvas`（Tabs 场景同样）。禁止平台默认动画——Android 默认 `slide_from_bottom` 会露出上页与灰色场景块，与横向 push 语义不一致。
 
 ## 3. 弹层（不算路由）
 
@@ -86,7 +89,7 @@
 
 - 无 `/terminal`、`/files`、`/ai`、`/websites/new`、`/websites/:id/edit`、`/containers/new`、`/compose/new`、`/tasks/new`。
 - 路由白名单由 `src/core/scope` 与 `scripts/check-scope.mjs` 守护：扫描 `app/**` 实际路由文件与
-  `router.push/replace` / `pathname:` 的静态字符串，出现表外路径即失败。
+  `router.push/replace/navigate` / `pathname:` 的静态字符串，出现表外路径即失败。
 
 ## 5. 二期切片灰度（R1 起）
 
