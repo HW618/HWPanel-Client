@@ -44,6 +44,9 @@ object HwpClientFactory {
   /** Legacy clients whose relaxation is gated dynamically by `HwpTrustStore`. */
   private val storeRelaxedClients = ConcurrentHashMap<String, OkHttpClient>()
 
+  /** Per-call clients keyed by trust scope plus `callTimeout`; keeps one pool per scope. */
+  private val callClients = ConcurrentHashMap<String, OkHttpClient>()
+
   /**
    * Returns a client strictly bound to this connection's `allowSelfSigned` flag.
    * Never reads `HwpTrustStore`.
@@ -56,6 +59,37 @@ object HwpClientFactory {
     val key = HwpTrustStore.key(normalizedHost, port)
     return scopedRelaxedClients.getOrPut(key) {
       buildRelaxedClient(normalizedHost, port) { true }
+    }
+  }
+
+  /**
+   * Returns a cached client for one blocking call, keyed by trust scope
+   * (`host`, `port`, `allowSelfSigned`) plus `timeoutMs`. A null
+   * `allowSelfSigned` keeps the legacy `HwpTrustStore`-gated base client;
+   * a relaxed base stays strictly bound to its single `host:port`.
+   */
+  fun clientForCall(
+    host: String,
+    port: Int,
+    allowSelfSigned: Boolean?,
+    timeoutMs: Long,
+  ): OkHttpClient {
+    val callTimeoutMs = timeoutMs.coerceAtLeast(1)
+    val normalizedHost = HwpTrustStore.normalize(host)
+    // The legacy store-gated base can flip when the trust store changes, so
+    // its derived clients stay uncached; JS always passes an explicit flag.
+    if (allowSelfSigned == null) {
+      return clientFor(normalizedHost, port)
+        .newBuilder()
+        .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+        .build()
+    }
+    val key = "${HwpTrustStore.key(normalizedHost, port)}|${allowSelfSigned}|$callTimeoutMs"
+    return callClients.getOrPut(key) {
+      clientFor(normalizedHost, port, allowSelfSigned)
+        .newBuilder()
+        .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+        .build()
     }
   }
 

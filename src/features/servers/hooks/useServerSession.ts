@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { getServer } from '@/features/servers/api/serverRegistry';
-import { openServerSession } from '@/features/servers/api/session';
+import { openServerSessionForRecord } from '@/features/servers/api/session';
 import { serverConnectionKeys } from '../api/serverConnectionCache';
 
 export function useServerSession(serverId: string) {
@@ -15,7 +15,7 @@ export function useServerSession(serverId: string) {
 
   const sessionQuery = useQuery({
     queryKey: serverConnectionKeys.session(serverId),
-    queryFn: () => openServerSession(serverId),
+    queryFn: () => openServerSessionForRecord(server!),
     enabled: server != null,
     retry: false,
     staleTime: Infinity,

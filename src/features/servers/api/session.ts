@@ -22,11 +22,16 @@ export function createServerSession(
   });
 }
 
+/** Builds the authenticated session from an already loaded record. */
+export function openServerSessionForRecord(record: ServerRecord): Promise<PanelSession> {
+  return createServerSession(record, getServerVault());
+}
+
 export async function openServerSession(serverId: string): Promise<PanelSession> {
   const registry = await getServerRegistry();
   const record = await registry.get(serverId);
   if (record == null) {
     throw new Error(`Server "${serverId}" not found`);
   }
-  return createServerSession(record, getServerVault());
+  return openServerSessionForRecord(record);
 }

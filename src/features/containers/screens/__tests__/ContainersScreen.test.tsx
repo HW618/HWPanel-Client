@@ -33,9 +33,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/containers', () => ({
   ...jest.requireActual('../../api/containers'),
@@ -142,7 +143,7 @@ describe('ContainersScreen', () => {
     const other = { ...record(), id: 'srv-2', isDefault: false, name: 'Other' };
     mockListServers.mockResolvedValue([record(), other]);
     mockGetServer.mockImplementation(async (id) => (id === other.id ? other : record()));
-    mockOpenSession.mockImplementation(async (id) => ({ id }));
+    mockOpenSession.mockImplementation(async (record) => ({ id: record.id }));
     mockFetchContainers.mockImplementation(async ({ id }) => [container({ name: `web-${id}` })]);
     renderScreen();
     await screen.findByText('web-srv-1');

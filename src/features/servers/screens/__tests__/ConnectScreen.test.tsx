@@ -19,7 +19,10 @@ const mockRouter = {
   canGoBack: jest.fn(() => false),
   replace: jest.fn(),
 };
-jest.mock('../../api/session', () => ({ openServerSession: jest.fn() }));
+jest.mock('../../api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 let mockParams: { serverId?: string } = {};
 
 jest.mock('expo-router', () => ({

@@ -5,11 +5,11 @@ import type { PropsWithChildren } from 'react';
 import type { ServerRecord } from '@/core/servers/types';
 import { replaceServerConnection } from '../../api/serverConnectionCache';
 import { getServer } from '../../api/serverRegistry';
-import { openServerSession } from '../../api/session';
+import { openServerSessionForRecord } from '../../api/session';
 import { useServerSession } from '../useServerSession';
 
 jest.mock('../../api/serverRegistry', () => ({ getServer: jest.fn() }));
-jest.mock('../../api/session', () => ({ openServerSession: jest.fn() }));
+jest.mock('../../api/session', () => ({ openServerSessionForRecord: jest.fn() }));
 
 const record: ServerRecord = {
   id: 'panel',
@@ -26,7 +26,7 @@ it('moves a mounted consumer and its next write to the saved connection', async 
   const oldSession = { request: jest.fn().mockResolvedValue('old') };
   const newSession = { request: jest.fn().mockResolvedValue('new') };
   (getServer as jest.Mock).mockResolvedValue(record);
-  (openServerSession as jest.Mock).mockResolvedValueOnce(oldSession).mockResolvedValue(newSession);
+  (openServerSessionForRecord as jest.Mock).mockResolvedValueOnce(oldSession).mockResolvedValue(newSession);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -61,7 +61,7 @@ it('moves a mounted consumer and its next write to the saved connection', async 
 it('does not keep the previous session or its resources when reopening the vault fails', async () => {
   const client = new QueryClient();
   const failure = new Error('vault unavailable');
-  (openServerSession as jest.Mock).mockRejectedValueOnce(failure);
+  (openServerSessionForRecord as jest.Mock).mockRejectedValueOnce(failure);
   client.setQueryData([record.id, 'session'], { endpoint: record.endpoint });
   client.setQueryData([record.id, 'resource'], 'old');
   try {

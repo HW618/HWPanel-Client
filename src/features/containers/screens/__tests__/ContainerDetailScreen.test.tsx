@@ -37,9 +37,10 @@ jest.mock('@/features/servers/api/serverRegistry', () => ({
   listServers: jest.fn(),
 }));
 
-jest.mock('@/features/servers/api/session', () => ({
-  openServerSession: jest.fn(),
-}));
+jest.mock('@/features/servers/api/session', () => {
+  const openServerSession = jest.fn();
+  return { openServerSession, openServerSessionForRecord: openServerSession };
+});
 
 jest.mock('../../api/containers', () => ({
   ...jest.requireActual('../../api/containers'),
@@ -172,7 +173,7 @@ describe('ContainerDetailScreen', () => {
 
   it('stops through confirmation and refetches the detail', async () => {
     setActiveServerId('srv-2');
-    mockOpenSession.mockImplementation(async (id) => ({ id }));
+    mockOpenSession.mockImplementation(async (record) => ({ id: record.id }));
     renderScreen();
     await screen.findByText('nginx:alpine');
 

@@ -5,6 +5,7 @@ import { useOverviewPollMs } from '@/core/preferences/preferences';
 import { useServerSession } from '@/features/servers/hooks/useServerSession';
 
 import { fetchHostSummary, fetchSnapshot, overviewKeys } from '../api/overview';
+import { loadStoredSnapshot, saveStoredSnapshot } from '../api/snapshotStore';
 
 /**
  * Server record, session, static host facts and the gated live snapshot.
@@ -24,12 +25,25 @@ export function useServerSnapshot(serverId: string, active: boolean, net = 'all'
     staleTime: 5 * 60_000,
   });
 
+  const storedQuery = useQuery({
+    queryKey: [serverId, 'overview', 'snapshot-stored', net] as const,
+    queryFn: () => loadStoredSnapshot(serverId, net),
+    enabled: serverId.length > 0,
+    retry: false,
+    staleTime: Infinity,
+  });
+
   const snapshotQuery = useQuery({
     queryKey:
       net === 'all'
         ? overviewKeys.snapshot(serverId)
         : ([...overviewKeys.snapshot(serverId), 'net', net] as const),
-    queryFn: () => fetchSnapshot(session!, net === 'all' ? {} : { net }),
+    placeholderData: storedQuery.data ?? undefined,
+    queryFn: async () => {
+      const snapshot = await fetchSnapshot(session!, net === 'all' ? {} : { net });
+      void saveStoredSnapshot(serverId, net, snapshot).catch(() => undefined);
+      return snapshot;
+    },
     enabled: session != null && active,
     refetchInterval: active ? pollMs : false,
     retry: false,
