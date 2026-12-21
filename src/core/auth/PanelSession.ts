@@ -36,7 +36,7 @@ export interface PanelSessionOptions {
 export class PanelSession {
   private transport: PanelTransport;
   private reloginPromise: Promise<ReloginOutcome> | null = null;
-  private reloginFailure: PanelError | null = null;
+  private reloginFailure: { error: PanelError; retryAt: number } | null = null;
 
   private constructor(
     private readonly options: PanelSessionOptions,
@@ -92,10 +92,15 @@ export class PanelSession {
 
   private async relogin(): Promise<ReloginOutcome> {
     // A failed silent login cannot heal by itself (wrong password, MFA newly
-    // enabled, IP blocked). Remember the failure so a 5s poll does not post a
-    // fresh login attempt on every tick; a network/timeout failure is retryable.
+    // enabled, IP blocked), so remember it briefly instead of posting a fresh
+    // login attempt on every 5s poll. The latch expires so a temporary panel,
+    // TLS, captcha or MFA failure cannot keep the session unusable for good;
+    // network/timeout failures are retryable immediately.
     if (this.reloginFailure != null) {
-      return { error: this.reloginFailure, ok: false };
+      if (Date.now() < this.reloginFailure.retryAt) {
+        return { error: this.reloginFailure.error, ok: false };
+      }
+      this.reloginFailure = null;
     }
     if (this.reloginPromise != null) {
       return this.reloginPromise;
@@ -103,7 +108,12 @@ export class PanelSession {
     this.reloginPromise = this.performRelogin()
       .then((outcome) => {
         if (!outcome.ok && !isTransient(outcome.error.kind)) {
-          this.reloginFailure = outcome.error;
+          this.reloginFailure = {
+            error: outcome.error,
+            retryAt: Date.now() + RELOGIN_FAILURE_COOLDOWN_MS,
+          };
+        } else if (outcome.ok) {
+          this.reloginFailure = null;
         }
         return outcome;
       })
@@ -175,6 +185,8 @@ function parseSession(raw: string | null): unknown {
     return null;
   }
 }
+
+const RELOGIN_FAILURE_COOLDOWN_MS = 60_000;
 
 type ReloginOutcome = { ok: true } | { ok: false; error: PanelError };
 

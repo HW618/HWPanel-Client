@@ -233,4 +233,55 @@ describe('PanelSession', () => {
     }
     expect(runtime.paths.filter((path) => path === '/core/auth/login')).toHaveLength(1);
   });
+
+  it('retries silent re-login once the failure cooldown expires', async () => {
+    let allowLogin = false;
+    let sessionValid = false;
+    const runtime = runtimeWith((path) => {
+      if (path === '/core/auth/setting') {
+        return envelope({ captchaEnabled: false, mfaEnabled: false });
+      }
+      if (path === '/core/auth/login') {
+        if (!allowLogin) {
+          return envelope(null, 401, 'invalid credentials');
+        }
+        sessionValid = true;
+        return {
+          ...envelope({ name: 'admin' }),
+          setCookieHeaders: ['session=new; Path=/', 'pcsrftoken=csrf-2; Path=/'],
+        };
+      }
+      if (path === '/core/auth/current' || path === '/settings/search') {
+        return envelope({});
+      }
+      return sessionValid
+        ? envelope({ hostname: 'prod' })
+        : envelope(null, 401, 'session expired');
+    });
+    const { session } = await makeSession(
+      'password',
+      async (vault) => {
+        await vault.setLogin('srv-1', { password: 'pw', username: 'admin' });
+      },
+      runtime,
+    );
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const first = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+      expect(first.ok).toBe(false);
+      expect(runtime.paths.filter((path) => path === '/core/auth/login')).toHaveLength(1);
+
+      allowLogin = true;
+      const latched = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+      expect(latched.ok).toBe(false);
+      expect(runtime.paths.filter((path) => path === '/core/auth/login')).toHaveLength(1);
+
+      now.mockReturnValue(1_000_000 + 60_000);
+      const recovered = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+      expect(recovered.ok).toBe(true);
+      expect(runtime.paths.filter((path) => path === '/core/auth/login')).toHaveLength(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
 });
