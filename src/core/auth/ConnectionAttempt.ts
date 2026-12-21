@@ -119,16 +119,24 @@ export class ConnectionAttempt {
 
     // Verified on v2.5.1: language/authMethod/authSource are required; the
     // password field must be RSA+AES encrypted when the key cookie is present.
+    let encryptedPassword: string;
+    try {
+      encryptedPassword = encryptLoginPassword(
+        this.options.password ?? '',
+        this.cookieJar.get(LOGIN_KEY_COOKIE),
+        { randomBytes: this.options.randomBytes },
+      );
+    } catch {
+      return this.errorResult(
+        createPanelError({ kind: 'auth', upstreamMessage: 'login password encryption failed' }),
+      );
+    }
     const body: Record<string, string> = {
       authMethod: 'session',
       authSource: 'local',
       language: 'zh',
       name: this.options.username ?? '',
-      password: encryptLoginPassword(
-        this.options.password ?? '',
-        this.cookieJar.get(LOGIN_KEY_COOKIE),
-        { randomBytes: this.options.randomBytes },
-      ),
+      password: encryptedPassword,
     };
     if (input.captchaCode != null) {
       body.captcha = input.captchaCode;

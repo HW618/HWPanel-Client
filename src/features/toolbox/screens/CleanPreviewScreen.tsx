@@ -42,6 +42,7 @@ export function CleanPreviewScreen() {
   const { session } = useServerSession(serverId);
 
   const scan = useToolboxStore((state) => state.scan);
+  const ownerServerId = useToolboxStore((state) => state.serverId);
   const selectedKeys = useToolboxStore((state) => state.selectedKeys);
   const finishClean = useToolboxStore((state) => state.finishClean);
 
@@ -49,13 +50,15 @@ export function CleanPreviewScreen() {
   const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selected = selectedItemsOf(scan, selectedKeys);
+  // A scan produced on another panel must never be cleaned from this one.
+  const ownedScan = ownerServerId === serverId ? scan : null;
+  const selected = selectedItemsOf(ownedScan, selectedKeys);
   const expectedBytes = selected.reduce((sum, item) => sum + item.size, 0);
   const sizeText = formatCleanupSize(expectedBytes);
   const hasCaution = selected.some((item) => cleanItemNeedsCaution(item.type));
 
   const runClean = useCallback(async () => {
-    if (session == null || scan == null || selected.length === 0) {
+    if (session == null || ownedScan == null || selected.length === 0) {
       return;
     }
     setCleaning(true);
@@ -64,19 +67,19 @@ export function CleanPreviewScreen() {
       // Rescan first: the panel deletes by name and does not verify identity,
       // so an item whose size changed since the preview is never sent.
       const fresh = await scanToolbox(session);
-      const { sent, changed } = revalidateSelection(scan, fresh, selectedKeys);
+      const { sent, changed } = revalidateSelection(ownedScan, fresh, selectedKeys);
       if (sent.length > 0) {
         await cleanToolbox(session, sent);
       }
       // `/toolbox/clean` returns null; only a rescan knows what was freed.
       const after = await scanToolbox(session);
-      finishClean(after, { ...measureClean(sent, after), changed });
+      finishClean(after, { ...measureClean(sent, after), changed }, serverId);
       router.replace({ pathname: '/toolbox/clean/result', params: { serverId } });
     } catch {
       setCleaning(false);
       setError(t('toolbox.cleanFailed'));
     }
-  }, [finishClean, router, scan, selected.length, selectedKeys, serverId, session, t]);
+  }, [finishClean, ownedScan, router, selected.length, selectedKeys, serverId, session, t]);
 
   const askConfirm = () => {
     void confirm({

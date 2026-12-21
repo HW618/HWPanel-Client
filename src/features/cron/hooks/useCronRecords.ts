@@ -37,10 +37,18 @@ export function useCronRecords(serverId: string, cronjobId: number, enabled: boo
   return { records: recordsQuery.data ?? [], recordsQuery };
 }
 
-/** Full log text of one execution; polled while that record is still running. */
-export function useCronRecordLog(serverId: string, recordId: number, running: boolean) {
+/**
+ * Full log text of one execution; polled while that record is still running,
+ * gated on screen focus plus foreground like every other poller.
+ */
+export function useCronRecordLog(
+  serverId: string,
+  recordId: number,
+  running: boolean,
+  enabled = true,
+) {
   const { session } = useServerSession(serverId);
-  const active = usePollingGate(true);
+  const active = usePollingGate(enabled);
 
   const logQuery = useQuery({
     queryKey: cronKeys.log(serverId, recordId),

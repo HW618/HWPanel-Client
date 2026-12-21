@@ -88,7 +88,7 @@ export function InstalledAppDetailScreen() {
 
   const runOperation = useCallback(
     async (operate: AppOperation, toastKey?: ToastKey): Promise<boolean> => {
-      if (session == null || app == null) {
+      if (session == null || app == null || pending != null) {
         return false;
       }
       setPending(operate);
@@ -106,7 +106,7 @@ export function InstalledAppDetailScreen() {
         setPending(null);
       }
     },
-    [app, refresh, session, t],
+    [app, pending, refresh, session, t],
   );
 
   const runLifecycle = (operate: 'restart' | 'start' | 'stop') => {
@@ -435,6 +435,7 @@ export function InstalledAppDetailScreen() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing['2'] }}>
                 {running ? (
                   <Button
+                    disabled={pending != null}
                     label={t('apps.operations.stop')}
                     loading={pending === 'stop'}
                     onPress={() => runLifecycle('stop')}
@@ -443,6 +444,7 @@ export function InstalledAppDetailScreen() {
                   />
                 ) : (
                   <Button
+                    disabled={pending != null}
                     label={t('apps.operations.start')}
                     loading={pending === 'start'}
                     onPress={() => runLifecycle('start')}
@@ -451,6 +453,7 @@ export function InstalledAppDetailScreen() {
                   />
                 )}
                 <Button
+                  disabled={pending != null}
                   label={t('apps.operations.restart')}
                   loading={pending === 'restart'}
                   onPress={() => runLifecycle('restart')}
@@ -458,7 +461,7 @@ export function InstalledAppDetailScreen() {
                   variant="secondary"
                 />
                 <Button
-                  disabled={!app.canUpdate}
+                  disabled={!app.canUpdate || pending != null}
                   label={t('apps.operations.upgrade')}
                   onPress={() => {
                     setUpgradeOpen(true);
@@ -468,6 +471,7 @@ export function InstalledAppDetailScreen() {
                   variant="primary"
                 />
                 <Button
+                  disabled={pending != null}
                   label={t('apps.operations.uninstall')}
                   onPress={confirmUninstall}
                   testID="installed-uninstall"

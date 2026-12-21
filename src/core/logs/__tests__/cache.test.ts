@@ -1,3 +1,5 @@
+import Storage from 'expo-sqlite/kv-store';
+
 import {
   centerCacheId,
   clearLogCache,
@@ -107,5 +109,11 @@ describe('log cache', () => {
 
     expect(await readCenterLogCache(SERVER, center)).toBeNull();
     expect(await readSiteLogCache(SERVER, site)).toBeNull();
+  });
+
+  it('propagates storage failures instead of pretending the cache was cleared', async () => {
+    jest.spyOn(Storage, 'removeItem').mockRejectedValueOnce(new Error('storage gone'));
+
+    await expect(clearLogCache(SERVER)).rejects.toThrow('storage gone');
   });
 });

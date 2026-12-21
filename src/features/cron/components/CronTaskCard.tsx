@@ -113,6 +113,7 @@ export function CronTaskCard({
           />
           {task.running ? (
             <Button
+              disabled={pending != null}
               label={t('cron.actions.stop')}
               loading={pending === 'stop'}
               onPress={onStop}
@@ -121,6 +122,7 @@ export function CronTaskCard({
             />
           ) : (
             <Button
+              disabled={pending != null}
               label={t('cron.actions.run')}
               loading={pending === 'run'}
               onPress={onRun}
@@ -129,6 +131,7 @@ export function CronTaskCard({
             />
           )}
           <Button
+            disabled={pending != null}
             label={t('cron.actions.delete')}
             loading={pending === 'delete'}
             onPress={onDelete}

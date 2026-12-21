@@ -216,11 +216,13 @@ export function CertificateDetailScreen() {
             ? 'confirmed'
             : null;
 
+  // Depend on the phase only: `confirmed` is terminal, and depending on the
+  // whole query result would retrigger on every refetch's status flip.
   useEffect(() => {
     if (renewal.state.phase === 'confirmed') {
-      void query.refetch();
+      void refetch();
     }
-  }, [query, renewal.state.phase]);
+  }, [refetch, renewal.state.phase]);
 
   const error = query.error;
   const cert: CertificateSummary | null = certificate;

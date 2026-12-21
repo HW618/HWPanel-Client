@@ -1175,6 +1175,7 @@ const zhCN = {
       start: '开始时间',
       duration: '耗时',
       status: '状态',
+      taskId: '任务 ID',
       target: '目标',
       error: '错误摘要',
       result: '结果摘要',

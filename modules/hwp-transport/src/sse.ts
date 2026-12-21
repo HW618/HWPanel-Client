@@ -32,6 +32,14 @@ export interface NativeEventStreamClient {
 
 const EVENT_BOUNDARY = /\r?\n\r?\n/;
 
+/**
+ * Bound on chunks buffered ahead of the consumer. Native pushes arrive at
+ * network speed while the JS generator pulls at UI speed (and may pause
+ * entirely in the background); without a cap a busy stream grows the heap
+ * until the OS kills the app. Overflow fails the stream visibly instead.
+ */
+export const MAX_BUFFERED_STREAM_CHUNKS = 512;
+
 /** Returns true when a `Content-Type` header carries the `text/event-stream` media type. */
 export function isEventStreamContentType(contentType: string | null | undefined): boolean {
   if (contentType == null) {
@@ -418,6 +426,10 @@ export async function openLogStream(
 
     if (event.type === 'chunk') {
       if (event.data != null && event.data.length > 0) {
+        if (chunks.length >= MAX_BUFFERED_STREAM_CHUNKS) {
+          failStream(new Error('Log stream buffer overflow'));
+          return;
+        }
         chunks.push(event.data);
         wake();
       }

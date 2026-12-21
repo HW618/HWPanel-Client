@@ -19,6 +19,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: () => {},
   useLocalSearchParams: () => params,
   useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace }),
 }));

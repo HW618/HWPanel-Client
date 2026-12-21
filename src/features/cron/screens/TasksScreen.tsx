@@ -137,7 +137,7 @@ export function TasksScreen() {
 
   const runTask = useCallback(
     async (task: CronTask) => {
-      if (session == null) {
+      if (session == null || pending != null) {
         return;
       }
       setPending({ action: 'run', id: task.id });
@@ -155,12 +155,12 @@ export function TasksScreen() {
         setPending(null);
       }
     },
-    [refresh, router, serverId, session, t],
+    [pending, refresh, router, serverId, session, t],
   );
 
   const stopTask = useCallback(
     async (task: CronTask) => {
-      if (session == null) {
+      if (session == null || pending != null) {
         return;
       }
       setPending({ action: 'stop', id: task.id });
@@ -182,12 +182,12 @@ export function TasksScreen() {
         setPending(null);
       }
     },
-    [refresh, session, t],
+    [pending, refresh, session, t],
   );
 
   const toggleTask = useCallback(
     async (task: CronTask, enabled: boolean) => {
-      if (session == null || task.running) {
+      if (session == null || pending != null || task.running) {
         return;
       }
       setPending({ action: 'toggle', id: task.id });
@@ -207,11 +207,14 @@ export function TasksScreen() {
         await refresh();
       }
     },
-    [queryClient, refresh, search, serverId, session, t],
+    [pending, queryClient, refresh, search, serverId, session, t],
   );
 
   const confirmDelete = useCallback(
     (task: CronTask) => {
+      if (pending != null) {
+        return;
+      }
       void confirm({
         cancelLabel: t('cron.confirm.cancel'),
         confirmLabel: t('cron.confirm.deleteConfirm'),
@@ -219,6 +222,9 @@ export function TasksScreen() {
         onConfirm: async () => {
           if (session == null) {
             throw new Error('no session');
+          }
+          if (pending != null) {
+            return;
           }
           setPending({ action: 'delete', id: task.id });
           try {
@@ -236,7 +242,7 @@ export function TasksScreen() {
         tone: 'danger',
       });
     },
-    [confirm, refresh, session, t],
+    [confirm, pending, refresh, session, t],
   );
 
   const openDetail = (task: CronTask) => {

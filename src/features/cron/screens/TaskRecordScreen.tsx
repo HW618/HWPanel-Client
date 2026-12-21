@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -59,15 +59,23 @@ export function TaskRecordScreen() {
   const recordId = Number(paramOf(params.recordId));
   const { session } = useServerSession(serverId);
 
+  const [focused, setFocused] = useState(true);
   const [follow, setFollow] = useState(true);
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
 
-  const { records, recordsQuery } = useCronRecords(serverId, taskId, true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  const { records, recordsQuery } = useCronRecords(serverId, taskId, focused);
   const record = records.find((item) => item.id === recordId);
   const running = isRunning(record);
-  const { logQuery, text } = useCronRecordLog(serverId, recordId, running);
+  const { logQuery, text } = useCronRecordLog(serverId, recordId, running, focused);
 
   const detailQuery = useQuery({
     enabled: session != null && taskId > 0,
@@ -239,7 +247,7 @@ export function TaskRecordScreen() {
                     ...(record.taskId.length > 0
                       ? [
                           {
-                            label: 'Task ID',
+                            label: t('cron.report.taskId'),
                             mono: true,
                             value: record.taskId,
                           },

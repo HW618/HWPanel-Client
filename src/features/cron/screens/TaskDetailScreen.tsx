@@ -98,7 +98,12 @@ export function TaskDetailScreen() {
 
   const selected = records.find((record) => record.id === selectedId);
   const running = selected?.status === 'Waiting' || selected?.status === 'Running';
-  const { logQuery, text } = useCronRecordLog(serverId, selectedId ?? 0, running === true);
+  const { logQuery, text } = useCronRecordLog(
+    serverId,
+    selectedId ?? 0,
+    running === true,
+    focused,
+  );
 
   useEffect(() => {
     if (!toast) {
@@ -122,7 +127,7 @@ export function TaskDetailScreen() {
   }, [refresh]);
 
   const runNow = async (cronTask: CronTask) => {
-    if (session == null) {
+    if (session == null || pending != null) {
       return;
     }
     setPending('run');
@@ -139,7 +144,7 @@ export function TaskDetailScreen() {
   };
 
   const stopNow = async () => {
-    if (session == null) {
+    if (session == null || pending != null) {
       return;
     }
     const target = running === true ? selected : runningRecordOf(records);
@@ -159,7 +164,7 @@ export function TaskDetailScreen() {
   };
 
   const toggleEnabled = async (enabled: boolean) => {
-    if (session == null || task == null || task.running) {
+    if (session == null || pending != null || task == null || task.running) {
       return;
     }
     setPending('toggle');
@@ -178,7 +183,7 @@ export function TaskDetailScreen() {
   };
 
   const confirmDelete = () => {
-    if (task == null) {
+    if (task == null || pending != null) {
       return;
     }
     void confirm({
@@ -370,7 +375,7 @@ export function TaskDetailScreen() {
                     value={task.enabled}
                   />
                   <Button
-                    disabled={task.running}
+                    disabled={task.running || pending != null}
                     label={t('cron.actions.run')}
                     loading={pending === 'run'}
                     onPress={() => {
@@ -381,6 +386,7 @@ export function TaskDetailScreen() {
                   />
                   {latestRunning ? (
                     <Button
+                      disabled={pending != null}
                       label={t('cron.actions.stop')}
                       loading={pending === 'stop'}
                       onPress={() => {
@@ -391,6 +397,7 @@ export function TaskDetailScreen() {
                     />
                   ) : null}
                   <Button
+                    disabled={pending != null}
                     label={t('cron.actions.delete')}
                     loading={pending === 'delete'}
                     onPress={confirmDelete}

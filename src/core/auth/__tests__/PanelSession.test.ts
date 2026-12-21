@@ -162,6 +162,49 @@ describe('PanelSession', () => {
     expect(calls).toBe(1);
   });
 
+  it('clears the dead session when no stored login can re-login', async () => {
+    const runtime = runtimeWith(() => envelope(null, 401, 'session expired'));
+    const { adapter, session } = await makeSession(
+      'password',
+      async (vault) => {
+        await vault.setSession('srv-1', JSON.stringify({ session: 'old' }));
+      },
+      runtime,
+    );
+
+    const result = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+
+    expect(result.ok).toBe(false);
+    expect(adapter.values.has('hwp.srv-1.session')).toBe(false);
+  });
+
+  it('clears the dead session but keeps login credentials when re-login is rejected', async () => {
+    const runtime = runtimeWith((path) => {
+      if (path === '/core/auth/setting') {
+        return envelope({ captchaEnabled: false, mfaEnabled: false });
+      }
+      if (path === '/core/auth/login') {
+        return envelope(null, 401, 'invalid credentials');
+      }
+      return envelope(null, 401, 'session expired');
+    });
+    const { adapter, session } = await makeSession(
+      'password',
+      async (vault) => {
+        await vault.setLogin('srv-1', { password: 'stale', username: 'admin' });
+        await vault.setSession('srv-1', JSON.stringify({ session: 'old' }));
+      },
+      runtime,
+    );
+
+    const result = await session.request({ method: 'GET', path: '/dashboard/base/os' });
+
+    expect(result.ok).toBe(false);
+    expect(adapter.values.has('hwp.srv-1.session')).toBe(false);
+    expect(adapter.values.get('hwp.srv-1.username')).toBe('admin');
+    expect(adapter.values.get('hwp.srv-1.password')).toBe('stale');
+  });
+
   it('does not repeat a failed silent re-login on every request', async () => {
     const runtime = runtimeWith((path) => {
       if (path === '/core/auth/setting') {

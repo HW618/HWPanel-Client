@@ -141,7 +141,9 @@ describe('SiteLogsScreen', () => {
     renderScreen();
 
     expect(await screen.findByText(/cached upstream timeout/)).toBeOnTheScreen();
-    expect(screen.getByTestId('logs-refresh-failed')).toBeOnTheScreen();
+    // Cached lines render from the placeholder before the failed fetch settles;
+    // the stale banner only exists once the error commit lands.
+    expect(await screen.findByTestId('logs-refresh-failed')).toBeOnTheScreen();
   });
 
   it('switches to access logs and filters the loaded range by status class', async () => {

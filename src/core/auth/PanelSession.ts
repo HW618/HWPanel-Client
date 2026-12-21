@@ -116,6 +116,9 @@ export class PanelSession {
   private async performRelogin(): Promise<ReloginOutcome> {
     const login = await this.options.vault.getLogin(this.options.serverId);
     if (login == null) {
+      // The stored cookie is dead and no silent re-login is possible; drop it
+      // so cold starts stop restoring expired credential material.
+      await this.options.vault.clearSession(this.options.serverId);
       return {
         error: createPanelError({ kind: 'auth', copyKey: 'authSessionExpired' }),
         ok: false,
@@ -146,9 +149,15 @@ export class PanelSession {
     }
 
     if (result.status === 'error') {
+      if (!isTransient(result.error.kind)) {
+        await this.options.vault.clearSession(this.options.serverId);
+      }
       return { error: result.error, ok: false };
     }
 
+    // Captcha/MFA now stand between this client and a session; the stored
+    // cookie already answered 401, so clear it and keep only the login.
+    await this.options.vault.clearSession(this.options.serverId);
     return {
       error: createPanelError({ kind: result.status === 'captcha' ? 'captcha' : 'mfa' }),
       ok: false,

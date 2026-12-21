@@ -57,6 +57,7 @@ function runtimeWithSocket(
     },
     sendWebSocket: async (id, message) => {
       sent.push({ id, message });
+      return true;
     },
     closeWebSocket: async (id) => {
       closed.push(id);
@@ -218,6 +219,38 @@ describe('PanelTransport.openWebSocket', () => {
     expect(fake.sent).toEqual([{ id: 'sock-1', message: '{"type":"ps"}' }]);
     expect(fake.closed).toEqual(['sock-1']);
     expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('closes the native socket when replaying a buffered frame throws', async () => {
+    const fake = runtimeWithSocket((_input, id, emit) => {
+      emit({ data: 'early-frame', id, type: 'message' });
+    });
+    const transport = createPanelTransport(ENDPOINT, { runtime: fake.runtime });
+
+    await expect(
+      transport.openWebSocket({
+        onClose: () => undefined,
+        onMessage: () => {
+          throw new Error('consumer boom');
+        },
+        path: '/process/ws',
+      }),
+    ).rejects.toThrow('consumer boom');
+    expect(fake.closed).toEqual(['sock-1']);
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it('rejects send when the native side reports an unknown socket', async () => {
+    const fake = runtimeWithSocket();
+    fake.runtime.sendWebSocket = async () => false;
+    const transport = createPanelTransport(ENDPOINT, { runtime: fake.runtime });
+    const socket = await transport.openWebSocket({
+      onClose: () => undefined,
+      onMessage: () => undefined,
+      path: '/process/ws',
+    });
+
+    await expect(socket.send('{"type":"ps"}')).rejects.toThrow('WebSocket send failed');
   });
 
   it('rejects when the runtime cannot open sockets', async () => {

@@ -201,7 +201,9 @@ describe('LogsCenterScreen', () => {
     renderScreen();
 
     expect(await screen.findByText(/cached operation line/)).toBeOnTheScreen();
-    expect(screen.getByTestId('logs-refresh-failed')).toBeOnTheScreen();
+    // Cached lines render from the placeholder before the failed fetch settles;
+    // the stale banner only exists once the error commit lands.
+    expect(await screen.findByTestId('logs-refresh-failed')).toBeOnTheScreen();
     expect(screen.getByTestId('logs-refresh-failed-retry')).toBeOnTheScreen();
 
     mockOperation.mockResolvedValue({ items: [operationLog()], total: 1 });

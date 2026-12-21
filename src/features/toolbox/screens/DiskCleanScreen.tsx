@@ -55,7 +55,9 @@ export function DiskCleanScreen() {
   const beginScan = useToolboxStore((state) => state.beginScan);
   const failScan = useToolboxStore((state) => state.failScan);
   const setScan = useToolboxStore((state) => state.setScan);
+  const clearScan = useToolboxStore((state) => state.clearScan);
   const toggle = useToolboxStore((state) => state.toggle);
+  const ownerServerId = useToolboxStore((state) => state.serverId);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState(false);
@@ -69,22 +71,30 @@ export function DiskCleanScreen() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // A scan belongs to the panel that produced it; switching panels drops it
+  // instead of showing (and later cleaning) the previous panel's items.
+  useEffect(() => {
+    if (ownerServerId != null && ownerServerId !== serverId) {
+      clearScan();
+    }
+  }, [clearScan, ownerServerId, serverId]);
+
   const runScan = useCallback(async () => {
     if (session == null) {
       return;
     }
     setError(false);
-    beginScan();
+    beginScan(serverId);
     try {
-      setScan(await scanToolbox(session));
+      setScan(await scanToolbox(session), serverId);
     } catch {
       setError(true);
       failScan();
       setToast({ message: t('toolbox.scanError'), tone: 'danger' });
     }
-  }, [beginScan, failScan, session, setScan, t]);
+  }, [beginScan, failScan, serverId, session, setScan, t]);
 
-  const selected = selectedItemsOf(scan, selectedKeys);
+  const selected = selectedItemsOf(ownerServerId === serverId ? scan : null, selectedKeys);
   const selectedSize = selected.reduce((sum, item) => sum + item.size, 0);
   const selectedCount = selected.length;
 

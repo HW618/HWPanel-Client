@@ -68,9 +68,13 @@ export function CleanResultScreen() {
   const serverId = useActiveServerId(paramOf(params.serverId));
   const { session } = useServerSession(serverId);
 
-  const lastRun = useToolboxStore((state) => state.lastRun);
-  const scan = useToolboxStore((state) => state.scan);
+  const storedLastRun = useToolboxStore((state) => state.lastRun);
+  const storedScan = useToolboxStore((state) => state.scan);
+  const ownerServerId = useToolboxStore((state) => state.serverId);
   const setScan = useToolboxStore((state) => state.setScan);
+  // A result recorded on another panel is not this panel's result.
+  const lastRun = ownerServerId === serverId ? storedLastRun : null;
+  const scan = ownerServerId === serverId ? storedScan : null;
 
   const [rescanning, setRescanning] = useState(false);
   const [error, setError] = useState(false);
@@ -86,7 +90,7 @@ export function CleanResultScreen() {
     setError(false);
     setRescanning(true);
     try {
-      setScan(await scanToolbox(session));
+      setScan(await scanToolbox(session), serverId);
       router.replace({ pathname: '/toolbox/disk-clean', params: { serverId } });
     } catch {
       setError(true);

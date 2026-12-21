@@ -134,7 +134,13 @@ async function readyToScan() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useToolboxStore.setState({ lastRun: null, scan: null, selectedKeys: [], status: 'idle' });
+  useToolboxStore.setState({
+    lastRun: null,
+    scan: null,
+    selectedKeys: [],
+    serverId: null,
+    status: 'idle',
+  });
   mockGetServer.mockResolvedValue(server());
   mockListServers.mockResolvedValue([server()]);
   mockOpenSession.mockResolvedValue({ request: jest.fn() });

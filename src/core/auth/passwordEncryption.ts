@@ -12,8 +12,10 @@ import { cipher, pki, random, util } from 'node-forge';
  *
  * `nonce` is 32 lowercase hex characters (16 random bytes). AES uses that
  * nonce as the raw 32-byte key, a fresh 16-byte IV and PKCS#7 padding.
- * When the panel does not issue the key cookie (older builds), the upstream
- * web client falls back to the plaintext password, so we do the same.
+ * When the panel does not issue the key cookie at all (older builds), the
+ * upstream web client falls back to the plaintext password, so we do the
+ * same. A cookie that is present but malformed must never downgrade to
+ * plaintext: encryption failure throws and the caller aborts the login.
  */
 export const LOGIN_KEY_COOKIE = 'panel_public_key';
 
@@ -35,7 +37,7 @@ export function encryptLoginPassword(
     const randomBytes = deps.randomBytes ?? getRandomBytes;
     const pem = decodePublicKeyCookie(publicKeyCookie);
     if (!pem.includes('BEGIN PUBLIC KEY')) {
-      return password;
+      throw new Error('malformed panel public key');
     }
 
     const nonce = toHex(randomBytes(16));
@@ -55,7 +57,7 @@ export function encryptLoginPassword(
     aes.start({ iv });
     aes.update(util.createBuffer(password, 'utf8'));
     if (!aes.finish()) {
-      return password;
+      throw new Error('password encryption failed');
     }
 
     return [
@@ -64,8 +66,10 @@ export function encryptLoginPassword(
       util.encode64(aes.output.getBytes()),
     ].join(':');
   } catch {
-    // Never surface crypto internals; the panel will answer ErrAuth instead.
-    return password;
+    // Never surface crypto internals, and never fall back to plaintext once
+    // the panel issued a key cookie. The caller turns this into an auth error
+    // and does not post the login body.
+    throw new Error('login password encryption failed');
   }
 }
 

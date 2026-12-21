@@ -89,7 +89,8 @@ export declare class HwpTransportNativeModule extends NativeModule<{
   request(input: HwpTransportRequest): Promise<HwpTransportResponse>;
   /** Opens a WebSocket with a per-connection `host:port` TLS policy; resolves with its id. */
   openWebSocket(input: HwpWebSocketRequest): Promise<string>;
-  sendWebSocket(id: string, message: string): Promise<void>;
+  /** Resolves false when the socket id is unknown and nothing was sent. */
+  sendWebSocket(id: string, message: string): Promise<boolean>;
   closeWebSocket(id: string): Promise<void>;
   /** Opens a native SSE stream with per-connection headers and `host:port` TLS policy. */
   openEventStream(input: HwpEventStreamRequest): Promise<string>;

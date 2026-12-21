@@ -268,13 +268,11 @@ export function writeSiteLogCache(
   });
 }
 
-/** Drop every cached log page for a deleted server. */
+/**
+ * Drop every cached log page for a deleted server. Failures propagate:
+ * callers already surface them (delete/edit flows catch and toast), and a
+ * silent success would leave the deleted server's lines in storage forever.
+ */
 export function clearLogCache(serverId: string): Promise<void> {
-  return enqueue(async () => {
-    try {
-      await Storage.removeItem(keyFor(serverId));
-    } catch {
-      // A storage failure must not block server deletion.
-    }
-  });
+  return enqueue(() => Storage.removeItem(keyFor(serverId)));
 }
