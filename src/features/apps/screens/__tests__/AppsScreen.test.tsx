@@ -1,6 +1,6 @@
 // i18n-allow-cjk-file -- assertions exercise the zh-CN copy.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { i18n } from '@/core/i18n';
@@ -19,17 +19,41 @@ import * as sessionApi from '@/features/servers/api/session';
 const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockParams: { mode?: string; serverId?: string } = { serverId: 'srv-1' };
+const mockParamListeners = new Set<() => void>();
 
-jest.mock('expo-router', () => ({
-  useFocusEffect: () => {},
-  useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({
-    back: jest.fn(),
-    navigate: mockNavigate,
-    push: mockPush,
-    replace: mockReplace,
-  }),
-}));
+function updateMockParams(next: { mode?: string; serverId?: string }) {
+  mockParams = { ...mockParams, ...next };
+  mockParamListeners.forEach((listener) => listener());
+}
+
+const mockSetParams = jest.fn((next: { mode?: string; serverId?: string }) => {
+  updateMockParams(next);
+});
+
+jest.mock('expo-router', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  return {
+    useFocusEffect: () => {},
+    useLocalSearchParams: () =>
+      React.useSyncExternalStore(
+        (listener: () => void) => {
+          mockParamListeners.add(listener);
+          return () => {
+            mockParamListeners.delete(listener);
+          };
+        },
+        () => mockParams,
+      ),
+    useRouter: () => ({
+      back: jest.fn(),
+      navigate: mockNavigate,
+      push: mockPush,
+      replace: mockReplace,
+      setParams: mockSetParams,
+    }),
+  };
+});
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
   SERVERS_QUERY_KEY: ['servers', 'list'],
@@ -122,6 +146,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = { serverId: 'srv-1' };
   mockListServers.mockResolvedValue([record()]);
   mockGetServer.mockResolvedValue(record());
   mockOpenSession.mockResolvedValue({});
@@ -243,6 +268,23 @@ describe('AppsScreen', () => {
     );
 
     fireEvent.press(screen.getByTestId('app-card-action-openresty'));
+
+    expect(await screen.findByTestId('installed-card-7')).toBeOnTheScreen();
+  });
+
+  it('switches back to installed when navigation refreshes the mode param', async () => {
+    renderScreen();
+    await screen.findByText('OpenResty');
+
+    fireEvent.press(screen.getByText(t('apps.tabs.installedWithCount', { count: 1 })));
+    await screen.findByTestId('installed-card-7');
+
+    fireEvent.press(screen.getByText(t('apps.tabs.store')));
+    await screen.findByText('OpenResty');
+
+    act(() => {
+      updateMockParams({ mode: 'installed', serverId: 'srv-1' });
+    });
 
     expect(await screen.findByTestId('installed-card-7')).toBeOnTheScreen();
   });
