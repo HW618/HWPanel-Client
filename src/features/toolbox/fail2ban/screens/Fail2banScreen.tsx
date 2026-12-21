@@ -606,7 +606,7 @@ export function Fail2banScreen() {
                   fullWidth
                   label={t('toolbox.fail2ban.viewSshLogs')}
                   onPress={() =>
-                    router.push({
+                    router.navigate({
                       pathname: '/(tabs)/logs',
                       params: { serverId, source: 'ssh-login' },
                     })

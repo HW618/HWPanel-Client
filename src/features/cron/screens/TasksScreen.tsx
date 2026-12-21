@@ -451,7 +451,7 @@ export function TasksScreen() {
         onSelect={(nextId) => {
           setActiveServerId(nextId);
           setSheetOpen(false);
-          router.replace({ pathname: '/(tabs)/tasks', params: { serverId: nextId } });
+          router.navigate({ pathname: '/(tabs)/tasks', params: { serverId: nextId } });
         }}
         onViewAll={() => {
           setSheetOpen(false);

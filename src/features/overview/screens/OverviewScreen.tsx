@@ -127,16 +127,16 @@ export function OverviewScreen() {
     (id: OptionalFeaturePageId) => {
       switch (id) {
         case 'containers':
-          router.push({ pathname: '/(tabs)/containers', params: { serverId } });
+          router.navigate({ pathname: '/(tabs)/containers', params: { serverId } });
           return;
         case 'apps':
-          router.push({ pathname: '/(tabs)/apps', params: { serverId } });
+          router.navigate({ pathname: '/(tabs)/apps', params: { serverId } });
           return;
         case 'tasks':
-          router.push({ pathname: '/(tabs)/tasks', params: { serverId } });
+          router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
           return;
         case 'website':
-          router.push({ pathname: '/(tabs)/website', params: { serverId } });
+          router.navigate({ pathname: '/(tabs)/website', params: { serverId } });
           return;
       }
     },
@@ -203,7 +203,7 @@ export function OverviewScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() =>
-              router.replace({
+              router.navigate({
                 params: { view: 'all' },
                 pathname: '/(tabs)/overview',
               })
@@ -439,10 +439,10 @@ export function OverviewScreen() {
                       }
                 }
                 onOpenContainers={() =>
-                  router.push({ pathname: '/(tabs)/containers', params: { serverId } })
+                  router.navigate({ pathname: '/(tabs)/containers', params: { serverId } })
                 }
                 onOpenWebsites={() =>
-                  router.push({ pathname: '/(tabs)/website', params: { serverId } })
+                  router.navigate({ pathname: '/(tabs)/website', params: { serverId } })
                 }
                 websites={websites.list}
               />
@@ -463,7 +463,7 @@ export function OverviewScreen() {
         onSelect={(nextId) => {
           setActiveServerId(nextId);
           setSheetOpen(false);
-          router.replace({
+          router.navigate({
             pathname: '/(tabs)/overview',
             params: { serverId: nextId, view: 'single' },
           });

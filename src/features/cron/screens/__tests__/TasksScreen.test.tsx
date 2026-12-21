@@ -16,13 +16,19 @@ import { TasksScreen } from '../TasksScreen';
 import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace }),
+  useRouter: () => ({
+    back: jest.fn(),
+    navigate: mockNavigate,
+    push: mockPush,
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({

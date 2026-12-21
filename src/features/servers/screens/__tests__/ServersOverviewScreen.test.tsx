@@ -14,7 +14,7 @@ import { ServersOverviewScreen } from '../ServersOverviewScreen';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
 }));
 
 jest.mock('@/features/servers/hooks/useServerPresence', () => ({

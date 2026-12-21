@@ -18,12 +18,18 @@ import * as sessionApi from '@/features/servers/api/session';
 
 const params: { serverId: string; addIp?: string } = { serverId: 'srv-1' };
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => params,
-  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: mockPush,
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({

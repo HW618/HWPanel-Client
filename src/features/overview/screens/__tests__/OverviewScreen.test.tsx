@@ -19,13 +19,14 @@ import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 import * as websiteFeatureApi from '@/features/websites/api/websites';
 
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({

@@ -13,12 +13,13 @@ import type { AllPanelOverviewRow } from '../../hooks/useAllPanelOverview';
 import * as allPanelHook from '../../hooks/useAllPanelOverview';
 import { OverviewAllScreen } from '../OverviewAllScreen';
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockSetActiveServerId = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -174,7 +175,7 @@ describe('OverviewAllScreen', () => {
     fireEvent.press(screen.getByTestId('overview-panel-alpha'));
 
     expect(mockSetActiveServerId).toHaveBeenCalledWith('alpha');
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/overview',
       params: { serverId: 'alpha', view: 'single' },
     });

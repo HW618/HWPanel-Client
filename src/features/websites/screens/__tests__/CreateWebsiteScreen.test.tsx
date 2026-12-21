@@ -18,12 +18,18 @@ import * as registryApi from '@/features/servers/api/serverRegistry';
 import * as sessionApi from '@/features/servers/api/session';
 
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: jest.fn(),
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -219,7 +225,7 @@ describe('CreateWebsiteScreen', () => {
     expect(mockBack).not.toHaveBeenCalled();
 
     fireEvent.press(screen.getByTestId('website-create-go-to-list'));
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       params: { serverId: 'srv-1' },
       pathname: '/(tabs)/website',
     });

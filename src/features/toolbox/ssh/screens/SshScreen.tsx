@@ -477,7 +477,7 @@ export function SshScreen() {
               fullWidth
               label={t('toolbox.ssh.viewAll')}
               onPress={() =>
-                router.push({
+                router.navigate({
                   pathname: '/(tabs)/logs',
                   params: { serverId, source: 'ssh-login' },
                 })

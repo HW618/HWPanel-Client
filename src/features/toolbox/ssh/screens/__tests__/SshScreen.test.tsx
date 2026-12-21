@@ -18,12 +18,18 @@ import * as sessionApi from '@/features/servers/api/session';
 
 const params = { serverId: 'srv-1' };
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => params,
-  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: mockPush,
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -208,7 +214,7 @@ describe('SshScreen', () => {
     expect(screen.getByText(t('toolbox.ssh.failed'))).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('ssh-view-all'));
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       params: { serverId: 'srv-1', source: 'ssh-login' },
       pathname: '/(tabs)/logs',
     });

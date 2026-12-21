@@ -333,7 +333,7 @@ export function ConnectScreen() {
         }
         await queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
         setActiveServerId(record.id);
-        router.replace({ pathname: '/(tabs)/overview', params: { serverId: record.id } });
+        router.dismissTo({ pathname: '/(tabs)/overview', params: { serverId: record.id } });
       } catch {
         setBanner({ message: t('servers.connect.errors.saveFailed'), tone: 'danger' });
       }

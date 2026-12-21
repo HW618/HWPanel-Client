@@ -87,7 +87,7 @@ export function ServersOverviewScreen() {
   const openConnect = () => router.push('/servers/connect');
   const openServer = (server: ServerRecord) => {
     setActiveServerId(server.id);
-    router.push({ pathname: '/(tabs)/overview', params: { serverId: server.id } });
+    router.navigate({ pathname: '/(tabs)/overview', params: { serverId: server.id } });
   };
 
   const handleSetDefault = async (server: ServerRecord) => {

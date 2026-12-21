@@ -66,7 +66,7 @@ export function TaskProgressScreen() {
   }, [lines]);
 
   const leave = () => {
-    router.replace({
+    router.navigate({
       pathname: '/(tabs)/apps',
       params: { mode: status === 'success' ? 'installed' : 'store', serverId },
     });

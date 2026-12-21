@@ -313,7 +313,7 @@ export function AppsScreen() {
         onSelect={(nextId) => {
           setActiveServerId(nextId);
           setSheetOpen(false);
-          router.replace({ pathname: '/(tabs)/apps', params: { serverId: nextId } });
+          router.navigate({ pathname: '/(tabs)/apps', params: { serverId: nextId } });
         }}
         onViewAll={() => {
           setSheetOpen(false);

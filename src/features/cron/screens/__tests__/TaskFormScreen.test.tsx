@@ -18,11 +18,17 @@ import * as sessionApi from '@/features/servers/api/session';
 
 const params: { serverId: string; taskId?: string } = { serverId: 'srv-1' };
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => params,
-  useRouter: () => ({ back: mockBack, push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    navigate: mockNavigate,
+    push: jest.fn(),
+    replace: mockReplace,
+  }),
 }));
 
 jest.mock('@/features/servers/api/serverRegistry', () => ({
@@ -241,7 +247,7 @@ describe('TaskFormScreen', () => {
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(t('cron.form.createdUnlocated'))).toBeOnTheScreen();
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       params: { serverId: 'srv-1' },
       pathname: '/(tabs)/tasks',
     });

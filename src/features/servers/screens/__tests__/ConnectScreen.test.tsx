@@ -17,6 +17,8 @@ import { ConnectScreen } from '../ConnectScreen';
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => false),
+  dismissTo: jest.fn(),
+  navigate: jest.fn(),
   replace: jest.fn(),
 };
 jest.mock('../../api/session', () => {
@@ -172,10 +174,11 @@ describe('ConnectScreen — API-Key', () => {
       hostname: 'prod' + '-ecs-01',
       panelVersion: 'v2.5.1',
     });
-    expect(mockRouter.replace).toHaveBeenCalledWith({
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({
       params: { serverId: 'srv-1' },
       pathname: '/(tabs)/overview',
     });
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
   it('shows the TLS failure and sends the self-signed opt-in after toggling', async () => {
@@ -216,6 +219,8 @@ describe('ConnectScreen — API-Key', () => {
 
     expect(await screen.findByText(t('servers.connect.errors.saveFailed'))).toBeOnTheScreen();
     expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 });
 
@@ -293,7 +298,7 @@ describe('ConnectScreen — edit', () => {
     queryClient.setQueryData(['srv-2', 'containers'], ['other-container']);
     fireEvent.changeText(screen.getByTestId('connect-endpoint-input'), updated.endpoint);
     fireEvent.press(screen.getByTestId('connect-save'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalled());
     expect(queryClient.getQueryData(['srv-1', 'session'])).toEqual({ endpoint: updated.endpoint });
     expect(queryClient.getQueryData(['srv-1', 'record'])).toEqual(updated);
     expect(queryClient.getQueryData(['srv-1', 'containers'])).toBeUndefined();

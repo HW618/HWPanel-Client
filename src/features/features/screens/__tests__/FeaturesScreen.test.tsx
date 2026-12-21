@@ -10,11 +10,11 @@ import { FeaturesScreen } from '../FeaturesScreen';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ serverId: 'srv-1' }),
-  useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ back: mockBack, navigate: mockNavigate, push: mockPush }),
 }));
 
 jest.mock('@/features/servers/hooks/useActiveServerId', () => ({
@@ -59,7 +59,7 @@ describe('FeaturesScreen', () => {
     renderScreen();
 
     fireEvent.press(screen.getByTestId('feature-website'));
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/website',
       params: { serverId: 'srv-1' },
     });
@@ -96,7 +96,7 @@ describe('FeaturesScreen', () => {
     expect(mockBack).toHaveBeenCalled();
 
     fireEvent.press(screen.getByTestId('features-overview'));
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockNavigate).toHaveBeenCalledWith({
       pathname: '/(tabs)/overview',
       params: { serverId: 'srv-1' },
     });

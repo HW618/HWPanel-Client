@@ -284,7 +284,7 @@ export function CreateWebsiteScreen() {
                 fullWidth
                 label={t('websites.create.goToList')}
                 onPress={() => {
-                  router.replace({ pathname: '/(tabs)/website', params: { serverId } });
+                  router.navigate({ pathname: '/(tabs)/website', params: { serverId } });
                 }}
                 testID="website-create-go-to-list"
               />

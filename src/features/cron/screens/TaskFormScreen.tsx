@@ -465,13 +465,13 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
       await queryClient.invalidateQueries({ queryKey: cronKeys.list(serverId) });
       if (created == null) {
         setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
-        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       }
       const detail = await fetchCronTaskDetail(session, created.id);
       if (detail == null) {
         setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
-        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       }
       const keys = CONTENT_KEYS[kind];
@@ -491,7 +491,7 @@ export function TaskFormScreen({ mode }: TaskFormScreenProps) {
     } catch {
       if (writeSucceeded) {
         setToast({ message: t('cron.form.createdUnlocated'), tone: 'success' });
-        router.replace({ pathname: '/(tabs)/tasks', params: { serverId } });
+        router.navigate({ pathname: '/(tabs)/tasks', params: { serverId } });
         return;
       }
       setToast({ message: t('cron.toast.failed'), tone: 'danger' });

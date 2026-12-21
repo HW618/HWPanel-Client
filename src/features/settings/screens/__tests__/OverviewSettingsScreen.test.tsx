@@ -12,11 +12,11 @@ import { METRICS } from '@/core/ui/__tests__/helpers';
 
 import { OverviewSettingsScreen } from '../OverviewSettingsScreen';
 
-const mockReplace = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ navigate: mockNavigate }),
 }));
 
 const t = i18n.t.bind(i18n);
@@ -62,7 +62,7 @@ describe('OverviewSettingsScreen', () => {
 
     expect(useLayoutPreferencesStore.getState().overviewMode).toBe('all');
     expect(useLayoutPreferencesStore.getState().overviewModules.processes).toBe(false);
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/overview');
+    expect(mockNavigate).toHaveBeenCalledWith('/(tabs)/overview');
   });
 
   it('prevents saving when every single-panel module is hidden', () => {

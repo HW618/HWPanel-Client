@@ -230,7 +230,7 @@ export function OverviewSettingsScreen() {
                 return;
               }
               setOverviewPreferences(mode, modules);
-              router.replace('/(tabs)/overview');
+              router.navigate('/(tabs)/overview');
             }}
             testID="overview-settings-save"
           />
