@@ -6,7 +6,7 @@
 
 - 2026-11-27 / T08 / 初版，端点已核实，响应字段待回填
 - 2026-11-30 / T08 / 实测 v2.5.1 回填 `search`/`info`/`status` 字段；`operate` 的删除线值为 `remove`（无 `force` 字段）；日志 SSE 已验证
-- 2026-12-21 / fix/nav-blank-container-detail / 详情网络与挂载卷改为结构化类型（不再拼字符串）；`networks[].ipv6` 兜底取 IP；`volumes` 键名未实测确认，解析层按别名容错并标 TODO(verify)
+- 2026-12-21 / fix/nav-blank-container-detail / 详情网络与挂载卷改为结构化类型（不再拼字符串）；`networks[].ipv6` 兜底取 IP；实测 v2.5.1 `/containers/info` 的 `volumes` 项为 `{type, sourceDir, containerDir, mode, shared}`，解析按 `sourceDir/containerDir/mode` 映射并移除未命中别名
 
 ## 1. 端点
 
@@ -87,7 +87,7 @@ export type ContainerAction = 'start' | 'stop' | 'restart' | 'remove';
 - `GET /containers/list/stats` 返回数组 `[{containerName,cpuPercent,memoryUsage,memoryPercent,…}]`，
   列表按名称合并；CPU/内存统计失败不影响列表渲染。
 - `POST /containers/info {name}` 实测含 `name/image/networks[{network,ipv4}]/exposedPorts[{hostIP,hostPort,containerPort,protocol}]/env["K=V"]/volumes/restartPolicy`。
-- 🟡 TODO(verify) `volumes` 每项的键名尚未用真实面板原文确认：当前按 `source/target/mode`为主、别名 `hostPath|destination|containerPath` 及字符串 `源:目标:模式` 容错解析，任一别名命中即取；确认后删除未命中别名并回填本条。
+- `volumes` 实测每项形如 `{"type":"bind","sourceDir":"/opt/1panel/www","containerDir":"/www","mode":"rw","shared":"rprivate"}`；无挂载时 `volumes` 为 `null`。客户端按 `sourceDir→source`、`containerDir→target`、`mode→mode` 映射，其余字段忽略。
 - `networks[]` 容错：`network`（别名 `name`）为网络名，`ipv4` 为主地址，缺失时依次取 `ipv6`、`ip`；条目本身是字符串时按纯 IP 处理（网络名为空）。
 
 ## 4. 日志是 SSE，不是轮询

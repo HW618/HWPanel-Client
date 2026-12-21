@@ -117,7 +117,15 @@ describe('parseContainerDetail', () => {
       name: 'web',
       networks: [{ ipv4: '172.17.0.2', macAddr: 'x', network: 'bridge' }],
       restartPolicy: 'always',
-      volumes: [{ mode: 'rw', source: '/srv/web', target: '/usr/share/nginx/html' }],
+      volumes: [
+        {
+          containerDir: '/usr/share/nginx/html',
+          mode: 'rw',
+          shared: 'rprivate',
+          sourceDir: '/srv/web',
+          type: 'bind',
+        },
+      ],
     });
 
     expect(detail.image).toBe('nginx:alpine');
@@ -136,27 +144,50 @@ describe('parseContainerDetail', () => {
     ]);
   });
 
-  it('tolerates volume key aliases and string mounts (TODO verify wire keys)', () => {
+  it('maps panel volume objects and ignores malformed entries', () => {
     const detail = parseContainerDetail('web', {
       name: 'web',
       volumes: [
-        { containerPath: '/data', hostPath: '/srv/data', mode: 'ro' },
-        { destination: '/cache', source: '/srv/cache' },
-        '/srv/logs:/var/log:rw',
+        {
+          containerDir: '/usr/local/openresty/nginx/modules/1panel',
+          mode: 'ro',
+          shared: 'rprivate',
+          sourceDir: '/opt/1panel/apps/openresty/openresty/modules',
+          type: 'bind',
+        },
+        {
+          containerDir: '/data',
+          shared: 'rprivate',
+          sourceDir: '/opt/1panel/apps/redis/redis-demo/data',
+          type: 'bind',
+        },
+        null,
+        'legacy-string',
       ],
     });
 
     expect(detail.mounts).toEqual([
-      { mode: 'ro', source: '/srv/data', target: '/data' },
-      { mode: '', source: '/srv/cache', target: '/cache' },
-      { mode: 'rw', source: '/srv/logs', target: '/var/log' },
+      {
+        mode: 'ro',
+        source: '/opt/1panel/apps/openresty/openresty/modules',
+        target: '/usr/local/openresty/nginx/modules/1panel',
+      },
+      {
+        mode: '',
+        source: '/opt/1panel/apps/redis/redis-demo/data',
+        target: '/data',
+      },
     ]);
   });
 
   it('falls back to ipv6/string network entries when ipv4 is absent', () => {
     const detail = parseContainerDetail('web', {
       name: 'web',
-      networks: [{ ipv6: 'fd00::2', network: 'v6net' }, '172.19.0.2', { macAddr: 'x', network: 'nonet' }],
+      networks: [
+        { ipv6: 'fd00::2', network: 'v6net' },
+        '172.19.0.2',
+        { macAddr: 'x', network: 'nonet' },
+      ],
       volumes: null,
     });
 

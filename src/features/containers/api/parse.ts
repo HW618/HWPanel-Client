@@ -161,17 +161,9 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
     return [{ ip, name: text(network, 'network') || text(network, 'name') }];
   });
 
-  // TODO(verify): volumes key names are unconfirmed against a real panel.
-  // Accept the documented keys plus aliases and "source:target:mode" strings
-  // until a captured payload settles the shape (contracts/api/container.md).
+  // Verified against 1Panel v2.5.1 `/containers/info`: each volume is
+  // `{type, sourceDir, containerDir, mode, shared}` (contracts/api/container.md).
   const mounts: ContainerMount[] = list(source.volumes).flatMap((entry) => {
-    if (typeof entry === 'string') {
-      const parts = entry.split(':');
-      if (parts.length < 2) {
-        return [];
-      }
-      return [{ mode: parts[2] ?? '', source: parts[0] ?? '', target: parts[1] ?? '' }];
-    }
     const volume = record(entry);
     if (volume == null) {
       return [];
@@ -179,9 +171,8 @@ export function parseContainerDetail(name: string, data: unknown): ContainerDeta
     return [
       {
         mode: text(volume, 'mode'),
-        source: text(volume, 'source') || text(volume, 'hostPath') || text(volume, 'path'),
-        target:
-          text(volume, 'target') || text(volume, 'destination') || text(volume, 'containerPath'),
+        source: text(volume, 'sourceDir'),
+        target: text(volume, 'containerDir'),
       },
     ];
   });
