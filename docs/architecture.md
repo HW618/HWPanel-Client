@@ -26,7 +26,7 @@
 | 毛玻璃 | expo-blur | 底部 Tab 栏、顶部胶囊 |
 | 动效 | react-native-reanimated | `motion.duration.*`、`pressScale` |
 | 列表 | @shopify/flash-list | 容器/应用/任务/日志 |
-| 图表 | react-native-svg（环形图）+ victory-native（面积折线） | — |
+| 图表 | react-native-svg（环形图 + 面积折线，`src/features/overview/chart.ts`） | — |
 | YAML | `yaml` 包 | 客户端语法校验 |
 | i18n | i18next + react-i18next | 仅 `zh-CN` |
 | 触感 | expo-haptics | — |
