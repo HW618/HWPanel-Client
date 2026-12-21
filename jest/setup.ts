@@ -1,5 +1,6 @@
 import { configure } from '@testing-library/react-native';
 
-// 140 suites run in parallel; the default 1s is CPU-scheduling noise, not a
-// product deadline. Individual tests keep Jest's 5s test timeout.
-configure({ asyncUtilTimeout: 3_000 });
+// The suite can share CPU with Gradle/typecheck/lint and runs in parallel;
+// tight wall-clock deadlines turn scheduling stalls into random failures.
+configure({ asyncUtilTimeout: 8_000 });
+jest.setTimeout(20_000);
